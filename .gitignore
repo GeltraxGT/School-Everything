@@ -1,0 +1,4 @@
+# Never push the old repos — local only.
+# all old-repos/ holds the old Geltrax69 clones, including committed
+# credential files (.env, Firebase service-account keys).
+/all old-repos/
