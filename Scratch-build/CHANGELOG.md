@@ -16,3 +16,9 @@
   (Adopt 24 / Adapt 48 / Reject 10, modules A-M), and known legacy
   problems. No implementation copied; credential files recorded by
   existence only.
+- Product scope, domain map, and threat model landed 2026-12-06
+  (`65e8943`): 20 bounded contexts mapped acyclically, 18 role
+  presets with a permissions matrix, 8 trust boundaries threat
+  modelled, ADR-011 (session-issued tenant resolution), ADR-012
+  (one canonical model per concept), ADR-013 (no placeholder
+  success responses).

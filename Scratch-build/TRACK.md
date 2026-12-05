@@ -2,8 +2,8 @@
 
 Last updated: 2026-12-06 ~03:45 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `af3db4df` (foundation checkpoint, 21 files).
-Local main now: `e2c8f06` (reference inventory landed, push pending).
+Remote main at last push: `071fe136` (reference inventory, 56 files
+on remote, verified no old-repos). Local main: `38a92eb`.
 
 ## Current phase
 
@@ -38,6 +38,18 @@ started (Go bootstrap + health/observability slice).**
 - Foundation slice: `cmd/server` + `internal/platform/*` +
   `internal/domains/identity` (tenant context, correlation IDs,
   health, structured logging, module registry). No database yet.
+- 2026-12-06 ~03:50 IST: U3 LANDED (product scope / domain map /
+  threat model). Worker in isolated worktree `work-scratch-product`,
+  branch `product-domain`, merged ff to main as `65e8943` (4 files,
+  +1,215 lines). PRODUCT_SCOPE (18 role presets, 40+ permissions,
+  13-area config model), DOMAIN_MAP (20 bounded contexts, acyclic,
+  Phase 1: identity/institution/audit-config slice), THREAT_MODEL
+  (8 trust boundaries, QA-002/QA-003 as must-never-recur), ADR-011
+  session-issued tenant resolution, ADR-012 one canonical model per
+  concept, ADR-013 no placeholder success responses. Note: brief
+  said 19 contexts, ARCHITECTURE.md lists 20 names; worker mapped
+  all 20, correct call. Coordinator verified: secret grep clean,
+  ADRs append-only, files match reported sizes.
 - 2026-12-06 ~03:45 IST: PILOT U1 LANDED (reference inventory).
   Worker in isolated worktree `work-scratch-reference`, branch
   `pilot-reference`, merged ff to main as `e2c8f06` (3 files,
@@ -66,10 +78,10 @@ started (Go bootstrap + health/observability slice).**
 ## Next actions
 
 1. Coordinator: publish OpenAPI + event contracts before domain
-   implementation (contract-first) — next wave, uses the matrix
-   decisions (single fee ledger, single communication domain,
-   single marks model; hostel / higher-ed / HR / transport are
-   new builds with no legacy constraint).
+   implementation (contract-first) — next wave, uses DOMAIN_MAP
+   interfaces and the matrix decisions (single fee ledger, single
+   communication domain, single marks model; hostel / higher-ed /
+   HR / transport are new builds with no legacy constraint).
 2. Coordinator: identity + tenancy vertical slice with cross-tenant
    isolation tests (Phase 1 gate).
 3. Coordinator: data-platform unit — provision a real test

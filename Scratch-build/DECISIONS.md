@@ -63,3 +63,55 @@ Date: 2026-12-06. Status: accepted.
 `all old-repos/` is never copied, never pushed, never a source of
 truth for the new schema. Credential files in it are recorded by
 existence only and never opened or reproduced.
+
+## ADR-011 — Tenant resolution comes from the session, never from the client
+Date: 2026-12-06. Status: accepted.
+In production, the tenant for a request is resolved from the
+authenticated session (memberships stored server-side), not from a
+header, a request field, or any client-supplied value. Roles and
+scopes resolve the same way, from the account and the tenant
+membership, never from a request parameter or a client claim.
+Alternatives: trust a client-supplied tenant header (rejected: it
+reproduces QA-002, where a role request parameter escalated
+privilege, and QA-004, where any token read any student). A
+development-only tenant override, if ever needed for local testing,
+must be gated behind environment, require an admin credential, and
+never ship in a production build. The foundation smoke endpoint
+that echoes a tenant from a header is a scaffold probe only, not
+the production resolution path. Cross-tenant isolation tests cover
+every data-access path.
+
+## ADR-012 — One canonical model per concept: single fee ledger, single communication domain, single marks model
+Date: 2026-12-06. Status: accepted.
+The reference matrix rejects every duplicated system and this ADR
+records the canonical replacements as architecture decisions.
+Finance has one fee ledger. Invoices, receipts, balances, summaries,
+calendars, teacher collection, parent payment, and analytics are all
+derived views of that ledger, never parallel stores. Receipts come
+from a monotonic counter, never from a collection length (QA-013).
+Communication has one domain, one message store, persistence in
+PostgreSQL before live delivery, outbox, idempotency keys, and
+server-side authorization on every read and send (ADR-006). The
+three parallel chat systems, the legacy message routes, and WhatsApp
+as a chat transport are rejected. Assessment has one marks model.
+Teacher-created tests and formal exams are two kinds of assessment
+on the same model, not two systems. Absent marks stay distinct from
+zero. Rankings use competition ranking for ties. Alternatives: keep
+the legacy parallel systems and reconcile them later (rejected: the
+QA evidence shows reconciliation never happens; QA-011 and QA-012
+measure the disagreement). New modules with no legacy constraint
+(hostel, higher education, HR, transport operations, staff leave,
+payroll, consent and retention) follow the same rule from the start:
+one model per concept, decided in `docs/architecture/DOMAIN_MAP.md`.
+
+## ADR-013 — No placeholder success responses; unimplemented means not-implemented
+Date: 2026-12-06. Status: accepted.
+An endpoint either performs its effect or returns an error. It never
+returns success for an unperformed write. Unimplemented endpoints
+return an explicit not-implemented status, and the work is tracked,
+not hidden. Alternatives: placeholder handlers that validate a
+payload and return success (rejected: the old backend's inline marks
+handler did exactly this, and the clean scaffold's change-password
+endpoint reported success while changing nothing, QA-009). A
+misleading-success endpoint is worse than a missing one, because it
+tells the caller and the user that data exists when it does not.
