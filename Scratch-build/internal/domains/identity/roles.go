@@ -1,0 +1,130 @@
+// Permission presets from PRODUCT_SCOPE section 4.3. Permissions
+// are the unit of authorization; roles are bundles of permissions.
+// Role names are configurable per tenant, so presets are looked up
+// by a normalized name and an unknown role grants nothing (fail
+// closed). No role name is hard-coded in handler business logic:
+// handlers ask HasPermission, which resolves from the membership
+// stored server-side, never from a request parameter (ADR-011,
+// QA-002 must-never-recur).
+package identity
+
+import "strings"
+
+// rolePermissions maps a normalized role preset name to the
+// permissions PRODUCT_SCOPE grants it. Only the identity permissions
+// and the permissions this slice checks are listed; other domains
+// extend this table when their contracts land.
+var rolePermissions = map[string][]string{
+	"institution_administrator": {
+		"identity.user.invite", "identity.user.read", "identity.user.manage",
+		"identity.role.assign", "identity.role.read", "identity.session.revoke",
+		"institution.profile.read", "institution.profile.manage",
+		"institution.config.manage", "institution.campus.manage",
+		"institution.import.run", "institution.audit.read",
+		"students.record.manage", "admissions.application.review",
+		"academics.structure.manage", "academics.timetable.manage",
+		"assessment.marks.moderate", "assessment.results.publish",
+		"finance.fee.configure", "finance.payment.refund",
+		"communication.message.send", "communication.conversation.manage",
+		"communication.moderate", "analytics.reports.read", "audit.read",
+		"support.ticket.manage",
+	},
+	"institution_owner": {
+		"institution.profile.read", "institution.profile.manage",
+		"institution.config.manage", "institution.campus.manage",
+		"analytics.reports.read",
+	},
+	"principal": {
+		"institution.profile.read", "institution.profile.manage",
+		"institution.config.manage", "institution.campus.manage",
+		"analytics.reports.read",
+	},
+	"director": {
+		"institution.profile.read", "institution.profile.manage",
+		"institution.config.manage", "institution.campus.manage",
+		"analytics.reports.read",
+	},
+	"it_operations_administrator": {
+		"identity.user.invite", "identity.session.revoke",
+		"institution.import.run", "support.ticket.manage",
+	},
+	"it_administrator": {
+		"identity.user.invite", "identity.session.revoke",
+		"institution.import.run", "support.ticket.manage",
+	},
+	"hr_staff_administrator": {
+		"identity.user.read", "hr.staff.manage", "hr.leave.approve",
+	},
+	"auditor": {
+		"identity.user.read", "identity.role.read",
+		"institution.profile.read", "institution.audit.read",
+		"analytics.reports.read", "audit.read",
+	},
+	"campus_administrator": {
+		"institution.profile.read", "institution.campus.manage",
+	},
+	"academic_coordinator": {
+		"students.record.manage", "admissions.application.review",
+		"academics.structure.manage", "academics.timetable.manage",
+		"assessment.marks.moderate", "assessment.results.publish",
+		"communication.moderate", "analytics.reports.read",
+	},
+	"teacher":           {"communication.message.send"},
+	"class_teacher":     {"communication.message.send"},
+	"parent":            {"communication.message.send"},
+	"student":           {"communication.message.send"},
+	"accountant":        {"finance.fee.configure", "finance.payment.refund"},
+	"librarian":         {},
+	"transport_manager": {},
+	"hostel_warden":     {},
+}
+
+// normalizeRole lowercases a role name and turns spaces and dashes
+// into underscores, so "Institution administrator" and
+// "institution_administrator" resolve to the same preset.
+func normalizeRole(role string) string {
+	r := strings.ToLower(strings.TrimSpace(role))
+	r = strings.ReplaceAll(r, " ", "_")
+	r = strings.ReplaceAll(r, "-", "_")
+	return r
+}
+
+// PermissionsFor returns the effective permissions of one role
+// assignment. An assignment that carries explicit permissions keeps
+// them; otherwise the preset for its role name applies. An unknown
+// role grants nothing.
+func PermissionsFor(a RoleAssignment) []string {
+	if len(a.Permissions) > 0 {
+		return append([]string(nil), a.Permissions...)
+	}
+	return append([]string(nil), rolePermissions[normalizeRole(a.Role)]...)
+}
+
+// MembershipPermissions is the union of the effective permissions
+// of every role assignment on a membership.
+func MembershipPermissions(m Membership) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, a := range m.Roles {
+		for _, p := range PermissionsFor(a) {
+			if !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
+// HasPermission reports whether the membership grants permission in
+// its tenant. Scope narrowing beyond the tenant (campus, class) is
+// enforced by the owning domain; identity only answers the
+// tenant-level question for its own endpoints.
+func HasPermission(m Membership, permission string) bool {
+	for _, p := range MembershipPermissions(m) {
+		if p == permission {
+			return true
+		}
+	}
+	return false
+}

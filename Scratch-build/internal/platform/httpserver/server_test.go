@@ -169,38 +169,26 @@ func TestModulesListsIdentity(t *testing.T) {
 	}
 }
 
-func TestTenantIsolationTwoTenantsDoNotShareContext(t *testing.T) {
+// The header-tenant probe endpoint GET /api/v1/identity/tenant was
+// removed with the identity slice: ADR-011 resolves the tenant from
+// the authenticated session, never from a client header. These tests
+// assert the probe is gone. Tenant isolation itself is covered by the
+// identity package's real-DB tests
+// (TestSessionsListRevokeAndCrossTenantIsolation).
+func TestHeaderTenantProbeRemoved(t *testing.T) {
 	h := testHandler(t)
 	for _, tenant := range []string{"tenant-a", "tenant-b"} {
 		res := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/api/v1/identity/tenant", nil)
 		req.Header.Set("X-Tenant-ID", tenant)
 		h.ServeHTTP(res, req)
-		if res.Code != http.StatusOK {
-			t.Fatalf("tenant %s status = %d, want 200", tenant, res.Code)
-		}
-		var body map[string]any
-		if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
-			t.Fatal(err)
-		}
-		if body["tenant_id"] != tenant {
-			t.Fatalf("tenant_id = %v, want %s", body["tenant_id"], tenant)
+		if res.Code != http.StatusNotFound {
+			t.Fatalf("tenant %s status = %d, want 404 for the removed probe", tenant, res.Code)
 		}
 	}
-}
-
-func TestTenantMissingRejected(t *testing.T) {
 	res := httptest.NewRecorder()
 	testHandler(t).ServeHTTP(res, httptest.NewRequest(http.MethodGet, "/api/v1/identity/tenant", nil))
-	if res.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400 without a tenant", res.Code)
-	}
-	var body map[string]any
-	if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
-		t.Fatal(err)
-	}
-	errObj, ok := body["error"].(map[string]any)
-	if !ok || errObj["code"] != "identity.tenant_missing" {
-		t.Fatalf("error = %v, want identity.tenant_missing", body["error"])
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404 for the removed probe", res.Code)
 	}
 }

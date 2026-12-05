@@ -130,3 +130,17 @@ missing campus event was added. Alternatives: underscore form
 (rejected: contradicts spec section 7 and DOMAIN_MAP); letting the
 contract author decide per event (rejected: one canonical form is
 the point of a contract).
+
+## ADR-015 — Refresh token also travels as an HttpOnly cookie (contract gap)
+Date: 2026-12-06. Status: accepted.
+The OpenAPI contract's `LoginResponse` carries no `refresh_token`
+field, so a client that logged in would have no token to present to
+`POST /auth/refresh`. Login, refresh, and invitation-accept also set
+an HttpOnly `refresh_token` cookie scoped to the refresh path, and
+the refresh handler accepts the Authorization Bearer token first
+with the cookie as fallback. The rotated token is still returned in
+the `RefreshResponse` body per the contract. Alternatives: add
+`refresh_token` to `LoginResponse` (rejected for now: it changes the
+published contract after landing; the cookie is the smaller,
+backwards-compatible fix, and a contract revision can add the field
+later if clients need it).

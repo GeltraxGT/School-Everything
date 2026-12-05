@@ -35,3 +35,9 @@
   3.1 (43 paths, 32 schemas) and 5 Phase 1 event schemas, with
   7 contract tests. ADR-014 canonicalises dotted event-type
   names with DOMAIN_MAP as the ownership authority.
+- Identity + tenancy landed 2026-12-06 (`ff980ef`): all 12
+  contract identity endpoints, Argon2id passwords, refresh
+  rotation with family revocation, server-side permissions,
+  cross-tenant isolation proven against a real PostgreSQL.
+  46/46 tests pass with a real database. ADR-015 records the
+  refresh-token cookie (contract gap). Phase 1 gate met.

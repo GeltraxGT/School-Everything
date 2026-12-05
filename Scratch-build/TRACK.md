@@ -7,8 +7,10 @@ on remote, verified no old-repos). Local main: `38a92eb`.
 
 ## Current phase
 
-**Phase 0 — discovery & planning, in progress. Phase 1 — foundation,
-started (Go bootstrap + health/observability slice).**
+**Phase 0 — discovery & planning, DONE. Phase 1 — foundation, DONE.
+Phase 1 gate MET 2026-12-06 ~04:25 IST: cross-tenant isolation
+tests pass against a real PostgreSQL (46/46 with DB). Phase 2
+(academic core) NOT started — awaiting the gate decision.**
 
 ## Completed
 
@@ -30,14 +32,10 @@ started (Go bootstrap + health/observability slice).**
 
 ## In progress
 
-- Coordinator subagent running Phase 0/1: reference feature matrix,
-  domain map, ADRs, API/event contracts, then domain vertical slices.
+- None. Phase 0/1 complete; coordinator reporting for the gate.
   20-agent roster per spec addendum §1; orchestrator is not counted
   among the 20. Agents own isolated paths only; integration via the
   lead. Push checkpoints via `../scripts/push-to-github.py` only.
-- Foundation slice: `cmd/server` + `internal/platform/*` +
-  `internal/domains/identity` (tenant context, correlation IDs,
-  health, structured logging, module registry). No database yet.
 - 2026-12-06 ~03:50 IST: U3 LANDED (product scope / domain map /
   threat model). Worker in isolated worktree `work-scratch-product`,
   branch `product-domain`, merged ff to main as `65e8943` (4 files,
@@ -101,6 +99,34 @@ started (Go bootstrap + health/observability slice).**
   old-name greps empty. Campus emit-note asymmetry flagged by the
   fix unit was checked and is a non-issue: no operation carries an
   emit note in its description.
+- 2026-12-06 ~04:25 IST: U5 LANDED (identity + tenancy, Phase 1
+  gate unit). Worker in isolated worktree `work-scratch-identity`,
+  branch `identity`, merged to main as `ff980ef` (15 files, +3,009
+  lines; merge commit, no rebase). Migration 0002: users,
+  memberships, sessions, refresh_tokens, invitations (tenant_id
+  UUID, no FK to a tenants table yet — institution owner adds it).
+  All 12 contract identity endpoints implemented: login (Argon2id,
+  x/crypto v0.37.0), logout, refresh with rotation + family
+  revocation on reuse, me, memberships, tenant/select, session
+  list + revoke, invitations (create/list/cancel/accept). Server-side
+  permission checks from PRODUCT_SCOPE presets; roles never from a
+  request parameter. Cross-tenant session revoke returns 404, never
+  403. Outbox events `identity.user.created` /
+  `identity.session.revoked` in the same transaction. Header-tenant
+  probe endpoint removed per ADR-011. Coordinator fix during
+  integration: the 2 foundation httpserver tests calling the removed
+  probe were replaced by one test asserting the probe returns 404
+  (tenant isolation now covered by identity real-DB tests).
+  Coordinator verified on the worktree: gofmt clean, go vet pass,
+  with real DB 46 pass / 0 fail / 0 skip (16 identity, 14 database,
+  8 httpserver, 7 contract, 1 events), without DB 32 pass / 14 skip
+  / 0 fail. ADR-015 records the refresh-token cookie (contract gap:
+  `LoginResponse` has no refresh_token field). Known limitations:
+  identity module opens its own DB pool from DATABASE_URL (server
+  opens a second pool; two pools of MaxConns 8), no tenants-table FK
+  yet, no MFA, in-memory rate limit, no seed/bootstrap admin,
+  `identity.session.revoked` skipped when a session has no active
+  tenant, no RLS policies yet.
 - 2026-12-06 ~03:45 IST: PILOT U1 LANDED (reference inventory).
   Worker in isolated worktree `work-scratch-reference`, branch
   `pilot-reference`, merged ff to main as `e2c8f06` (3 files,
@@ -127,16 +153,16 @@ started (Go bootstrap + health/observability slice).**
 
 ## Next actions
 
-1. Coordinator: publish OpenAPI + event contracts before domain
-   implementation (contract-first) — next wave, uses DOMAIN_MAP
-   interfaces and the matrix decisions (single fee ledger, single
-   communication domain, single marks model; hostel / higher-ed /
-   HR / transport are new builds with no legacy constraint).
-2. Coordinator: identity + tenancy vertical slice with cross-tenant
-   isolation tests (Phase 1 gate).
-3. Coordinator: data-platform unit — provision a real test
-   PostgreSQL (or document the exact blocker); identity persistence
-   tests depend on it.
+1. Lead / user: Phase 0/1 gate decision — approve Phase 2
+   (academic core) or redirect. Phase 2 scope per spec: institution/
+   campus setup, academic year, classes/sections or programme/
+   semester structures, students, guardians, staff, enrollment,
+   timetable, attendance, assessment, results.
+2. Next safe steps (after gate approval): institution owner adds
+   the tenants table + FK to identity memberships; bootstrap-admin
+   path decided (seed vs first-admin invitation); RLS policies as
+   defense-in-depth; single shared DB pool instead of the identity
+   module's own pool; relay worker for the outbox.
 4. Lead: push verified checkpoints periodically; never force-push.
 
 ## Agent owners (roster, spec addendum §1)
