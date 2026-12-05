@@ -115,3 +115,18 @@ handler did exactly this, and the clean scaffold's change-password
 endpoint reported success while changing nothing, QA-009). A
 misleading-success endpoint is worse than a missing one, because it
 tells the caller and the user that data exists when it does not.
+
+## ADR-014 — Canonical event-type form is dotted; DOMAIN_MAP is the ownership authority
+Date: 2026-12-06. Status: accepted.
+Event types are dotted with snake_case segments, per spec section 7
+(`communication.message.created`). DOMAIN_MAP.md is the ownership
+authority for which domain emits which event. Canonical Phase 1
+events: `identity.user.created`, `identity.session.revoked`,
+`institution.tenant.created`, `institution.config.changed`,
+`institution.campus.created`. The contracts were first written with
+underscore event names and an identity prefix on the tenant event;
+both were corrected to the DOMAIN_MAP names before landing, and the
+missing campus event was added. Alternatives: underscore form
+(rejected: contradicts spec section 7 and DOMAIN_MAP); letting the
+contract author decide per event (rejected: one canonical form is
+the point of a contract).

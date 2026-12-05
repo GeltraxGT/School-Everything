@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schema.school-everything.local/events/event-envelope.json",
+  "title": "event-envelope",
+  "description": "Canonical domain-event envelope for the Scratch-build platform (spec section 7, ARCHITECTURE.md rule 9). Every domain event uses this envelope. Persistence mapping to the transactional outbox (migrations/0001_outbox.up.sql): event_id, event_type, event_version, tenant_id, occurred_at, and correlation_id map to same-named outbox_events columns; trace_id and idempotency_key are carried in the envelope and stored inside outbox_events.payload (JSONB) because the table has no dedicated columns for them; data is stored as the payload JSONB value. The relay worker re-emits the full envelope, including trace_id and idempotency_key, from the stored row.",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "description": "Opaque unique event identifier (UUID or ULID). The dedup key: outbox_events.event_id is UNIQUE, so replaying the same event_id never creates a second outbox row.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "event_type": {
+      "description": "Namespaced event type, for example identity.user.created.",
+      "type": "string"
+    },
+    "event_version": {
+      "description": "Schema version of this event type, starting at 1. Consumers must ignore unknown minor fields and reject unknown major versions.",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "tenant_id": {
+      "description": "Tenant (institution) the event belongs to. Consumers must scope every follow-up read to this tenant.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "occurred_at": {
+      "description": "When the business change occurred, RFC 3339 UTC. Maps to outbox_events.occurred_at.",
+      "format": "date-time",
+      "type": "string"
+    },
+    "correlation_id": {
+      "description": "Correlation ID of the request or job that caused the change, propagated to logs, jobs, events, and WebSocket messages. Maps to outbox_events.correlation_id.",
+      "type": "string"
+    },
+    "trace_id": {
+      "description": "Distributed trace ID. In the foundation the trace ID equals the correlation ID (internal/platform/observability). When OpenTelemetry lands, this carries the trace ID and correlation_id keeps the request correlation value. Persisted inside outbox_events.payload because the outbox table has no dedicated trace_id column; see events README.",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "description": "Key that makes relay and consumption idempotent. Defaults to event_id when the producer has no distinct key. Persisted inside outbox_events.payload because the outbox table has no dedicated idempotency_key column; the table's UNIQUE event_id is the primary dedup key. See events README.",
+      "type": "string"
+    },
+    "data": {
+      "description": "Event payload. Identifiers only: never secrets, passwords, tokens, or unnecessary student data. Consumers fetch authorized details through domain interfaces.",
+      "type": "object"
+    }
+  },
+  "required": [
+    "event_id",
+    "event_type",
+    "event_version",
+    "tenant_id",
+    "occurred_at",
+    "correlation_id",
+    "trace_id",
+    "idempotency_key",
+    "data"
+  ],
+  "additionalProperties": false
+}

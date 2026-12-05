@@ -1,0 +1,3995 @@
+{
+  "components": {
+    "parameters": {
+      "CorrelationIdHeader": {
+        "description": "Client-supplied correlation ID. When absent the server assigns one and echoes it on every response in the X-Correlation-ID header. The same value is propagated to logs, jobs, events, and WebSocket messages, and is the trace ID until distributed tracing lands (foundation: trace ID equals correlation ID).",
+        "in": "header",
+        "name": "X-Correlation-ID",
+        "required": false,
+        "schema": {
+          "maxLength": 128,
+          "type": "string"
+        }
+      },
+      "CsrfTokenHeader": {
+        "description": "Required on unsafe requests authenticated by the session cookie. Value is the csrf_token returned by login or refresh. Not required for requests authenticated by the refresh bearer token, which is not cookie-based.",
+        "in": "header",
+        "name": "X-CSRF-Token",
+        "required": false,
+        "schema": {
+          "type": "string"
+        }
+      },
+      "IdempotencyKeyHeader": {
+        "description": "Client-generated opaque key (UUID recommended) for a retried write. Replaying the same key with the same request returns the original result instead of performing the write twice. Keys are scoped per tenant and per endpoint and are retained for at least 24 hours.",
+        "in": "header",
+        "name": "Idempotency-Key",
+        "required": false,
+        "schema": {
+          "maxLength": 128,
+          "type": "string"
+        }
+      },
+      "PageQuery": {
+        "description": "1-based page number.",
+        "in": "query",
+        "name": "page",
+        "required": false,
+        "schema": {
+          "default": 1,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "PageSizeQuery": {
+        "description": "Items per page. Maximum 100.",
+        "in": "query",
+        "name": "page_size",
+        "required": false,
+        "schema": {
+          "default": 20,
+          "maximum": 100,
+          "minimum": 1,
+          "type": "integer"
+        }
+      }
+    },
+    "schemas": {
+      "Campus": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "description": "Postal address of the campus.",
+            "type": "string"
+          },
+          "code": {
+            "description": "Short campus code unique within the tenant, for example MAIN or NORTH.",
+            "maxLength": 32,
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Tenant this campus belongs to. Always the session tenant; never client-supplied.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "IANA timezone, for example Asia/Kolkata.",
+            "examples": [
+              "Asia/Kolkata"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenant_id",
+          "name",
+          "code",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "CampusCreateRequest": {
+        "additionalProperties": false,
+        "description": "Create a campus inside the session tenant. The tenant is the session tenant, never a field in this body.",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 32,
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "timezone": {
+            "description": "IANA timezone.",
+            "examples": [
+              "Asia/Kolkata"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "code"
+        ],
+        "type": "object"
+      },
+      "CampusListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Campus"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "CampusUpdateRequest": {
+        "additionalProperties": false,
+        "description": "Allowlisted update. Only the listed fields may change; id and tenant_id are never updatable (ADR-012 / QA-005 mass-assignment rule).",
+        "properties": {
+          "address": {
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ConfigHistoryEntry": {
+        "additionalProperties": false,
+        "description": "One audited configuration change. Phase 1 configuration audit history (PRODUCT_SCOPE section 5). Values are fetched through the config read endpoint; this entry records who changed what and when, with the workflow that authorized it.",
+        "properties": {
+          "actor_user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "audit_entry_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "changed_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "changed_sections": {
+            "description": "Configuration sections changed by this entry, for example [\"grading\", \"academic_calendar\"].",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "config_version": {
+            "type": "integer"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "workflow": {
+            "description": "Workflow that authorized the change, for example tenant_config_update.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "audit_entry_id",
+          "tenant_id",
+          "actor_user_id",
+          "changed_at",
+          "changed_sections",
+          "config_version"
+        ],
+        "type": "object"
+      },
+      "ConfigHistoryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ConfigHistoryEntry"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "ErrorBody": {
+        "additionalProperties": false,
+        "description": "Stable error envelope, matching internal/shared/errors AppError and the foundation tenant handler shape. code is stable across releases and namespaced <module>.<reason>. message is safe to show to clients. details carries machine-readable context only, never secrets, tokens, passwords, or message contents.",
+        "properties": {
+          "code": {
+            "description": "Stable machine-readable code, for example identity.tenant_missing.",
+            "examples": [
+              "identity.tenant_missing"
+            ],
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "description": "Optional machine-readable context. For validation failures this object carries field_errors, an array of {field, code, message} objects naming the rejected fields. Never contains secrets.",
+            "type": "object"
+          },
+          "message": {
+            "description": "Human-readable message safe to show to clients.",
+            "examples": [
+              "tenant is required"
+            ],
+            "type": "string"
+          },
+          "module": {
+            "description": "Owning domain module, for example identity or institution.",
+            "examples": [
+              "identity"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "module",
+          "message"
+        ],
+        "type": "object"
+      },
+      "ErrorEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "FieldError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "Stable validation code, for example required, too_short, invalid_format.",
+            "type": "string"
+          },
+          "field": {
+            "description": "JSON field path that failed validation, for example password.",
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "HealthStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "db": {
+            "description": "PostgreSQL readiness. Present on /health/ready.",
+            "enum": [
+              "ready",
+              "not-configured"
+            ],
+            "type": "string"
+          },
+          "modules": {
+            "description": "Registered domain module names. Present on /health/ready.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "ok when every dependency the endpoint checks is ready, degraded otherwise.",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "InstitutionConfig": {
+        "additionalProperties": false,
+        "description": "Tenant configuration, one record per tenant, versioned, with an audit history (PRODUCT_SCOPE section 5). Configuration is data, not code. Every section is optional on PATCH; omitted sections are unchanged. The modules_enabled list names domains from DOMAIN_MAP; a tenant enables only the modules its type and operations need.",
+        "properties": {
+          "academic_calendar": {
+            "description": "Academic year, terms, holidays, working days.",
+            "type": "object"
+          },
+          "academic_structure": {
+            "description": "Structure type (school grades, college programmes, university faculties) with grades or programmes, sections or batches, terms or semesters.",
+            "type": "object"
+          },
+          "branding": {
+            "description": "Logo reference, colours, name shown to users.",
+            "type": "object"
+          },
+          "communication": {
+            "description": "Conversation policies, student-teacher chat policy, retention, moderation.",
+            "type": "object"
+          },
+          "config_version": {
+            "description": "Monotonic version, incremented on every accepted change. Returned with every config read and change.",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "finance": {
+            "description": "Currency, fee heads, plans, schedules, concessions, payment gateway adapter selection.",
+            "type": "object"
+          },
+          "grading": {
+            "description": "Grading schemes, weightage, pass rules.",
+            "type": "object"
+          },
+          "hostel": {
+            "description": "Buildings, blocks, warden assignments, out-pass policy, mess policy.",
+            "type": "object"
+          },
+          "identity": {
+            "description": "Institution type, legal name, short name, contact, address. Mirrors the tenant profile; the tenant record is the source of truth for identity fields.",
+            "type": "object"
+          },
+          "modules_enabled": {
+            "description": "Domain names enabled for this tenant, from DOMAIN_MAP section 3. Phase 1 tenants enable identity and institution; later phases add their domains here.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notifications": {
+            "description": "Channels enabled, quiet hours defaults, templates, localization.",
+            "type": "object"
+          },
+          "plans_and_limits": {
+            "description": "Subscription or plan limits, only if the product requires them.",
+            "type": "object"
+          },
+          "policies": {
+            "description": "Consent, data retention, document access, correction workflows.",
+            "type": "object"
+          },
+          "tenant_id": {
+            "description": "Tenant this configuration belongs to. Always the session tenant.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_by_user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tenant_id",
+          "config_version"
+        ],
+        "type": "object"
+      },
+      "InstitutionConfigUpdateRequest": {
+        "additionalProperties": false,
+        "description": "Partial configuration update. Only the listed sections may change; config_version and tenant_id are server-assigned and never accepted from the client. Every accepted change writes one config history entry and emits institution.config.changed. An unperformed write never returns success (ADR-013).",
+        "properties": {
+          "academic_calendar": {
+            "type": "object"
+          },
+          "academic_structure": {
+            "type": "object"
+          },
+          "branding": {
+            "type": "object"
+          },
+          "communication": {
+            "type": "object"
+          },
+          "finance": {
+            "type": "object"
+          },
+          "grading": {
+            "type": "object"
+          },
+          "hostel": {
+            "type": "object"
+          },
+          "modules_enabled": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notifications": {
+            "type": "object"
+          },
+          "plans_and_limits": {
+            "type": "object"
+          },
+          "policies": {
+            "type": "object"
+          }
+        },
+        "type": "object"
+      },
+      "Invitation": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invited_by_user_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignment"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "pending awaits acceptance. accepted, cancelled, and expired are terminal.",
+            "enum": [
+              "pending",
+              "accepted",
+              "cancelled",
+              "expired"
+            ],
+            "type": "string"
+          },
+          "tenant_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenant_id",
+          "email",
+          "status",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "InvitationAcceptRequest": {
+        "additionalProperties": false,
+        "description": "Accept an invitation and set the account password. The invitation token travels in the path, never in a query string.",
+        "properties": {
+          "display_name": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "password": {
+            "description": "New account password, minimum 8 characters. Hashed with Argon2id, never stored in plain text.",
+            "format": "password",
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "type": "object"
+      },
+      "InvitationCreateRequest": {
+        "additionalProperties": false,
+        "description": "Invite a user into the session tenant. The tenant is the session tenant, never a field in this body.",
+        "properties": {
+          "display_name": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "expires_in_days": {
+            "default": 7,
+            "description": "Invitation validity in days. Default 7.",
+            "maximum": 30,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "roles": {
+            "description": "Scoped roles the invited user will hold on acceptance. The inviter may only assign roles and scopes they are permitted to grant (permission identity.role.assign).",
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignment"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "email",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "InvitationListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Invitation"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "description": "Login credentials. Passwords are hashed with Argon2id server-side and are never stored, logged, or returned.",
+        "properties": {
+          "device_label": {
+            "description": "Optional label for this session, for example Pixel 8.",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "identifier": {
+            "description": "Account email address (or tenant-configured username).",
+            "type": "string"
+          },
+          "password": {
+            "description": "Account password. Never logged, never stored in plain text.",
+            "format": "password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "identifier",
+          "password"
+        ],
+        "type": "object"
+      },
+      "LoginResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_tenant_id": {
+            "description": "Tenant bound to this session. Null when the user has no active membership yet; the client then calls POST /api/v1/identity/auth/tenant/select after the user picks a membership.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "csrf_token": {
+            "description": "CSRF token for unsafe requests authenticated by the session cookie. Send as the X-CSRF-Token header. Rotated on login and refresh.",
+            "type": "string"
+          },
+          "memberships": {
+            "description": "All active memberships of this user. Roles resolve server-side from these memberships.",
+            "items": {
+              "$ref": "#/components/schemas/Membership"
+            },
+            "type": "array"
+          },
+          "session": {
+            "$ref": "#/components/schemas/Session"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "user",
+          "session",
+          "memberships"
+        ],
+        "type": "object"
+      },
+      "MeResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_tenant_id": {
+            "description": "Active tenant bound to this session. Null when no membership is active.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "memberships": {
+            "description": "All active memberships of this user, each with its roles and scopes in that tenant.",
+            "items": {
+              "$ref": "#/components/schemas/Membership"
+            },
+            "type": "array"
+          },
+          "roles_in_active_tenant": {
+            "description": "Scoped role assignments of this user in the active tenant. Empty when no tenant is active.",
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignment"
+            },
+            "type": "array"
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
+          }
+        },
+        "required": [
+          "user",
+          "memberships"
+        ],
+        "type": "object"
+      },
+      "Membership": {
+        "additionalProperties": false,
+        "description": "One user's membership in one tenant. A user may hold several memberships, each with its own roles and scopes. The session's active tenant is exactly one membership; tenant-scoped data is read only through the active membership.",
+        "properties": {
+          "id": {
+            "description": "Opaque membership identifier. Used by POST /api/v1/identity/auth/tenant/select to switch the session's active tenant.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignment"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Suspended memberships cannot be selected as the active tenant.",
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Tenant (institution) this membership belongs to. Server-resolved from the session, never client-supplied on tenant-scoped paths.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "tenant_name": {
+            "description": "Institution short name, for tenant-picker display.",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "tenant_id",
+          "roles"
+        ],
+        "type": "object"
+      },
+      "MembershipListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Membership"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "PaginationMeta": {
+        "additionalProperties": false,
+        "description": "Pagination metadata returned alongside every paginated list. Lists are always paginated; there is no unpaged list endpoint.",
+        "properties": {
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "total_items": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total_pages": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "page",
+          "page_size",
+          "total_items",
+          "total_pages"
+        ],
+        "type": "object"
+      },
+      "RefreshResponse": {
+        "additionalProperties": false,
+        "description": "Result of a successful refresh. The presented refresh token is revoked and a new one is returned; the old token must not be reused. A new session cookie is also set.",
+        "properties": {
+          "csrf_token": {
+            "description": "New CSRF token for unsafe requests authenticated by the session cookie.",
+            "type": "string"
+          },
+          "refresh_token": {
+            "description": "New opaque refresh token. A credential: store it securely (Keychain/Keystore on mobile), never log it.",
+            "type": "string"
+          },
+          "session": {
+            "$ref": "#/components/schemas/Session"
+          }
+        },
+        "required": [
+          "session",
+          "refresh_token",
+          "csrf_token"
+        ],
+        "type": "object"
+      },
+      "RoleAssignment": {
+        "additionalProperties": false,
+        "description": "One scoped role assignment. Every assignment carries a scope; an assignment without a scope is invalid. A role without an explicit scope defaults to the narrowest scope that makes sense for the role, never to the whole tenant, except for tenant-level roles (PRODUCT_SCOPE section 4.2).",
+        "properties": {
+          "permissions": {
+            "description": "Effective permissions of this assignment in its scope, named domain.action, for example identity.user.read. Permissions are the unit of authorization; roles are bundles of permissions.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "role": {
+            "description": "Role preset name, for example institution_administrator, teacher, parent. Role names are configurable per tenant; the preset names come from PRODUCT_SCOPE section 4.1.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Opaque identifier of the scoped resource. For tenant scope this is the tenant ID.",
+            "type": "string"
+          },
+          "scope_type": {
+            "description": "Scope kind. class covers class or section scope; department covers department or faculty.",
+            "enum": [
+              "tenant",
+              "campus",
+              "department",
+              "class",
+              "hostel_building",
+              "resource"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "scope_type",
+          "scope_id"
+        ],
+        "type": "object"
+      },
+      "Session": {
+        "additionalProperties": false,
+        "description": "One authenticated session. The session identifier itself is never returned in a body; it travels only in the HttpOnly session cookie.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "device_label": {
+            "description": "Client-supplied device label recorded at login, for session management display. Optional.",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "Opaque session identifier, used by the revoke endpoint. This is an identifier, not the session credential.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "is_current": {
+            "description": "True for the session that made the request listing sessions.",
+            "type": "boolean"
+          },
+          "last_seen_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "tenant_id": {
+            "description": "Active tenant bound to this session.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "tenant_id",
+          "created_at",
+          "expires_at"
+        ],
+        "type": "object"
+      },
+      "SessionListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "SessionRevokeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "reason": {
+            "description": "Optional reason recorded in the audit trail.",
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Tenant": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "Opaque tenant (institution) identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "legal_name": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "short_name": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "status": {
+            "description": "pending_approval awaits platform activation after onboarding. suspended blocks sign-in for the tenant. closed is terminal.",
+            "enum": [
+              "pending_approval",
+              "active",
+              "suspended",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "description": "Institution type selects the academic structure, capability set, and default module enablement (PRODUCT_SCOPE section 2).",
+            "enum": [
+              "school",
+              "college",
+              "university",
+              "hostel"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "legal_name",
+          "type",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      },
+      "TenantCreateRequest": {
+        "additionalProperties": false,
+        "description": "Onboard a new tenant (institution). Platform-operator only. The created tenant starts as pending_approval and becomes active only through POST /api/v1/institution/tenants/{tenantId}/activate. The actor is the authenticated platform operator, never a field in this body.",
+        "properties": {
+          "address": {
+            "description": "Institution postal address.",
+            "type": "string"
+          },
+          "contact_email": {
+            "format": "email",
+            "type": "string"
+          },
+          "legal_name": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "short_name": {
+            "maxLength": 64,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "school",
+              "college",
+              "university",
+              "hostel"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "legal_name",
+          "type"
+        ],
+        "type": "object"
+      },
+      "TenantSelectRequest": {
+        "additionalProperties": false,
+        "description": "Switch the session's active tenant. The membership_id must belong to the authenticated user; selecting another user's membership is forbidden. This is the only sanctioned way to change the active tenant: the tenant is never taken from a header, query parameter, or tenant field on a tenant-scoped request.",
+        "properties": {
+          "membership_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "membership_id"
+        ],
+        "type": "object"
+      },
+      "TenantUpdateRequest": {
+        "additionalProperties": false,
+        "description": "Allowlisted tenant profile update. Only the listed fields may change; id and status are never updatable through this endpoint (status changes go through activate/suspend).",
+        "properties": {
+          "legal_name": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "short_name": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "User": {
+        "additionalProperties": false,
+        "description": "Authenticated account. Roles and permissions are always scoped to a tenant through a Membership; this object carries no tenant and no roles on its own.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Display name shown to other users in the tenant.",
+            "type": "string"
+          },
+          "email": {
+            "description": "Account email address, the login identifier unless a username is configured for the tenant.",
+            "format": "email",
+            "type": "string"
+          },
+          "id": {
+            "description": "Opaque user identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "description": "active can sign in. invited has not accepted an invitation yet. deactivated cannot sign in and its sessions are revoked.",
+            "enum": [
+              "active",
+              "invited",
+              "deactivated"
+            ],
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "RefreshBearer": {
+        "bearerFormat": "opaque refresh token",
+        "description": "Server-issued opaque refresh token, used ONLY by POST /api/v1/identity/auth/refresh. Refresh tokens rotate on every use: a successful refresh revokes the presented token and returns a new one. A refresh token is a credential: never log it, never put it in a URL. It is not accepted as authentication for any other endpoint.",
+        "scheme": "bearer",
+        "type": "http"
+      },
+      "SessionCookie": {
+        "description": "Server-issued opaque session identifier, set as an HttpOnly, Secure, SameSite=Lax cookie by POST /api/v1/identity/auth/login and POST /api/v1/identity/auth/refresh. The cookie value is a credential: never log it, never put it in a URL. Unsafe (non-GET) requests authenticated by this cookie must also send the X-CSRF-Token header whose value is the csrf_token returned by login or refresh (spec section 6: CSRF protection where cookie-based browser sessions are used). The session is bound to one active tenant at a time; see POST /api/v1/identity/auth/tenant/select.",
+        "in": "cookie",
+        "name": "session_id",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "contact": {
+      "name": "Scratch-build platform team"
+    },
+    "description": "Contract-first API for the Scratch-build education platform (Go modular monolith, one deployable). Phase 1 covers identity, tenancy, and institution configuration only. Phase 2-5 domain paths are present as explicitly marked planned stubs that return 501 until their phase lands (ADR-013: an endpoint either performs its effect or returns an error, never placeholder success). Tenant resolution: for every tenant-scoped path the tenant comes from the authenticated session (server-side memberships), never from a client-supplied tenant field, header, or query parameter (ADR-011). The only exception is the platform-operator tenant administration paths under /api/v1/institution/tenants/{tenantId}, where the tenantId in the path names the tenant being administered by a platform role, not the caller's session tenant. Roles and permissions resolve server-side from the account and its tenant membership. Identifiers are UUID or ULID opaque strings. All timestamps are RFC 3339 UTC. No endpoint in this contract accepts or returns a secret value except the login password in the request body and the rotated refresh token in the refresh response, both of which must never be logged.",
+    "title": "Scratch-build Education Platform API",
+    "version": "0.1.0-phase1"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/academics/structures": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Academic structures, subjects, and faculty assignments belongs to the academics domain, Phase 2 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Academic structures, subjects, and faculty assignments",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "academics",
+        "x-phase": 2,
+        "x-planned": true
+      }
+    },
+    "/api/v1/admissions/applications": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Admission applications, enquiries, review, and decisions belongs to the admissions domain, Phase 2 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Admission applications, enquiries, review, and decisions",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "admissions",
+        "x-phase": 2,
+        "x-planned": true
+      }
+    },
+    "/api/v1/analytics/reports": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Derived analytics reports and trends belongs to the analytics domain, Phase 5 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Derived analytics reports and trends",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "analytics",
+        "x-phase": 5,
+        "x-planned": true
+      }
+    },
+    "/api/v1/assessment/assessments": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Assessments and marks on the single marks model belongs to the assessment domain, Phase 2 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Assessments and marks on the single marks model",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "assessment",
+        "x-phase": 2,
+        "x-planned": true
+      }
+    },
+    "/api/v1/attendance/sessions": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Attendance sessions and records belongs to the attendance domain, Phase 2 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Attendance sessions and records",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "attendance",
+        "x-phase": 2,
+        "x-planned": true
+      }
+    },
+    "/api/v1/audit/events": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Append-only audit trail reads belongs to the audit domain, Phase 5 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Append-only audit trail reads",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "audit",
+        "x-phase": 5,
+        "x-planned": true
+      }
+    },
+    "/api/v1/communication/conversations": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Conversations and messages (persisted before live delivery) belongs to the communication domain, Phase 3 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Conversations and messages (persisted before live delivery)",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "communication",
+        "x-phase": 3,
+        "x-planned": true
+      }
+    },
+    "/api/v1/facilities": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Facilities, rooms, labs, and bookings belongs to the facilities domain, Phase 4 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Facilities, rooms, labs, and bookings",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "facilities",
+        "x-phase": 4,
+        "x-planned": true
+      }
+    },
+    "/api/v1/finance/invoices": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Invoices and payments on the single fee ledger belongs to the finance domain, Phase 3 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Invoices and payments on the single fee ledger",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "finance",
+        "x-phase": 3,
+        "x-planned": true
+      }
+    },
+    "/api/v1/guardians": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Guardian profiles and parent-child relationships belongs to the guardians domain, Phase 2 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Guardian profiles and parent-child relationships",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "guardians",
+        "x-phase": 2,
+        "x-planned": true
+      }
+    },
+    "/api/v1/hostel/buildings": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Hostel buildings, rooms, beds, and allocations belongs to the hostel domain, Phase 4 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Hostel buildings, rooms, beds, and allocations",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "hostel",
+        "x-phase": 4,
+        "x-planned": true
+      }
+    },
+    "/api/v1/hr/staff": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Staff profiles, leave, and document expiry belongs to the hr domain, Phase 4 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Staff profiles, leave, and document expiry",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "hr",
+        "x-phase": 4,
+        "x-planned": true
+      }
+    },
+    "/api/v1/identity/auth/login": {
+      "post": {
+        "description": "Authenticates with identifier and password (Argon2id verification server-side). On success sets the HttpOnly session cookie and returns the user, the session, the csrf_token, and all memberships. The session is bound to one active tenant: when the user has exactly one active membership it becomes active automatically; otherwise the client calls POST /api/v1/identity/auth/tenant/select. A failed login returns 401 identity.invalid_credentials and reveals nothing about whether the identifier exists. Rate-limited; repeated failures return 429.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Authenticated. Session cookie is set."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.invalid_credentials",
+                    "message": "Identifier or password is incorrect.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Identifier or password is incorrect."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.rate_limited",
+                    "message": "Too many login attempts. Retry after the Retry-After interval.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Too many login attempts. Retry after the Retry-After interval."
+          }
+        },
+        "security": [],
+        "summary": "Log in",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identity/auth/logout": {
+      "post": {
+        "description": "Revokes the current session and clears the session cookie. The response confirms the revocation; logout never reports success for a session that was not revoked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "revoked": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "revoked"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Current session revoked."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          }
+        },
+        "summary": "Log out",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identity/auth/me": {
+      "get": {
+        "description": "Returns the authenticated user, all memberships, the active tenant, and the scoped roles in the active tenant. Roles resolve server-side from the memberships, never from the request.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Current user and memberships."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          }
+        },
+        "summary": "Current user",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identity/auth/memberships": {
+      "get": {
+        "description": "Lists the tenant memberships of the authenticated user, each with its roles and scopes. The client uses this list for the tenant picker, then switches the active tenant with POST /api/v1/identity/auth/tenant/select.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/PageQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PageSizeQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembershipListResponse"
+                }
+              }
+            },
+            "description": "Memberships of the authenticated user."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          }
+        },
+        "summary": "List my tenant memberships",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identity/auth/refresh": {
+      "post": {
+        "description": "Presents the refresh token as a Bearer token and rotates it: the presented token is revoked and a new refresh token and session cookie are returned. A reused or revoked refresh token returns 401 identity.refresh_revoked and revokes the whole token family as a precaution. This is the only endpoint that accepts the refresh bearer token.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RefreshResponse"
+                }
+              }
+            },
+            "description": "Session refreshed. A new session cookie is set and the old refresh token is revoked."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.refresh_revoked",
+                    "message": "Refresh token is invalid, expired, or already used.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Refresh token is invalid, expired, or already used."
+          }
+        },
+        "security": [
+          {
+            "RefreshBearer": []
+          }
+        ],
+        "summary": "Refresh a session",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identity/auth/sessions": {
+      "get": {
+        "description": "Lists the authenticated user's own sessions in the active tenant, most recent first, with is_current marking the session that made the request. Use the session id with POST /api/v1/identity/auth/sessions/{sessionId}/revoke to revoke one. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/PageQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PageSizeQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionListResponse"
+                }
+              }
+            },
+            "description": "Own sessions in the active tenant."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          }
+        },
+        "summary": "List my sessions",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identity/auth/sessions/{sessionId}/revoke": {
+      "post": {
+        "description": "Revokes one session by id and emits identity.session.revoked. Revoking another user's session requires permission identity.session.revoke; a user may always revoke their own sessions. The response confirms the revocation; revocation never reports success for a session that was not revoked. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "description": "Opaque session identifier.",
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionRevokeRequest"
+              }
+            }
+          },
+          "description": "Request body.",
+          "required": false
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "revoked": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "session_id": {
+                      "format": "uuid",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "revoked",
+                    "session_id"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Session revoked."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Not permitted to revoke this session.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not permitted to revoke this session."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.session_not_found",
+                    "message": "No session with this id exists in the active tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No session with this id exists in the active tenant."
+          }
+        },
+        "summary": "Revoke a session",
+        "tags": [
+          "Identity"
+        ],
+        "x-required-permission": "identity.session.revoke"
+      }
+    },
+    "/api/v1/identity/auth/tenant/select": {
+      "post": {
+        "description": "Switches the session's active tenant to the membership named by membership_id. The membership must belong to the authenticated user; selecting another user's membership is forbidden. This is the only sanctioned way to change the active tenant: the tenant is never taken from a header, query parameter, or tenant field on a tenant-scoped request (ADR-011).",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantSelectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Active tenant switched. Returns the user with the new active tenant."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "The membership does not belong to the authenticated user or is suspended.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "The membership does not belong to the authenticated user or is suspended."
+          }
+        },
+        "summary": "Select the active tenant",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/identity/invitations": {
+      "get": {
+        "description": "Lists invitations in the session tenant, newest first. Requires permission identity.user.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/PageQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PageSizeQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationListResponse"
+                }
+              }
+            },
+            "description": "Invitations in the session tenant."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Not permitted to read invitations in this tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not permitted to read invitations in this tenant."
+          }
+        },
+        "summary": "List invitations",
+        "tags": [
+          "Identity"
+        ],
+        "x-required-permission": "identity.user.read"
+      },
+      "post": {
+        "description": "Invites a user into the session tenant with scoped roles, effective on acceptance. The invitation is emailed out of band by the notifications domain; this endpoint returns the invitation record, never the acceptance token. Requires permission identity.user.invite and, for the assigned roles, identity.role.assign. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitation"
+                }
+              }
+            },
+            "description": "Invitation created."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Not permitted to invite users in this tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not permitted to invite users in this tenant."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.invitation_exists",
+                    "message": "A pending invitation already exists for this email in this tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A pending invitation already exists for this email in this tenant."
+          }
+        },
+        "summary": "Invite a user",
+        "tags": [
+          "Identity"
+        ],
+        "x-required-permission": "identity.user.invite"
+      }
+    },
+    "/api/v1/identity/invitations/{invitationId}/cancel": {
+      "post": {
+        "description": "Cancels a pending invitation. Terminal states (accepted, cancelled, expired) cannot be cancelled. Requires permission identity.user.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "description": "Opaque invitation identifier.",
+            "in": "path",
+            "name": "invitationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invitation"
+                }
+              }
+            },
+            "description": "Invitation cancelled."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Not permitted to manage users in this tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not permitted to manage users in this tenant."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.invitation_not_found",
+                    "message": "No invitation with this id exists in the session tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No invitation with this id exists in the session tenant."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.invitation_not_pending",
+                    "message": "Only a pending invitation can be cancelled.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only a pending invitation can be cancelled."
+          }
+        },
+        "summary": "Cancel an invitation",
+        "tags": [
+          "Identity"
+        ],
+        "x-required-permission": "identity.user.manage"
+      }
+    },
+    "/api/v1/identity/invitations/{token}/accept": {
+      "post": {
+        "description": "Accepts an invitation using the token delivered to the invitee, sets the account password, and creates the account with the invited scoped roles in the invitation tenant. The token travels in the path, never in a query string, and is single-use. On success the response is the same shape as login: session cookie set, user, session, and memberships.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitationAcceptRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                }
+              }
+            },
+            "description": "Invitation accepted. Session cookie is set."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.invitation_invalid",
+                    "message": "Invitation token is invalid, expired, or already used.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Invitation token is invalid, expired, or already used."
+          }
+        },
+        "security": [],
+        "summary": "Accept an invitation",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/institution/campuses": {
+      "get": {
+        "description": "Lists campuses of the session tenant. Requires permission institution.profile.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/PageQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PageSizeQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CampusListResponse"
+                }
+              }
+            },
+            "description": "Campuses of the session tenant."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission institution.profile.read is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission institution.profile.read is required."
+          }
+        },
+        "summary": "List campuses",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.profile.read"
+      },
+      "post": {
+        "description": "Creates a campus inside the session tenant. Campus codes are unique within the tenant. Requires permission institution.campus.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampusCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campus"
+                }
+              }
+            },
+            "description": "Campus created."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission institution.campus.manage is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission institution.campus.manage is required."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.campus_code_in_use",
+                    "message": "A campus with this code already exists in the tenant.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "A campus with this code already exists in the tenant."
+          }
+        },
+        "summary": "Create a campus",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.campus.manage"
+      }
+    },
+    "/api/v1/institution/campuses/{campusId}": {
+      "get": {
+        "description": "Reads one campus of the session tenant. Requires permission institution.profile.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "description": "Opaque campus identifier.",
+            "in": "path",
+            "name": "campusId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campus"
+                }
+              }
+            },
+            "description": "Campus record."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission institution.profile.read is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission institution.profile.read is required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.campus_not_found",
+                    "message": "No campus with this id exists in the session tenant.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No campus with this id exists in the session tenant."
+          }
+        },
+        "summary": "Read a campus",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.profile.read"
+      },
+      "patch": {
+        "description": "Allowlisted update of a campus in the session tenant (name, address, timezone, status). The campus id and tenant_id are never updatable. Requires permission institution.campus.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          },
+          {
+            "description": "Opaque campus identifier.",
+            "in": "path",
+            "name": "campusId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CampusUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Campus"
+                }
+              }
+            },
+            "description": "Campus updated."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission institution.campus.manage is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission institution.campus.manage is required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.campus_not_found",
+                    "message": "No campus with this id exists in the session tenant.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No campus with this id exists in the session tenant."
+          }
+        },
+        "summary": "Update a campus",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.campus.manage"
+      }
+    },
+    "/api/v1/institution/config": {
+      "get": {
+        "description": "Reads the configuration of the session tenant, with its current config_version. Requires permission institution.profile.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstitutionConfig"
+                }
+              }
+            },
+            "description": "Tenant configuration."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission institution.profile.read is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission institution.profile.read is required."
+          }
+        },
+        "summary": "Read tenant configuration",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.profile.read"
+      },
+      "patch": {
+        "description": "Partial update of the session tenant configuration. Only the listed sections may change; config_version and tenant_id are server-assigned. Every accepted change increments config_version, writes one config history entry, and emits institution.config.changed. Requires permission institution.config.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InstitutionConfigUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstitutionConfig"
+                }
+              }
+            },
+            "description": "Tenant configuration updated."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission institution.config.manage is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission institution.config.manage is required."
+          }
+        },
+        "summary": "Update tenant configuration",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.config.manage"
+      }
+    },
+    "/api/v1/institution/config/history": {
+      "get": {
+        "description": "Reads the audit history of configuration changes for the session tenant, newest first. Phase 1 configuration audit requirement (PRODUCT_SCOPE section 5). Requires permission institution.audit.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/PageQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PageSizeQuery"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigHistoryResponse"
+                }
+              }
+            },
+            "description": "Configuration audit history."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission institution.audit.read is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission institution.audit.read is required."
+          }
+        },
+        "summary": "Read configuration audit history",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.audit.read"
+      }
+    },
+    "/api/v1/institution/tenant": {
+      "get": {
+        "description": "Reads the institution profile of the session tenant. Requires permission institution.profile.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "description": "Session tenant profile."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "No active tenant in the session, or permission institution.profile.read is missing.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No active tenant in the session, or permission institution.profile.read is missing."
+          }
+        },
+        "summary": "Read the session tenant",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.profile.read"
+      },
+      "patch": {
+        "description": "Allowlisted update of the session tenant profile (legal_name, short_name only). Status changes go through the platform activate/suspend endpoints. Requires permission institution.profile.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "description": "Tenant profile updated."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission institution.profile.manage is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission institution.profile.manage is required."
+          }
+        },
+        "summary": "Update the session tenant",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "institution.profile.manage"
+      }
+    },
+    "/api/v1/institution/tenants": {
+      "post": {
+        "description": "Onboards a new tenant (institution). Platform-owner only. The tenant starts as pending_approval and becomes active only through POST /api/v1/institution/tenants/{tenantId}/activate. Emits institution.tenant.created. This is a platform path: the tenantId in the path of the sibling administration endpoints names the tenant being administered, not the caller's session tenant.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "description": "Tenant created as pending_approval."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Platform-owner role required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Platform-owner role required."
+          }
+        },
+        "summary": "Create a tenant (platform operator)",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "platform.tenant.create"
+      }
+    },
+    "/api/v1/institution/tenants/{tenantId}": {
+      "get": {
+        "description": "Reads one tenant by id. Platform-owner and platform-support roles only; support access is scoped and time-limited (PRODUCT_SCOPE section 3). This path param names the tenant being administered, not the caller's session tenant.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "description": "Opaque tenant identifier.",
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "description": "Tenant record."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Platform role required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Platform role required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.tenant_not_found",
+                    "message": "No tenant with this id exists.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No tenant with this id exists."
+          }
+        },
+        "summary": "Read a tenant (platform operator)",
+        "tags": [
+          "Institution"
+        ]
+      }
+    },
+    "/api/v1/institution/tenants/{tenantId}/activate": {
+      "post": {
+        "description": "Moves a pending_approval tenant to active. Platform-owner only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "description": "Opaque tenant identifier.",
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "description": "Tenant activated."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Platform-owner role required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Platform-owner role required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.tenant_not_found",
+                    "message": "No tenant with this id exists.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No tenant with this id exists."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.tenant_not_pending",
+                    "message": "Only a pending_approval tenant can be activated.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only a pending_approval tenant can be activated."
+          }
+        },
+        "summary": "Activate a tenant (platform operator)",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "platform.tenant.create"
+      }
+    },
+    "/api/v1/institution/tenants/{tenantId}/suspend": {
+      "post": {
+        "description": "Moves an active tenant to suspended, which blocks sign-in for that tenant. Platform-owner only.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "description": "Opaque tenant identifier.",
+            "in": "path",
+            "name": "tenantId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tenant"
+                }
+              }
+            },
+            "description": "Tenant suspended."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Platform-owner role required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Platform-owner role required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.tenant_not_found",
+                    "message": "No tenant with this id exists.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No tenant with this id exists."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "institution.tenant_not_active",
+                    "message": "Only an active tenant can be suspended.",
+                    "module": "institution"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only an active tenant can be suspended."
+          }
+        },
+        "summary": "Suspend a tenant (platform operator)",
+        "tags": [
+          "Institution"
+        ],
+        "x-required-permission": "platform.tenant.create"
+      }
+    },
+    "/api/v1/library/catalogue": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Library catalogue and circulation belongs to the library domain, Phase 4 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Library catalogue and circulation",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "library",
+        "x-phase": 4,
+        "x-planned": true
+      }
+    },
+    "/api/v1/modules": {
+      "get": {
+        "description": "Returns the names of the domain modules registered in this process. Foundation endpoint; Phase 1 returns [\"identity\"]. No authentication.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "modules": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "modules"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Registered module names."
+          }
+        },
+        "security": [],
+        "summary": "List registered modules",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/notifications/inbox": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Notification inbox, preferences, and device registrations belongs to the notifications domain, Phase 3 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Notification inbox, preferences, and device registrations",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "notifications",
+        "x-phase": 3,
+        "x-planned": true
+      }
+    },
+    "/api/v1/students": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Student records and enrollment lifecycle belongs to the students domain, Phase 2 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Student records and enrollment lifecycle",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "students",
+        "x-phase": 2,
+        "x-planned": true
+      }
+    },
+    "/api/v1/support/tickets": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Helpdesk tickets with lifecycle belongs to the support domain, Phase 5 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Helpdesk tickets with lifecycle",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "support",
+        "x-phase": 5,
+        "x-planned": true
+      }
+    },
+    "/api/v1/timetable": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Timetable slots, room allocations, and substitutions belongs to the timetable domain, Phase 2 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Timetable slots, room allocations, and substitutions",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "timetable",
+        "x-phase": 2,
+        "x-planned": true
+      }
+    },
+    "/api/v1/transport/routes": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. Transport routes, stops, vehicles, and drivers belongs to the transport domain, Phase 4 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: Transport routes, stops, vehicles, and drivers",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "transport",
+        "x-phase": 4,
+        "x-planned": true
+      }
+    },
+    "/api/v1/ws": {
+      "get": {
+        "description": "PLANNED, NOT IMPLEMENTED. WebSocket realtime gateway (delivery only, messages persisted first per ADR-006) belongs to the communication domain, Phase 3 (DOMAIN_MAP). This stub exists so clients can discover the planned surface; it performs no write and returns 501 not_implemented with the standard error envelope until its phase lands (ADR-013). Do not build a client against this path as if it worked.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "501": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "platform.not_implemented",
+                    "message": "This endpoint is planned for a later phase and is not implemented yet.",
+                    "module": "platform"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "This endpoint is planned for a later phase and is not implemented yet."
+          }
+        },
+        "summary": "Planned: WebSocket realtime gateway (delivery only, messages persisted first per ADR-006)",
+        "tags": [
+          "Planned"
+        ],
+        "x-domain": "communication",
+        "x-phase": 3,
+        "x-planned": true
+      }
+    },
+    "/health/live": {
+      "get": {
+        "description": "Returns 200 while the process is alive. No authentication, no dependencies checked.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Process is alive."
+          }
+        },
+        "security": [],
+        "summary": "Liveness probe",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "description": "Returns 200 only when the database is configured and reachable; 503 degraded otherwise, with db set to not-configured. Matches the foundation /health/ready behaviour.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Ready."
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Degraded: a dependency is not ready."
+          }
+        },
+        "security": [],
+        "summary": "Readiness probe",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/health/startup": {
+      "get": {
+        "description": "Returns 200 once the process has finished starting. No authentication.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatus"
+                }
+              }
+            },
+            "description": "Started."
+          }
+        },
+        "security": [],
+        "summary": "Startup probe",
+        "tags": [
+          "Health"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "SessionCookie": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "Local development server (foundation default ADDR :8080). Production base URL is deployment configuration, not part of this contract.",
+      "url": "http://localhost:8080"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Liveness, readiness, and startup probes. No authentication.",
+      "name": "Health"
+    },
+    {
+      "description": "Phase 1. Authentication, sessions, current user, tenant memberships, invitations.",
+      "name": "Identity"
+    },
+    {
+      "description": "Phase 1. Tenant onboarding and administration, session-tenant profile, campuses, configuration and its audit history.",
+      "name": "Institution"
+    },
+    {
+      "description": "Phase 2-5. Explicitly not implemented. Each stub returns 501 with the standard error envelope until its phase lands.",
+      "name": "Planned"
+    }
+  ]
+}

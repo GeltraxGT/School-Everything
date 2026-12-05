@@ -31,3 +31,7 @@
   performs a real database health check, migrations run at server
   startup with fail-fast, no-DB degraded behaviour preserved.
   24/24 tests pass with a real database, 19 pass / 5 skip without.
+- Contracts landed 2026-12-06 (`1179f13`): contract-first OpenAPI
+  3.1 (43 paths, 32 schemas) and 5 Phase 1 event schemas, with
+  7 contract tests. ADR-014 canonicalises dotted event-type
+  names with DOMAIN_MAP as the ownership authority.

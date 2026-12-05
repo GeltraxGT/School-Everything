@@ -83,6 +83,24 @@ started (Go bootstrap + health/observability slice).**
   slice. Lesson recorded: `go run` leaves orphan server children;
   smoke with a built binary and kill the exact PID, never pkill
   patterns that match the shell.
+- 2026-12-06 ~04:10 IST: U4 LANDED (contracts). Worker in isolated
+  worktree `work-scratch-contracts`, branch `contracts`, merged to
+  main as `1179f13` (11 files, +5,204 lines; merge commit, main had
+  moved on U6, no rebase). OpenAPI 3.1: 43 paths, 32 schemas, 24
+  Phase 1 operations fully specified, 19 planned stubs returning
+  501, session-cookie + refresh-bearer auth per ADR-011, tenant
+  from the session on every tenant-scoped path. Event schemas:
+  envelope + 5 Phase 1 events. 7 contract tests pass. Two fix
+  rounds before landing, both verified by the coordinator: (1)
+  event names corrected from underscore to dotted form per spec
+  section 7; (2) tenant/config event names corrected to the
+  DOMAIN_MAP institution-domain names and the missing
+  `institution.campus.created` schema added. ADR-014 records the
+  canonical dotted form and DOMAIN_MAP as ownership authority.
+  Coordinator verified: gofmt clean, go vet pass, JSON valid,
+  old-name greps empty. Campus emit-note asymmetry flagged by the
+  fix unit was checked and is a non-issue: no operation carries an
+  emit note in its description.
 - 2026-12-06 ~03:45 IST: PILOT U1 LANDED (reference inventory).
   Worker in isolated worktree `work-scratch-reference`, branch
   `pilot-reference`, merged ff to main as `e2c8f06` (3 files,
