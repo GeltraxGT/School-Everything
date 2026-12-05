@@ -1,9 +1,9 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~03:10 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-06 ~03:45 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `ae90fbb5` (workspace scaffold; Scratch-build
-checkpoint pending this run).
+Remote main at last push: `af3db4df` (foundation checkpoint, 21 files).
+Local main now: `e2c8f06` (reference inventory landed, push pending).
 
 ## Current phase
 
@@ -38,6 +38,16 @@ started (Go bootstrap + health/observability slice).**
 - Foundation slice: `cmd/server` + `internal/platform/*` +
   `internal/domains/identity` (tenant context, correlation IDs,
   health, structured logging, module registry). No database yet.
+- 2026-12-06 ~03:45 IST: PILOT U1 LANDED (reference inventory).
+  Worker in isolated worktree `work-scratch-reference`, branch
+  `pilot-reference`, merged ff to main as `e2c8f06` (3 files,
+  +1,051 lines). `docs/reference/` complete: REFERENCE_REPOSITORIES,
+  FEATURE_COVERAGE_MATRIX (82 rows, modules A-M, Adopt 24 / Adapt 48 /
+  Reject 10), KNOWN_LEGACY_PROBLEMS (QA-001..042 correctly attributed
+  to the clean scaffold, not the old backend). Coordinator verified:
+  gofmt clean, go vet pass, go test 7/7, secret grep clean. Pilot
+  falsified nothing in the brief template; scaling to a rolling
+  window (max 7 direct children) with the same brief shape.
 
 ## Blockers
 
@@ -55,13 +65,16 @@ started (Go bootstrap + health/observability slice).**
 
 ## Next actions
 
-1. Coordinator: reference inventory (`docs/reference/`) from
-   `all old-repos/` — read-only, no secrets copied, no credentials
-   opened. Record only that credential files exist.
-2. Coordinator: publish OpenAPI + event contracts before domain
-   implementation (contract-first).
-3. Coordinator: identity + tenancy vertical slice with cross-tenant
+1. Coordinator: publish OpenAPI + event contracts before domain
+   implementation (contract-first) — next wave, uses the matrix
+   decisions (single fee ledger, single communication domain,
+   single marks model; hostel / higher-ed / HR / transport are
+   new builds with no legacy constraint).
+2. Coordinator: identity + tenancy vertical slice with cross-tenant
    isolation tests (Phase 1 gate).
+3. Coordinator: data-platform unit — provision a real test
+   PostgreSQL (or document the exact blocker); identity persistence
+   tests depend on it.
 4. Lead: push verified checkpoints periodically; never force-push.
 
 ## Agent owners (roster, spec addendum §1)
