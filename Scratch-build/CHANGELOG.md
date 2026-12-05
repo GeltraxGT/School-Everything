@@ -22,3 +22,8 @@
   modelled, ADR-011 (session-issued tenant resolution), ADR-012
   (one canonical model per concept), ADR-013 (no placeholder
   success responses).
+- Data platform landed 2026-12-06 (`9ad99a1`): real PostgreSQL
+  16.15 provisioned locally, pgx v5.7.5 database layer with
+  tenant-scoped helpers, Postgres outbox store, checksum migration
+  runner + 0001 outbox migration. 21/21 tests pass against the
+  real database, tenant isolation proven.

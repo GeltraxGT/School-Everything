@@ -50,6 +50,23 @@ started (Go bootstrap + health/observability slice).**
   said 19 contexts, ARCHITECTURE.md lists 20 names; worker mapped
   all 20, correct call. Coordinator verified: secret grep clean,
   ADRs append-only, files match reported sizes.
+- 2026-12-06 ~04:00 IST: U2 LANDED (data platform). Worker in
+  isolated worktree `work-scratch-dataplatform`, branch
+  `data-platform`, merged to main as `9ad99a1` (13 files, +1,248
+  lines; merge commit, main had moved on U3, no rebase). Real
+  PostgreSQL 16.15 now running locally (cluster 16/main, :5432,
+  installed from Ubuntu .debs via curl after apt stalled 8+ min
+  through the proxy and the EDB tarball 403d; .debs kept at
+  `~/pgsql-binaries/debs/`, rebuild steps in POSTGRES_SETUP.md).
+  pgx v5.7.5 (v5.10 needs Go 1.25), pool MaxConns 8, tenant-scoped
+  helpers with empty-tenant refusal, PostgresOutbox, checksum
+  migration runner + 0001 outbox migration. Coordinator verified
+  against the real DB: 21/21 tests pass (11 unit + 3 real-DB
+  database, 6 httpserver, 1 events), tenant isolation proven
+  (tenant-a 2 rows, tenant-b 1 row), tables present in psql.
+  Test-only DB password is documented as test-only in
+  POSTGRES_SETUP.md. Known gap: /health/ready not yet wired to
+  DB.Health, no RLS policies yet, relay worker not built.
 - 2026-12-06 ~03:45 IST: PILOT U1 LANDED (reference inventory).
   Worker in isolated worktree `work-scratch-reference`, branch
   `pilot-reference`, merged ff to main as `e2c8f06` (3 files,
@@ -63,12 +80,11 @@ started (Go bootstrap + health/observability slice).**
 
 ## Blockers
 
-- No PostgreSQL in the sandbox yet (`psql`/`pg_isready` not found,
-  no Docker). Identity/academics persistence and tenant-isolation
-  tests against a real database are blocked until the data-platform
-  agent installs / provisions one (or documents a test-only
-  alternative). Foundation tests use in-memory fakes and are marked
-  as such.
+- PostgreSQL blocker RESOLVED 2026-12-06 (U2): real PostgreSQL
+  16.15 running locally on :5432, test DB `scratch_test`. Identity
+  persistence and tenant-isolation tests can now run against a
+  real database. Caveat: the cluster lives only in this VM and
+  does not survive a VM replacement; rebuild via POSTGRES_SETUP.md.
 - No physical iOS/Android devices in the sandbox: biometric, FCM/APNs
   and push flows are UNVERIFIED on real hardware until the user runs
   them on a device. Do not claim PASS for those.

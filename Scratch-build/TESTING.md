@@ -28,6 +28,24 @@ gofmt -l .
   pool exhaustion, report during peak attendance, limited-permission
   attachment download, role change with old session alive.
 
+## Database tests
+
+Repository tests live in `internal/platform/database/` and run
+against a real test PostgreSQL (16.15, local, see
+`docs/database/POSTGRES_SETUP.md`). They need
+`TEST_DATABASE_URL` set to a disposable database:
+
+```sh
+export TEST_DATABASE_URL='postgres://scratch_test:scratch-test-only@127.0.0.1:5432/scratch_test'
+go test -count=1 ./internal/platform/database/
+```
+
+Without `TEST_DATABASE_URL` the database tests skip with a
+`BLOCKED` message. A skip is not a pass: do not report the
+tenant-isolation or migration tests as passing unless they ran
+against the real database. Never substitute an in-memory fake
+for PostgreSQL in these tests.
+
 ## Definition of done
 
 Acceptance criteria met; tests added and passing; security and tenant

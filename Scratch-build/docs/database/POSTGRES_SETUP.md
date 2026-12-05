@@ -1,0 +1,106 @@
+# PostgreSQL setup (test instance)
+
+## Status
+
+A real PostgreSQL 16.15 runs locally in this sandbox and the
+repository tests pass against it. This document records exactly
+how it was provisioned, because the sandbox started with no
+`psql`, no Docker, and no PostgreSQL.
+
+## What was tried
+
+1. `apt-get update` — started, then made almost no progress in
+   over 8 minutes: index files trickled into
+   `/var/lib/apt/lists/partial/` from `azure.archive.ubuntu.com`
+   through the egress proxy, but the run never completed. It was
+   killed once the direct `.deb` path below succeeded. Exact
+   symptom: `apt-get update` alive (PID 24049), CPU near zero,
+   `/var/lib/apt/lists/` still containing only `auxfiles`, `lock`,
+   and `partial` after 8 minutes.
+2. Docker — absent. No `docker` or `podman` binary, so no
+   container path exists in this sandbox.
+3. EDB binary tarball — `curl` to
+   `https://get.enterprisedb.com/postgresql/postgresql-16.4-1-linux-x64-binaries.tar.gz`
+   returned HTTP 403 `AccessDenied` (111-byte XML error body).
+   Dead end.
+4. Direct `.deb` download — worked. The Ubuntu archive is
+   reachable through the proxy with plain `curl`, so the needed
+   packages were fetched individually from
+   `http://azure.archive.ubuntu.com/ubuntu/` and installed with
+   `dpkg -i`. Dependency closure was resolved by reading the
+   `Packages.gz` indexes and checking `dpkg-query` for what was
+   already installed. Only five packages were missing.
+
+## Installed packages
+
+PostgreSQL 16.15 (`16.15-0ubuntu0.24.04.1`, Ubuntu 24.04 noble),
+from these `.deb` files (kept at `~/pgsql-binaries/debs/`):
+
+- `libpq5_16.15-0ubuntu0.24.04.1_amd64.deb`
+- `libllvm17t64_17.0.6-9ubuntu1_amd64.deb`
+- `libjson-perl_4.10000-1_all.deb`
+- `ssl-cert_1.1.2ubuntu1_all.deb`
+- `postgresql-client-common_257build1.1_all.deb`
+- `postgresql-client-16_16.15-0ubuntu0.24.04.1_amd64.deb`
+- `postgresql-common_257build1.1_all.deb`
+- `postgresql-16_16.15-0ubuntu0.24.04.1_amd64.deb`
+
+Install order was the list above, then `postgresql-16`. The
+package created cluster `16/main` on port 5432, but the service
+did not auto-start (`policy-rc.d denied execution of start`, as
+expected in this container). It was started with:
+
+```sh
+pg_ctlcluster 16 main start
+pg_isready -h 127.0.0.1 -p 5432
+# 127.0.0.1:5432 - accepting connections
+```
+
+## Proof
+
+```text
+$ psql -U scratch_test -h 127.0.0.1 -d scratch_test -c 'select version();'
+ PostgreSQL 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) on x86_64-pc-linux-gnu,
+ compiled by gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, 64-bit
+```
+
+## Test database (test-only credentials)
+
+The test role and database are local-only and hold no real data.
+The password below is a documented test-only value, never a
+production secret. Do not reuse it anywhere else.
+
+```sh
+su postgres -c "psql -c \"CREATE ROLE scratch_test LOGIN PASSWORD 'scratch-test-only';\" \
+  -c 'CREATE DATABASE scratch_test OWNER scratch_test;'"
+```
+
+Run the repository tests with:
+
+```sh
+export PATH="$HOME/go-dist/go/bin:$PATH" GOPATH="$HOME/go" GOTOOLCHAIN=local
+export TEST_DATABASE_URL='postgres://scratch_test:scratch-test-only@127.0.0.1:5432/scratch_test'
+go test -count=1 ./internal/platform/database/
+```
+
+Without `TEST_DATABASE_URL` the database tests skip with a
+`BLOCKED` message and are not counted as passing.
+
+## Restarting after a VM replacement
+
+The `.deb` files live outside the VM image at
+`~/pgsql-binaries/debs/` (home survives replacements), but the
+installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and the role/database do not. After
+a replacement, re-run `dpkg -i` on the eight files above, then
+`pg_ctlcluster 16 main start`, then recreate the role and
+database with the commands above and re-run the tests. If the
+home directory itself is ever wiped, re-download the `.deb` files
+using the filenames and base URL in "Direct .deb download" above.
+
+## Production note
+
+This instance is a local test database only. Production
+PostgreSQL is a separate provisioning decision (managed service
+or a host with backups, TLS, and restricted network access) and
+is out of scope for this slice.
