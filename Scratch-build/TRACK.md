@@ -65,8 +65,24 @@ started (Go bootstrap + health/observability slice).**
   database, 6 httpserver, 1 events), tenant isolation proven
   (tenant-a 2 rows, tenant-b 1 row), tables present in psql.
   Test-only DB password is documented as test-only in
-  POSTGRES_SETUP.md. Known gap: /health/ready not yet wired to
-  DB.Health, no RLS policies yet, relay worker not built.
+  POSTGRES_SETUP.md. No RLS policies yet, relay worker not built.
+- 2026-12-06 ~04:05 IST: U6 LANDED (health wiring). Worker in
+  isolated worktree `work-scratch-health`, branch `health-wiring`,
+  merged ff to main as `067c248` (3 files, +228/-25). /health/ready
+  now runs the real DB check (2s timeout, error logged server-side
+  never in the body), migrations run at startup (fail fast on
+  unreachable DB or migration failure), DSN never logged. HealthCheck
+  is a func type so httpserver stays decoupled from the database
+  package. Coordinator verified: gofmt clean, go vet pass, without
+  DB 19 pass / 5 skip / 0 fail, with real DB 24 pass / 0 skip.
+  Live smoke on :18081 (built binary, direct PID kill): with DB
+  live 200 / ready 200 `db: ready`, without DB live 200 / ready 503
+  `db: not-configured`. Known limitation: migrations load from disk
+  via a module-root walk, not go:embed (embed cannot reach
+  `../../migrations`); a root package owning the embed is a future
+  slice. Lesson recorded: `go run` leaves orphan server children;
+  smoke with a built binary and kill the exact PID, never pkill
+  patterns that match the shell.
 - 2026-12-06 ~03:45 IST: PILOT U1 LANDED (reference inventory).
   Worker in isolated worktree `work-scratch-reference`, branch
   `pilot-reference`, merged ff to main as `e2c8f06` (3 files,

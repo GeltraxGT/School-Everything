@@ -3,36 +3,41 @@
 package httpserver
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/observability"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
 )
 
-// Health reports liveness/readiness. Ready is false until a database
-// is configured; the server still serves liveness and module routes.
+// Health reports liveness/readiness. Ready is true only when a
+// database is configured and its health check passes; the server
+// still serves liveness and module routes otherwise.
 type Health struct {
 	Status  string   `json:"status"`
 	DB      string   `json:"db"`
 	Modules []string `json:"modules"`
 }
 
-// New builds the handler for the given registry and database state.
-func New(log *slog.Logger, reg *registry.Registry, dbReady bool) http.Handler {
+// HealthCheck reports whether the database is reachable. It is the
+// database.DB.Health method in production. A nil check means no
+// database is configured, so readiness stays degraded.
+type HealthCheck func(ctx context.Context) error
+
+// New builds the handler for the given registry and database health
+// check.
+func New(log *slog.Logger, reg *registry.Registry, dbHealth HealthCheck) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health/live", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
 	})
 	mux.HandleFunc("/health/ready", func(w http.ResponseWriter, r *http.Request) {
-		status := http.StatusOK
-		db := "ready"
-		if !dbReady {
-			status = http.StatusServiceUnavailable
-			db = "not-configured"
-		}
-		writeJSON(w, status, Health{Status: map[bool]string{true: "ok", false: "degraded"}[dbReady], DB: db, Modules: reg.Names()})
+		status, db := readyStatus(r.Context(), dbHealth, log)
+		ready := status == http.StatusOK
+		writeJSON(w, status, Health{Status: map[bool]string{true: "ok", false: "degraded"}[ready], DB: db, Modules: reg.Names()})
 	})
 	mux.HandleFunc("/health/startup", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
@@ -50,6 +55,24 @@ func New(log *slog.Logger, reg *registry.Registry, dbReady bool) http.Handler {
 		m.Routes(mux)
 	}
 	return observability.Middleware(log, mux)
+}
+
+// readyStatus runs the database health check and maps the result to
+// the readiness status and db field. A failed check reports
+// degraded with db "unhealthy", never a fake ok. The check error is
+// logged, not returned to the caller, so connection details never
+// leak into a response body.
+func readyStatus(ctx context.Context, dbHealth HealthCheck, log *slog.Logger) (int, string) {
+	if dbHealth == nil {
+		return http.StatusServiceUnavailable, "not-configured"
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	if err := dbHealth(checkCtx); err != nil {
+		log.Warn("health.ready.db_unhealthy", "error", err)
+		return http.StatusServiceUnavailable, "unhealthy"
+	}
+	return http.StatusOK, "ready"
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

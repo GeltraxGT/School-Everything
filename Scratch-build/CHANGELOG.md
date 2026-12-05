@@ -27,3 +27,7 @@
   tenant-scoped helpers, Postgres outbox store, checksum migration
   runner + 0001 outbox migration. 21/21 tests pass against the
   real database, tenant isolation proven.
+- Health wiring landed 2026-12-06 (`067c248`): /health/ready now
+  performs a real database health check, migrations run at server
+  startup with fail-fast, no-DB degraded behaviour preserved.
+  24/24 tests pass with a real database, 19 pass / 5 skip without.

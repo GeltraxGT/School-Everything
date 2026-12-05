@@ -1,18 +1,25 @@
 // Command server runs the education platform API. One Go process,
 // modular monolith: domain modules register with the registry and
-// are wired by the HTTP server. No database is required to start;
-// /health/ready reports degraded until one is configured.
+// are wired by the HTTP server. When DATABASE_URL is set, the
+// server opens the database pool, runs embedded migrations, and
+// fails fast if either step fails; without it, the server still
+// starts and /health/ready reports degraded.
 package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"time"
 
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/httpserver"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
 )
@@ -26,17 +33,32 @@ func main() {
 	if addr == "" {
 		addr = ":8080"
 	}
-	dbReady := os.Getenv("DATABASE_URL") != ""
+
+	var db *database.DB
+	var dbHealth httpserver.HealthCheck
+	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
+		var err error
+		db, err = openAndMigrate(log, dsn)
+		if err != nil {
+			// Never log the DSN: it carries the database password.
+			log.Error("server.database_unavailable", "error", err)
+			os.Exit(1)
+		}
+		defer db.Close()
+		dbHealth = db.Health
+	} else {
+		log.Info("server.starting_without_database", "note", "/health/ready reports degraded until DATABASE_URL is set")
+	}
 
 	srv := &http.Server{
 		Addr:         addr,
-		Handler:      httpserver.New(log, reg, dbReady),
+		Handler:      httpserver.New(log, reg, dbHealth),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 	go func() {
-		log.Info("server.starting", "addr", addr, "db_ready", dbReady, "modules", reg.Names())
+		log.Info("server.starting", "addr", addr, "db_configured", db != nil, "modules", reg.Names())
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Error("server.failed", "error", err)
 			os.Exit(1)
@@ -49,4 +71,70 @@ func main() {
 	defer cancel()
 	_ = srv.Shutdown(ctx)
 	log.Info("server.stopped")
+}
+
+// openAndMigrate opens the pool (database.New pings once, so an
+// unreachable database fails fast here) and applies every pending
+// migration before the server listens.
+func openAndMigrate(log *slog.Logger, dsn string) (*database.DB, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	db, err := database.NewFromDSN(ctx, dsn)
+	if err != nil {
+		return nil, err
+	}
+	migFS, err := migrationsFS()
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	mig, err := database.NewMigrator(db, migFS, "migrations")
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	applied, err := mig.Migrate(ctx)
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	log.Info("server.migrations_applied", "applied", applied)
+	return db, nil
+}
+
+// migrationsFS locates the checked-in migrations directory. The
+// database package cannot embed ../../migrations itself, and
+// go:embed in this package cannot reach it either (embed patterns
+// reject ".."), so the server reads the directory from disk: it
+// walks up from the working directory to the module root, the
+// directory holding go.mod and migrations/. A future root package
+// owning a go:embed of migrations/ can replace this lookup without
+// changing the runner call. The SQL files stay the single source of
+// truth; nothing is duplicated into this binary.
+func migrationsFS() (fs.FS, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return nil, fmt.Errorf("server: locate migrations: %w", err)
+	}
+	dir := cwd
+	for {
+		if fileExists(filepath.Join(dir, "go.mod")) && dirExists(filepath.Join(dir, "migrations")) {
+			return os.DirFS(dir), nil
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return nil, errors.New("server: migrations directory not found; run the server from the Scratch-build module root or a subdirectory of it")
+		}
+		dir = parent
+	}
+}
+
+func fileExists(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && !st.IsDir()
+}
+
+func dirExists(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.IsDir()
 }
