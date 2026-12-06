@@ -943,8 +943,11 @@ func TestPhase3StubsImplemented(t *testing.T) {
 }
 
 func TestPhase3EventSchemasExist(t *testing.T) {
-	// The 9 Phase 3 event schemas from the contract brief (DOMAIN_MAP
-	// sections 3.11-3.12 name a partly different set; see the events
+	// The 9 Phase 3 event schemas from the contract brief, plus the
+	// 3 reconciliation additions (DOMAIN_MAP sections 3.11-3.12
+	// name a partly different set: communication.message.moderated
+	// from U4, notifications.delivery.failed and
+	// notifications.device.invalidated from U6; see the events
 	// README for the reconciliation note). Envelope shape and
 	// event_type const are checked for every file by
 	// TestEventSchemasDeclareEnvelope; this test guards against a
@@ -954,7 +957,10 @@ func TestPhase3EventSchemasExist(t *testing.T) {
 		"communication.message.created.json",
 		"communication.message.deleted.json",
 		"communication.message.edited.json",
+		"communication.message.moderated.json",
 		"communication.message.read.json",
+		"notifications.delivery.failed.json",
+		"notifications.device.invalidated.json",
 		"notifications.device.registered.json",
 		"notifications.device.revoked.json",
 		"notifications.notification.created.json",

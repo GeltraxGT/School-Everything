@@ -13,6 +13,19 @@
   notifications — 14 tables, 14 RLS policies, idempotency and
   dedup enforced in the database, token_hash only on devices.
   Full suite 141/141 on a fresh test database.
+- Phase 3 U6: notifications domain — inbox, unread counts,
+  preferences (quiet hours, category opt-outs), templates
+  (migration 0011 adds version), devices (register/rotate/
+  revoke, token_hash only), delivery fan-out with bounded
+  retries and dead-letter listing, FCM adapter interface +
+  fake only. Added the `notifications.delivery.failed` and
+  `notifications.device.invalidated` event schemas
+  (DOMAIN_MAP reconciliation complete for Phase 3). Full
+  suite 183/183 on the real test database. Known limits:
+  device revoke does not block identity refresh tokens yet
+  (needs an identity migration); dead-letter/unread-counts/
+  template-management have no HTTP path yet; real-device
+  push UNVERIFIED.
 - Phase 3 U4: communication domain — conversations (7 types),
   membership, messages (replies/reactions/pins, edit/delete
   audit history, read states, unread counts, search),

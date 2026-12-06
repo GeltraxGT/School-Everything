@@ -1,9 +1,9 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~12:15 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-06 ~12:30 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `db23f9b5` (Phase 3 U7 + PG re-provision, 357 files).
-Local main: `7ce52d3` (Phase 3 U4 landed, unpushed). Tree clean.
+Remote main at last push: `ae75f58b` (Phase 3 U4, 367 files).
+Local main: `02538ad` (Phase 3 U6 merged, unpushed). Tree clean.
 
 ## Current phase
 
@@ -166,6 +166,45 @@ before new Phase 3 code.**
   transition yet — U5 gateway owns delivery confirmation.
   U6 still running; U5 spawns after U6 lands (gateway needs
   U4 messages + U6 device/revocation behaviour).
+- 2026-12-06 ~12:20 IST: U4 PUSHED + VERIFIED. Remote main
+  `ae75f58b` (367 files, no old-repos, communication
+  present). Worktree `work-scratch-u4` pruned. U6 still
+  running (worktree `work-scratch-u6`, branch
+  `u6-notifications`, already has a local commit).
+- 2026-12-06 ~12:30 IST: U6 LANDED (notifications domain).
+  Worker in isolated worktree `work-scratch-u6`, branch
+  `u6-notifications`, commit `205ccee` (15 files, +4,737/-7),
+  merged to main as `02538ad` (merge commit — main had moved
+  on U4; one conflict in `cmd/server/main.go`, both module
+  registrations kept). `internal/domains/notifications/`:
+  inbox, unread counts, preferences (quiet hours, category
+  opt-outs), templates (migration 0011 adds `version`,
+  create stamps 1, update bumps it; version internal only),
+  devices (register/rotate/list/revoke, token_hash only),
+  delivery fan-out (persist-then-deliver, in-app + push +
+  email/SMS adapter interfaces with noop adapters, fake FCM
+  adapter only), bounded retries (3, backoff, cap 10m),
+  dead-letter listing (service-level), all 6 events via
+  outbox. Reconciliation DONE: both DOMAIN_MAP events added
+  (`notifications.delivery.failed`,
+  `notifications.device.invalidated`) + registered in the
+  event-existence guard (now 12 files incl. U4's
+  `communication.message.moderated`, which the coordinator
+  added to the guard list during the merge — U4's worker had
+  not). Full suite on the real test DB: **183 pass / 0 fail
+  / 0 skip** (141 + 18 U4 + 24 U6); without DSN 83 pass /
+  100 skip / 0 fail. Coordinator verified on main (gofmt
+  clean, vet pass, counts re-run). Known limits: device
+  revoke does NOT block identity refresh tokens — identity
+  sessions carry only a free-text `device_label` with no
+  device link; needs an identity migration (`sessions.device_id`
+  + refresh-path check), identity-owned, not done here.
+  Dead-letter listing, unread counts, template create/update
+  have no HTTP path yet (service-level only, for a future
+  contract revision); no HTTP create for notifications
+  (internal-only by design). Real-device push UNVERIFIED.
+  Next: U5 WebSocket gateway (builds on U4 messages + U6
+  devices/revocation).
 
 ## Completed
 

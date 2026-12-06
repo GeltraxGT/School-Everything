@@ -25,6 +25,7 @@ import (
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/communication"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/institution"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/notifications"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/students"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/timetable"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
@@ -75,6 +76,7 @@ func main() {
 		reg.Register(attendance.ModuleWithService(attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())), identitySvc))
 		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc)))
 		reg.Register(communication.ModuleWithService(communication.NewService(db, identitySvc)))
+		reg.Register(notifications.ModuleWithService(notifications.NewService(db, identitySvc)))
 	} else {
 		reg.Register(identity.Module())
 		reg.Register(institution.Module())
@@ -85,6 +87,7 @@ func main() {
 		reg.Register(attendance.Module())
 		reg.Register(assessment.Module())
 		reg.Register(communication.Module())
+		reg.Register(notifications.Module())
 	}
 
 	srv := &http.Server{

@@ -78,6 +78,16 @@ Phase 3 events (contract brief, ADR-014 dotted form):
   for push delivery.
 - `notifications.device.revoked.json` — a device registration was
   revoked.
+- `notifications.delivery.failed.json` — delivery of a notification
+  was exhausted (all bounded retries failed) and the notification
+  is visible as a dead letter. Added by the U6 notifications
+  worker (Phase 3) to reconcile DOMAIN_MAP section 3.12, which
+  names it and the Phase 3 contract brief did not.
+- `notifications.device.invalidated.json` — a device registration
+  was invalidated by delivery-adapter feedback (the provider
+  rejected the push token permanently). Added by the U6
+  notifications worker (Phase 3) to reconcile DOMAIN_MAP section
+  3.12, which names it and the Phase 3 contract brief did not.
 
 Naming note (Phase 3): DOMAIN_MAP sections 3.11-3.12 name a
 partly different set — `communication.message.moderated`,
@@ -86,11 +96,25 @@ partly different set — `communication.message.moderated`,
 `communication.message.edited`, `communication.message.deleted`,
 `communication.message.read`, `notifications.notification.delivered`,
 `notifications.device.registered`, or
-`notifications.device.revoked`. The nine files above follow the
-Phase 3 contract brief, which is the authority for this unit; the
+`notifications.device.revoked`. The eleven files above follow
+the Phase 3 contract brief plus the two U6 reconciliation
+additions, which are the authority for this unit; the
 coordinator reconciles the DOMAIN_MAP list before the domain
 workers build against these events. No event name was invented
-beyond the brief.
+beyond the brief and the DOMAIN_MAP reconciliation.
+
+Reconciliation (U6, Phase 3): the two DOMAIN_MAP notification
+events missing from the brief — `notifications.delivery.failed`
+and `notifications.device.invalidated` — now exist as schema
+files above and are published by the notifications domain. The
+three brief-only notification events
+(`notifications.notification.delivered`,
+`notifications.device.registered`,
+`notifications.device.revoked`) are also published; they are not
+in DOMAIN_MAP section 3.12, which lists only three notification
+events. The remaining DOMAIN_MAP-only event,
+`communication.message.moderated`, belongs to the communication
+domain (U4), not to notifications, and is not added here.
 
 ## Envelope
 
