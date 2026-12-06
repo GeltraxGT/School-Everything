@@ -79,6 +79,64 @@ Gate question open: approve Phase 4 or redirect.**
   Phase 4 (worktree `work-scratch-contracts4`, branch
   `contracts-phase4`) and U4 gateway duplicate-delivery fix
   (worktree `work-scratch-wsfix`, branch `ws-dedup-fix`).
+- 2026-12-06 ~18:10 IST: U2 LANDED (contracts Phase 4).
+  Worker in isolated worktree `work-scratch-contracts4`,
+  branch `contracts-phase4`, commit `aaba933` (30 files,
+  +31,318/-7,322 — mostly openapi.json). OpenAPI
+  0.4.0-phase4: 213 paths, 315 operations, 302 schemas, 159
+  Phase 4 operations across 101 paths, 97 new paths; 27 new
+  event schemas (13 hostel, 5 library, 5 transport, 4
+  facilities); 34 new permissions declared; 10 new contract
+  tests. Decisions: DOMAIN_MAP is the event-name authority
+  (library.item.issued, not library.book.issued);
+  transport.route.assigned is a route-to-vehicle assignment,
+  distinct from transport.student.mapped; library fines are a
+  finance stub reference only; HR stays a planned stub; no
+  emergency broadcast op (no DOMAIN_MAP event defines one).
+  Coordinator integration in `4214e29`: the 3 pinned Phase 3
+  assertions updated to Phase 4 (version 0.4.0-phase4, 5
+  remaining stubs: analytics, audit, finance, hr, support),
+  the 34 permissions recorded in PRODUCT_SCOPE.md §4.3, the
+  27 events listed in api/events/README.md. Verified on a
+  FRESH DB `scratch_test_p4u2`: **219 pass / 0 fail /
+  0 skip** (209 + 10 new); without DSN 101 pass / 118 skip /
+  0 fail; gofmt clean, vet pass. Lesson recorded: the first
+  verify run on the shared `scratch_test` DB showed 4
+  flaky Phase 3 gate failures (login 500, deadlock on
+  TRUNCATE) because the U4 worker was running its -count=20
+  dedup test against the same shared DB at the same time —
+  cross-talk, not a regression. Verify each unit on its own
+  fresh DB while another worker runs.
+- 2026-12-06 ~18:15 IST: U2 PUSHED + VERIFIED. Remote main
+  `1c07e102` (444 files, no old-repos, contract test
+  present). Worktree `work-scratch-contracts4` pruned.
+  U4 still running. U3 data platform spawned next
+  (worktree `work-scratch-data4`, branch `data-phase4`).
+- 2026-12-06 ~18:30 IST: U4 LANDED (gateway duplicate-delivery
+  fix, Phase 3 Finding 1). Worker in isolated worktree
+  `work-scratch-wsfix`, branch `ws-dedup-fix`, commit
+  `e7a42a5` (6 files, +245/-18). Fix shape: per-connection
+  delivered event_ids split by source — a live broadcast
+  never repeats anything the connection already saw, live
+  or replayed; an explicit replay re-sends only what a
+  previous replay sent and skips events already received
+  live; idempotent send-retry confirmation bypasses dedup
+  on purpose (it answers the client's repeated send frame).
+  Set bounded at 1024 entries with FIFO eviction; relay
+  poll unchanged at 250 ms. New tests
+  `TestWSReplayLiveDedup` + `TestConnDeliverDedupsBySource`:
+  unpatched code fails 20/20 (each message delivered twice
+  with the identical event_id), fixed code passes 20/20 and
+  -count=20 (400 attempts, zero duplicates). Client dedup
+  untouched as defense-in-depth. Coordinator verified in
+  the worktree on a FRESH DB `scratch_test_p4u4`: **211
+  pass / 0 fail / 0 skip**, gofmt clean, vet pass; merged
+  to main as `28e2eba` (merge commit, main had moved on
+  U2). Verified on main on the same fresh DB: **221 pass /
+  0 fail / 0 skip** (219 + 2 new). Known limit: past 1024
+  delivered events on one long-lived connection the oldest
+  entry evicts, so a duplicate is theoretically possible
+  again — accepted, not a gate item. U3 still running.
 
 ## Phase 3 plan (units)
 

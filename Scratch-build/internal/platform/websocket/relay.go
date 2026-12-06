@@ -161,11 +161,11 @@ func (g *Gateway) pollOnce(ctx context.Context) error {
 func (g *Gateway) routeEvent(e outboxEvent) {
 	raw := marshal(e.toWebSocketEvent())
 	if convID, ok := e.Payload["conversation_id"].(string); ok && convID != "" {
-		g.hub.broadcastConversation(e.TenantID, convID, raw, "")
+		g.hub.broadcastConversation(e.TenantID, convID, e.EventID, raw, "")
 		return
 	}
 	if userID, ok := e.Payload["user_id"].(string); ok && userID != "" {
-		g.hub.broadcastUser(e.TenantID, userID, raw)
+		g.hub.broadcastUser(e.TenantID, userID, e.EventID, raw)
 	}
 }
 

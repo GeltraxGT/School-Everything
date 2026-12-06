@@ -47,6 +47,10 @@ const (
 	// typingMinInterval drops typing frames faster than one per
 	// 2s per conversation per connection.
 	typingMinInterval = 2 * time.Second
+	// maxDeliveredIDs bounds one connection's delivered-event
+	// set. Replay is capped at ReplayLimit (100), so a window
+	// far above that can never hide a genuine replay.
+	maxDeliveredIDs = 1024
 )
 
 // Config tunes the gateway. Zero values take the defaults above.
@@ -265,7 +269,7 @@ func handleWS(gw *Gateway, w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		for _, e := range events {
-			c.enqueue(marshal(e.toWebSocketEvent()))
+			c.deliverReplay(e.toWebSocketEvent())
 		}
 	}
 	go c.writePump()

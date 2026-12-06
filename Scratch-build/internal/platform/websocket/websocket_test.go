@@ -5,6 +5,7 @@ package websocket
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -38,7 +39,7 @@ func TestHubSubscribeBroadcastAndPresence(t *testing.T) {
 		t.Fatal("second socket of user-a should not report first presence")
 	}
 	// Broadcast reaches subscribers, and skips the excluded id.
-	h.broadcastConversation("tenant-1", "conv-1", []byte("hello"), "conn-a")
+	h.broadcastConversation("tenant-1", "conv-1", "", []byte("hello"), "conn-a")
 	select {
 	case got := <-b.send:
 		if string(got) != "hello" {
@@ -72,7 +73,7 @@ func TestHubTenantIsolation(t *testing.T) {
 	h.add(b)
 	h.subscribe(a, "conv-1")
 	h.subscribe(b, "conv-1")
-	h.broadcastConversation("tenant-1", "conv-1", []byte("t1"), "")
+	h.broadcastConversation("tenant-1", "conv-1", "", []byte("t1"), "")
 	select {
 	case <-a.send:
 	default:
@@ -84,7 +85,7 @@ func TestHubTenantIsolation(t *testing.T) {
 	default:
 	}
 	// Notification routing is per user per tenant.
-	h.broadcastUser("tenant-2", "u1", []byte("n2"))
+	h.broadcastUser("tenant-2", "u1", "", []byte("n2"))
 	select {
 	case <-b.send:
 	default:
@@ -127,6 +128,66 @@ func TestConnEnqueueDropsWhenFull(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("enqueue blocked on a full queue")
+	}
+}
+
+func TestConnDeliverDedupsBySource(t *testing.T) {
+	c := &Conn{gw: &Gateway{hub: newHub()}, id: "c1", tenantID: "tenant-1", userID: "u1", send: make(chan []byte, 8), done: make(chan struct{}), subs: map[string]bool{}}
+	ev := func(id string) WebSocketEvent {
+		return WebSocketEvent{EventID: id, Type: "communication.message.created"}
+	}
+	drain := func() []string {
+		got := []string{}
+		for len(c.send) > 0 {
+			raw := <-c.send
+			var ev WebSocketEvent
+			if err := json.Unmarshal(raw, &ev); err == nil && ev.EventID != "" {
+				got = append(got, "replay:"+ev.EventID)
+				continue
+			}
+			got = append(got, string(raw))
+		}
+		return got
+	}
+	// Live broadcast never repeats an event, live or replayed.
+	c.deliver("ev-live", []byte("live"))
+	c.deliver("ev-live", []byte("live again"))
+	// Explicit replay re-sends an event a previous replay sent.
+	c.deliverReplay(ev("ev-replay"))
+	c.deliverReplay(ev("ev-replay"))
+	// But a live broadcast of a replayed event is deduped.
+	c.deliver("ev-replay", []byte("live after replay"))
+	// And a replay of a live-received event is deduped.
+	c.deliverReplay(ev("ev-live"))
+	// Frames with no event_id always pass.
+	c.deliver("", []byte("no id"))
+	c.deliver("", []byte("no id again"))
+	got := drain()
+	want := []string{"live", "replay:ev-replay", "replay:ev-replay", "no id", "no id again"}
+	if len(got) != len(want) {
+		t.Fatalf("delivered frames = %q, want %q", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("delivered frames = %q, want %q", got, want)
+		}
+	}
+	// The set is bounded: after more than maxDeliveredIDs
+	// distinct ids, the oldest is evicted and may be delivered
+	// again, so a long-lived connection cannot grow memory
+	// without bound.
+	for i := 0; i < maxDeliveredIDs; i++ {
+		c.deliver(fmt.Sprintf("ev-bulk-%d", i), []byte("bulk"))
+		drain()
+	}
+	c.deliver("ev-live", []byte("live again after eviction"))
+	select {
+	case got := <-c.send:
+		if string(got) != "live again after eviction" {
+			t.Fatalf("evicted event delivered %q, want it again", got)
+		}
+	default:
+		t.Fatal("evicted event was still deduped, want it delivered again")
 	}
 }
 

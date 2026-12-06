@@ -169,10 +169,13 @@ func (h *Hub) onlineUsers(tenantID, convID string) []string {
 
 // broadcastConversation sends raw to every connection subscribed
 // to convID in tenantID. exceptID skips one connection (the
-// sender, for typing). Delivery is best-effort and non-blocking:
+// sender, for typing). eventID is the frame's event_id: each
+// target connection drops the frame if it already received that
+// event (replay versus live broadcast). An empty eventID skips
+// the check. Delivery is best-effort and non-blocking:
 // a connection whose queue is full is closed by the caller, never
 // allowed to stall the fan-out.
-func (h *Hub) broadcastConversation(tenantID, convID string, raw []byte, exceptID string) {
+func (h *Hub) broadcastConversation(tenantID, convID, eventID string, raw []byte, exceptID string) {
 	h.mu.RLock()
 	targets := []*Conn{}
 	for id := range h.subs[tenantID][convID] {
@@ -185,14 +188,15 @@ func (h *Hub) broadcastConversation(tenantID, convID string, raw []byte, exceptI
 	}
 	h.mu.RUnlock()
 	for _, c := range targets {
-		c.enqueue(raw)
+		c.deliver(eventID, raw)
 	}
 }
 
 // broadcastUser sends raw to every connection of one user in a
 // tenant (notification events, which name a user, not a
-// conversation).
-func (h *Hub) broadcastUser(tenantID, userID string, raw []byte) {
+// conversation). eventID dedups the same way as
+// broadcastConversation.
+func (h *Hub) broadcastUser(tenantID, userID, eventID string, raw []byte) {
 	h.mu.RLock()
 	targets := []*Conn{}
 	for id := range h.userConns[tenantID][userID] {
@@ -202,7 +206,7 @@ func (h *Hub) broadcastUser(tenantID, userID string, raw []byte) {
 	}
 	h.mu.RUnlock()
 	for _, c := range targets {
-		c.enqueue(raw)
+		c.deliver(eventID, raw)
 	}
 }
 

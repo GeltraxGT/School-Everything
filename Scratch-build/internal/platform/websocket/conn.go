@@ -31,9 +31,23 @@ type Conn struct {
 	rawToken  string // held in memory only, for revalidation; never logged
 	corrID    string
 
-	mu   sync.Mutex // guards auth, subs, frames, lastTyping
+	mu   sync.Mutex // guards auth, subs, frames, lastTyping, delivered
 	auth *identity.AuthContext
 	subs map[string]bool
+
+	// delivered maps event_id to whether this connection
+	// received it live from the relay (true) or by an explicit
+	// replay (false), in FIFO order. The replay path and the
+	// relay's live broadcast overlap for events created between
+	// a subscribe's replay snapshot and the relay's next poll;
+	// this set is the single dedup point for that overlap. It
+	// is split by source on purpose: a live broadcast must
+	// never repeat anything the connection already saw, but an
+	// explicit replay may re-send an event a previous replay
+	// sent (the client asked again), and only skips events the
+	// connection already got live.
+	delivered      map[string]bool
+	deliveredOrder []string
 
 	frames     []time.Time // inbound frame timestamps, rolling minute
 	lastTyping map[string]time.Time
@@ -57,6 +71,7 @@ func newConn(gw *Gateway, ws *websocket.Conn, auth *identity.AuthContext, rawTok
 		corrID:     corrID,
 		auth:       auth,
 		subs:       map[string]bool{},
+		delivered:  map[string]bool{},
 		lastTyping: map[string]time.Time{},
 		send:       make(chan []byte, sendQueueSize),
 		done:       make(chan struct{}),
@@ -77,6 +92,65 @@ func (c *Conn) enqueue(raw []byte) {
 	default:
 		c.close()
 	}
+}
+
+// deliver enqueues one relay-broadcast frame, unless this
+// connection already received the same event_id, live or by
+// replay. An empty event_id skips the check and always
+// enqueues: it marks a frame with no identity to dedup on.
+// Error frames bypass deliver entirely and use enqueue: they
+// carry no event_id.
+func (c *Conn) deliver(eventID string, raw []byte) {
+	if eventID != "" {
+		c.mu.Lock()
+		if c.delivered == nil {
+			c.delivered = map[string]bool{}
+		}
+		if _, seen := c.delivered[eventID]; seen {
+			c.mu.Unlock()
+			return
+		}
+		c.recordDeliveredLocked(eventID, true)
+		c.mu.Unlock()
+	}
+	c.enqueue(raw)
+}
+
+// deliverReplay enqueues one explicitly replayed event, unless
+// this connection already received it live from the relay. A
+// replay may re-send an event a previous replay sent: the
+// client asked for it again, explicitly. It records the event
+// as replayed, so a later live broadcast of it is still
+// deduped by deliver.
+func (c *Conn) deliverReplay(e WebSocketEvent) {
+	if e.EventID != "" {
+		c.mu.Lock()
+		if c.delivered == nil {
+			c.delivered = map[string]bool{}
+		}
+		if live, seen := c.delivered[e.EventID]; seen && live {
+			c.mu.Unlock()
+			return
+		}
+		c.recordDeliveredLocked(e.EventID, false)
+		c.mu.Unlock()
+	}
+	c.enqueue(marshal(e))
+}
+
+// recordDeliveredLocked records eventID with its source. The
+// caller holds c.mu. The set is bounded: the oldest entry is
+// evicted past maxDeliveredIDs, so a long-lived connection
+// cannot grow memory without bound. Replay is capped at
+// ReplayLimit (100), so a window far above that can never hide
+// a genuine replay.
+func (c *Conn) recordDeliveredLocked(eventID string, live bool) {
+	if len(c.deliveredOrder) >= maxDeliveredIDs {
+		delete(c.delivered, c.deliveredOrder[0])
+		c.deliveredOrder = c.deliveredOrder[1:]
+	}
+	c.delivered[eventID] = live
+	c.deliveredOrder = append(c.deliveredOrder, eventID)
 }
 
 // close terminates the connection once: it closes the socket and
@@ -288,7 +362,7 @@ func (c *Conn) onSubscribe(ctx context.Context, msg ClientMessage) bool {
 			return true
 		}
 		for _, e := range events {
-			c.enqueue(marshal(e))
+			c.deliverReplay(e)
 		}
 	}
 	return true
@@ -328,12 +402,13 @@ func (c *Conn) onTyping(ctx context.Context, msg ClientMessage) bool {
 	c.lastTyping[msg.ConversationID] = now
 	c.mu.Unlock()
 	convID := msg.ConversationID
-	c.gw.hub.broadcastConversation(c.tenantID, convID, marshal(WebSocketEvent{
+	ev := WebSocketEvent{
 		EventID: "typing:" + c.userID + ":" + convID + ":" + now.Format("20060102150405.000000"),
 		Type:    "presence.typing", TenantID: c.tenantID, ConversationID: &convID,
 		OccurredAt: now.UTC(), CorrelationID: msg.CorrelationID,
 		Data: map[string]any{"user_id": c.userID, "conversation_id": convID},
-	}), c.id)
+	}
+	c.gw.hub.broadcastConversation(c.tenantID, convID, ev.EventID, marshal(ev), c.id)
 	return true
 }
 
@@ -407,6 +482,11 @@ func (c *Conn) onSend(ctx context.Context, msg ClientMessage) bool {
 		// gets its confirmation without a duplicate broadcast.
 		if id, at, err := c.gw.eventForMessage(ctx, c.tenantID, m.ID); err == nil {
 			cid := m.ConversationID
+			// A direct answer to the client's repeated send
+			// frame, not a broadcast: the retrying connection
+			// gets the original event back even though it
+			// already saw it live, so this bypasses the dedup
+			// in deliver on purpose.
 			c.enqueue(marshal(WebSocketEvent{
 				EventID: id, Type: "communication.message.created",
 				TenantID: c.tenantID, ConversationID: &cid,
@@ -426,12 +506,13 @@ func (c *Conn) onSend(ctx context.Context, msg ClientMessage) bool {
 // only, dropped on disconnect, never replayed.
 func (c *Conn) broadcastPresence(convID, eventType string) {
 	now := time.Now().UTC()
-	c.gw.hub.broadcastConversation(c.tenantID, convID, marshal(WebSocketEvent{
+	ev := WebSocketEvent{
 		EventID: "presence:" + c.userID + ":" + convID + ":" + now.Format("20060102150405.000000"),
 		Type:    eventType, TenantID: c.tenantID, ConversationID: &convID,
 		OccurredAt: now, CorrelationID: "",
 		Data: map[string]any{"user_id": c.userID, "conversation_id": convID},
-	}), c.id)
+	}
+	c.gw.hub.broadcastConversation(c.tenantID, convID, ev.EventID, marshal(ev), c.id)
 }
 
 // appErrorCode extracts the domain error code, or a generic one.
