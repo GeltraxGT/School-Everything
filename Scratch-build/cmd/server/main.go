@@ -31,6 +31,7 @@ import (
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/httpserver"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/websocket"
 )
 
 func main() {
@@ -75,8 +76,10 @@ func main() {
 		reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()), identitySvc))
 		reg.Register(attendance.ModuleWithService(attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())), identitySvc))
 		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc)))
-		reg.Register(communication.ModuleWithService(communication.NewService(db, identitySvc)))
+		commSvc := communication.NewService(db, identitySvc)
+		reg.Register(communication.ModuleWithService(commSvc))
 		reg.Register(notifications.ModuleWithService(notifications.NewService(db, identitySvc)))
+		reg.Register(websocket.ModuleWithGateway(websocket.NewGateway(db, commSvc, identitySvc)))
 	} else {
 		reg.Register(identity.Module())
 		reg.Register(institution.Module())
@@ -88,6 +91,7 @@ func main() {
 		reg.Register(assessment.Module())
 		reg.Register(communication.Module())
 		reg.Register(notifications.Module())
+		reg.Register(websocket.Module())
 	}
 
 	srv := &http.Server{

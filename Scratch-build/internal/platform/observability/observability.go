@@ -5,8 +5,11 @@
 package observability
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -77,4 +80,16 @@ type statusWriter struct {
 func (w *statusWriter) WriteHeader(status int) {
 	w.status = status
 	w.ResponseWriter.WriteHeader(status)
+}
+
+// Hijack delegates to the underlying writer so handlers that
+// upgrade the connection (the WebSocket gateway) keep working
+// through this middleware. Without it, gorilla's Upgrade fails
+// because the wrapped writer does not implement http.Hijacker.
+func (w *statusWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hj, ok := w.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, errors.New("observability: underlying writer does not implement http.Hijacker")
+	}
+	return hj.Hijack()
 }

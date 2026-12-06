@@ -1,9 +1,9 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~12:30 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-06 ~12:50 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `ae75f58b` (Phase 3 U4, 367 files).
-Local main: `02538ad` (Phase 3 U6 merged, unpushed). Tree clean.
+Remote main at last push: `f5aa8b6a` (Phase 3 U6, 380 files).
+Local main: `99ab00a` (Phase 3 U5 merged, unpushed). Tree clean.
 
 ## Current phase
 
@@ -205,6 +205,44 @@ before new Phase 3 code.**
   (internal-only by design). Real-device push UNVERIFIED.
   Next: U5 WebSocket gateway (builds on U4 messages + U6
   devices/revocation).
+- 2026-12-06 ~12:35 IST: U6 PUSHED + VERIFIED. Remote main
+  `f5aa8b6a` (380 files, no old-repos, notifications +
+  communication present). Worktree `work-scratch-u6` pruned.
+  U5 WebSocket gateway spawned next (worktree
+  `work-scratch-ws5`, branch `ws-gateway`).
+- 2026-12-06 ~12:50 IST: U5 LANDED (WebSocket gateway).
+  Worker in isolated worktree `work-scratch-ws5`, branch
+  `ws-gateway`, merged ff to main as `99ab00a` (13 files,
+  +2,700/-1). `internal/platform/websocket/`: gateway, hub,
+  conn, relay (outbox poll 250 ms, ≤250 ms latency), delivery,
+  frames. Auth per connection + membership re-checked on
+  every subscribe/send/typing/ack; WS send goes through
+  `communication.Service.SendMessage` (same tx + outbox +
+  idempotency); reconnect replay via `last_event_id` (outbox)
+  and `after_message_id` (DB); ack drives the `delivered`
+  transition; typing/presence in-memory only, never
+  persisted/replayed. gorilla/websocket v1.5.1 (was in the
+  module cache). `statusWriter` gained `Hijack` (+15 lines)
+  so the upgrade works through the observability middleware.
+  Full suite on the real test DB: **202 pass / 0 fail /
+  0 skip** (183 + 19 new); without DSN 91 pass / 111 skip /
+  0 fail; `go test -race` on the websocket package clean.
+  Coordinator verified on main (gofmt clean, vet pass,
+  counts re-run, `TestWSReadEventBroadcast` 3x green) plus a
+  live smoke on :18091: `/health/ready` 200 `db: ready`,
+  11 modules incl. communication + notifications +
+  websocket, unauthenticated WS 401. Known limits: one
+  unexplained flake — `TestWSReadEventBroadcast` timed out
+  once in an early full-suite run, never reproduced (10x +
+  3x + 2x + 3x green since); the test now dumps outbox/hub/
+  relay state on timeout so any recurrence is root-causable.
+  `delivery.go` does one narrow cross-domain write (direct
+  UPDATE messages → delivered); preferred future move is an
+  exported `communication.Service.MarkDelivered`. Gateway
+  extensions pending a contract revision: `send`/`error`
+  frames, `after_message_id` (openapi.json untouched).
+  Device-level revocation cannot terminate WS sessions
+  (identity-owned gap, same as U6). Next: U8 Flutter flows.
 
 ## Completed
 

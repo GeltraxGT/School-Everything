@@ -13,6 +13,16 @@
   notifications — 14 tables, 14 RLS policies, idempotency and
   dedup enforced in the database, token_hash only on devices.
   Full suite 141/141 on a fresh test database.
+- Phase 3 U5: WebSocket gateway — auth + per-action
+  authorization, WS send through the communication service
+  (persist-then-deliver + idempotency), reconnect replay
+  from the DB with no duplicates, `delivered` transition,
+  ephemeral typing/presence, bounded queues and rate limits.
+  gorilla/websocket v1.5.1. Full suite 202/202 on the real
+  test database; race clean. Known limits: poll-based relay
+  (≤250 ms latency); one unreproduced `TestWSReadEventBroadcast`
+  timeout flake (diagnostics added); `send`/`error` frames
+  pending a contract revision.
 - Phase 3 U6: notifications domain — inbox, unread counts,
   preferences (quiet hours, category opt-outs), templates
   (migration 0011 adds version), devices (register/rotate/
