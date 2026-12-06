@@ -69,6 +69,18 @@ func teacherRoles(tenant string) []RoleAssignment {
 	return []RoleAssignment{{Role: "teacher", ScopeType: "class", ScopeID: "class-1"}}
 }
 
+// ensureTenant inserts the tenant registry row the membership FK
+// (migration 0003) requires. Test tenants are random UUIDs with no
+// registry row; without this the FK rejects the membership seed.
+// ON CONFLICT is a no-op guard for repeated seeding of one tenant.
+func ensureTenant(t *testing.T, db *database.DB, tenant string) {
+	t.Helper()
+	if _, err := db.Pool().Exec(context.Background(),
+		`INSERT INTO tenants (id, legal_name, type, status) VALUES ($1::uuid, 'Test Tenant', 'school', 'active') ON CONFLICT (id) DO NOTHING`, tenant); err != nil {
+		t.Fatalf("seed tenant %s: %v", tenant, err)
+	}
+}
+
 func seedUser(t *testing.T, svc *Service, email, tenant string, roles []RoleAssignment) (*User, *Membership) {
 	t.Helper()
 	ctx := context.Background()
@@ -94,6 +106,8 @@ func newTestEnv(t *testing.T) *testEnv {
 		m.Routes(mux)
 	}
 	env := &testEnv{svc: svc, handler: mux, tenantA: uuidString(), tenantB: uuidString()}
+	ensureTenant(t, db, env.tenantA)
+	ensureTenant(t, db, env.tenantB)
 	env.adminA, env.adminAM = seedUser(t, svc, "admin-a@example.test", env.tenantA, adminRoles(env.tenantA))
 	env.teacherA, _ = seedUser(t, svc, "teacher-a@example.test", env.tenantA, teacherRoles(env.tenantA))
 	env.adminB, _ = seedUser(t, svc, "admin-b@example.test", env.tenantB, adminRoles(env.tenantB))

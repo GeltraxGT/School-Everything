@@ -88,7 +88,11 @@ func rosterReaderAuth(tenant string) *identity.AuthContext {
 }
 
 func noPermAuth(tenant string) *identity.AuthContext {
-	return authFor(tenant, uuidString(), "teacher", nil)
+	// Unknown role, not "teacher": the teacher preset now holds
+	// the Phase 2 read permissions (PRODUCT_SCOPE section 4.3),
+	// so a bare teacher no longer has no permissions. An unknown
+	// role grants nothing (fail closed).
+	return authFor(tenant, uuidString(), "made_up_role", nil)
 }
 
 func noTenantAuth() *identity.AuthContext {
@@ -589,6 +593,7 @@ func TestAcademicsEventsInOutbox(t *testing.T) {
 type httpTestEnv struct {
 	handler http.Handler
 	idSvc   *identity.Service
+	db      *database.DB
 	tenantA string
 	tenantB string
 }
@@ -610,7 +615,7 @@ func newHTTPTestEnv(t *testing.T) *httpTestEnv {
 	for _, m := range reg.Modules() {
 		m.Routes(mux)
 	}
-	return &httpTestEnv{handler: mux, idSvc: idSvc, tenantA: uuidString(), tenantB: uuidString()}
+	return &httpTestEnv{handler: mux, idSvc: idSvc, db: db, tenantA: uuidString(), tenantB: uuidString()}
 }
 
 func (env *httpTestEnv) do(t *testing.T, method, path string, body any, c *httpClient, csrf bool) *httptest.ResponseRecorder {
@@ -640,12 +645,25 @@ func (env *httpTestEnv) do(t *testing.T, method, path string, body any, c *httpC
 	return res
 }
 
+// ensureTenant inserts the tenant registry row the membership FK
+// (migration 0003) requires. Test tenants are random UUIDs with no
+// registry row; without this the FK rejects the membership seed.
+// ON CONFLICT is a no-op guard for repeated seeding of one tenant.
+func ensureTenant(t *testing.T, db *database.DB, tenant string) {
+	t.Helper()
+	if _, err := db.Pool().Exec(context.Background(),
+		`INSERT INTO tenants (id, legal_name, type, status) VALUES ($1::uuid, 'Test Tenant', 'school', 'active') ON CONFLICT (id) DO NOTHING`, tenant); err != nil {
+		t.Fatalf("seed tenant %s: %v", tenant, err)
+	}
+}
+
 // loginAs seeds a fresh admin user in tenant, logs in over HTTP,
 // and returns the session client. Seeding per login keeps the
 // client valid even if another package's test truncated the
 // identity tables between tests.
 func (env *httpTestEnv) loginAs(t *testing.T, tenant string) *httpClient {
 	t.Helper()
+	ensureTenant(t, env.db, tenant)
 	email := "admin-" + uuidString()[:8] + "@example.test"
 	u, err := env.idSvc.CreateUser(context.Background(), email, "test-only-password", "Admin")
 	if err != nil {

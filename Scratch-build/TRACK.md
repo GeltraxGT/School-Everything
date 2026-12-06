@@ -37,10 +37,81 @@ Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
 
 - Phase 2, wave 1 DONE: U2 contracts Phase 2 LANDED (see below)
   and U3 platform LANDED 2026-12-06 ~09:50 IST (see below).
-  Wave 2 in flight: U4 institution, U5 academics LANDED (see
-  below), U6 people, U7 timetable + attendance, U8 assessment,
-  against the frozen contracts (OpenAPI 0.2.0-phase2). Wave 3:
-  QA + gate verification.
+  Wave 2 DONE: U4 institution, U5 academics, U6 people,
+  U7 timetable + attendance, U8 assessment, all LANDED and
+  integrated (see below). Wave 3 next: U9 QA + gate
+  verification.
+- 2026-12-06 ~10:35 IST: U4, U6, U7, U8 LANDED + integrated.
+  U4 institution (`6e8a231`, 11 files, +3,816): tenants
+  registry, tenant config + history, campuses, academic years,
+  terms, holidays; FK from identity memberships to tenants
+  (0003, with backfill for pre-registry memberships); RLS
+  policies on the new tables; BOOTSTRAP_ADMIN.md documents the
+  first admin via CreateUser + CreateMembership (no seed
+  backdoor); PRODUCT_SCOPE gained the two contract permissions
+  (admissions.application.create, academics.structure.read).
+  U6 people (`e1ad82a`, 13 files, +5,081): students, guardians
+  + relationships + consent, admissions (enquiries,
+  applications, review/decide/enroll); enrollment creates the
+  student in one transaction with both domains' events.
+  U7 timetable + attendance (`1dbc489`, 12 files, +4,065):
+  slots, conflict detection (teacher/room/structure overlap),
+  substitutions with approval, sessions, marking, summaries,
+  corrections with approval; absence escalation fires once at
+  a third consecutive absence. U8 assessment (`9b66389`,
+  8 files, +3,273): grading schemes, assessments on one marks
+  model (absent distinct from zero), moderation, approval,
+  publication freezes marks, corrections with history,
+  competition-rank report cards and transcripts. All four
+  merged to main (merge commits, main had moved on U5) and
+  wired by the coordinator in `442b2b4`: cmd/server/main.go
+  registers all 8 modules via ModuleWithService on one shared
+  identity service. Coordinator integration fixes in the same
+  commit: identity role presets aligned with PRODUCT_SCOPE
+  4.3 Phase 2 permissions (teacher/class-teacher gain
+  students.record.read, academics.structure.read,
+  attendance.mark, attendance.correct,
+  assessment.marks.enter; parent/student/accountant/
+  librarian/hostel/transport gain students.record.read;
+  coordinator gains attendance.correct,
+  academics.structure.read, admissions.application.create;
+  admin/auditor gain academics.structure.read) — this resolves
+  U5's proposal (b); proposal (a) (409
+  academics.assignment_exists on POST assignments) is still
+  open, gate item. Test-only: every DB test helper seeds the
+  tenants row the 0003 membership FK requires (ensureTenant);
+  two tests that asserted the pre-Phase-2 preset state were
+  fixed to match PRODUCT_SCOPE (students permission test now
+  uses an explicitly permission-less teacher; academics
+  noPermAuth now uses an unknown role, fail closed).
+  Coordinator verified: gofmt clean, go vet pass, without DB
+  56 pass / 66 skip / 0 fail, with real DB on a FRESH
+  scratch_test_int 122 pass / 0 fail / 0 skip (serial -p 1).
+  Correction recorded: the first integration verification
+  accidentally ran against the shared scratch_test DB — the
+  DSN db-name swap used a grouped-alternation sed pattern
+  (`s|/scratch_test\(?\|$\)|...|`) that silently never matches;
+  use two plain substitutions instead. Re-ran everything on
+  the fresh DB and re-ran the live smoke there. Live smoke on
+  :18085 against scratch_test_int: /health/ready 200 db ready,
+  modules [identity, institution, students, admissions,
+  academics, timetable, attendance, assessment]; school E2E
+  via curl (year -> term -> grade structure -> subject ->
+  application -> review -> decide -> enroll -> slot ->
+  session -> mark -> scheme -> exam -> marks -> moderate ->
+  approve -> publish -> report card, marks 78 grade B) and
+  college variant (programme -> 4-credit course -> internal
+  assessment -> marks -> moderate -> approve -> publish) both
+  PASS; unauthenticated 401, unknown student 404. Outbox
+  events confirmed in the DB (structure.changed,
+  application.submitted/decided, student.enrolled, marks
+  entered/approved, results.published, attendance.marked,
+  slot.created, student.created). Known: the relay worker was
+  not running during the smoke, so those events are pending
+  delivery; relay delivery itself is covered by U3's tests.
+  Smoke seed helper (cmd/smokeseed) was temporary and deleted
+  before commit; smoke tenants remain as test-only rows in
+  scratch_test and scratch_test_int.
 - 2026-12-06 ~10:05 IST: U5 LANDED (academics). Worker in
   isolated worktree `work-scratch-academics`, branch `academics`,
   merged ff to main as `225df1c` (7 files, +2,490 lines).
@@ -60,11 +131,13 @@ Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
   different packages because identity and academics test
   setups TRUNCATE users/outbox_events mid-flight; run the
   with-DSN suite with -p 1 until test databases are
-  per-package. Two contract proposals from U5, not yet
-  decided: add 409 academics.assignment_exists to POST
-  assignments, and add academics.structure.read to the admin,
-  coordinator, teacher, and auditor presets (or confirm
-  manage-implies-read as the rule).
+  per-package. Two contract proposals from U5: (a) add 409
+  academics.assignment_exists to POST assignments — still
+  open, gate item; (b) add academics.structure.read to the
+  admin, coordinator, teacher, and auditor presets — RESOLVED
+  at integration (presets now grant it per PRODUCT_SCOPE
+  4.3; the manage-implies-read fallback in the academics
+  service stays harmless).
 - 2026-12-06 ~09:50 IST: U3 LANDED (platform: shared pool,
   outbox relay, RLS). Worker in isolated worktree
   `work-scratch-platform2`, branch `platform-shared-pool`,
@@ -247,19 +320,21 @@ Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
 
 ## Next actions
 
-1. Phase 2 wave 1 (in flight): U2 contracts Phase 2, U3 platform
-   (shared pool, outbox relay, RLS).
-2. Wave 2 (after contracts freeze): institution (tenants table +
-   FK to identity memberships, campuses, academic year/terms),
-   academics, people (students/guardians/staff/enrollment),
-   timetable + attendance, assessment.
-3. Parked decisions, resolved for Phase 2: bootstrap-admin path
+1. Phase 2 wave 3: U9 QA + gate verification — end-to-end
+   school and college workflows via the live server,
+   tenant-isolation tests for all new paths, investigate the
+   parallel TRUNCATE/migration flake, report defects for fix
+   rounds. Then the Phase 2 gate report.
+2. Parked decisions, resolved for Phase 2: bootstrap-admin path
    is first-admin via the accepted-invitation flow (no seed
-   backdoor, no default admin password; document in docs/).
-   Refresh token stays HttpOnly cookie per ADR-015; do not change
-   LoginResponse unless it blocks academic core, then bring a
-   contract-revision proposal to the gate.
-4. Lead: push verified checkpoints periodically; never force-push.
+   backdoor, no default admin password; documented in
+   docs/operations/BOOTSTRAP_ADMIN.md). Refresh token stays
+   HttpOnly cookie per ADR-015; do not change LoginResponse
+   unless it blocks academic core, then bring a
+   contract-revision proposal to the gate. Open gate item:
+   U5 proposal (a), 409 academics.assignment_exists on POST
+   assignments (contract lists no 409).
+3. Lead: push verified checkpoints periodically; never force-push.
 
 ## Agent owners (roster, spec addendum §1)
 

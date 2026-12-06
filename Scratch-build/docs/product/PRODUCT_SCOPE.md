@@ -161,7 +161,9 @@ WebSocket event. Frontend route hiding is not authorization.
 | `institution.audit.read` | Read configuration and audit history | Institution administrator, Auditor, Platform support (scoped, time-limited) |
 | `students.record.read` | Read a student record | Teacher, Class teacher, Parent (own children only), Student (own record), Accountant, Librarian, Hostel warden, Transport manager |
 | `students.record.manage` | Create and update student records | Institution administrator, Academic coordinator |
+| `admissions.application.create` | Submit an admission application or record an enquiry | Institution administrator, Academic coordinator, Parent / guardian |
 | `admissions.application.review` | Review and decide applications | Institution administrator, Academic coordinator |
+| `academics.structure.read` | Read grades, sections, programmes, courses, subjects | Institution administrator, Academic coordinator, Teacher, Class teacher, Auditor |
 | `academics.structure.manage` | Manage grades, sections, programmes, courses, subjects | Institution administrator, Academic coordinator |
 | `academics.timetable.manage` | Create and edit timetables | Institution administrator, Academic coordinator |
 | `attendance.mark` | Mark attendance for assigned sessions | Teacher, Class teacher, Hostel warden (hostel roll-call) |

@@ -65,3 +65,21 @@
   Server wiring shares one identity service with academics.
   67/67 tests pass with a real database (sequential run;
   parallel runs flake on cross-package TRUNCATE, see TRACK.md).
+- Institution, people, timetable + attendance, and assessment
+  landed 2026-12-06 (`6e8a231`, `e1ad82a`, `1dbc489`,
+  `9b66389`): tenants registry with FK from identity
+  memberships, config + history, campuses, academic years,
+  terms, holidays, bootstrap-admin doc (first admin via
+  accepted invitation, no seed backdoor); students, guardians,
+  consent, admissions (apply/review/decide/enroll); timetable
+  slots with conflict detection, substitutions, attendance
+  sessions/marking/corrections with approval and absence
+  escalation; grading schemes, assessments on one marks model,
+  moderation, approval, publication, corrections, report cards
+  and transcripts. Integrated in `442b2b4`: all 8 modules wired
+  in cmd/server on one shared identity service; role presets
+  aligned with PRODUCT_SCOPE 4.3; test seeds create the tenants
+  row the 0003 FK requires. 122/122 tests pass with a real
+  database (fresh scratch_test_int, serial run), 56 pass /
+  66 skip without. Live smoke: school E2E and college variant
+  both pass end-to-end via curl; /health/ready 200 db ready.

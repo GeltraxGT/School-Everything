@@ -19,7 +19,13 @@ import (
 	"time"
 
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/academics"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/admissions"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/assessment"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/attendance"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/institution"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/students"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/timetable"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/httpserver"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
@@ -56,12 +62,26 @@ func main() {
 	if db != nil {
 		// One shared identity service: it is both the identity
 		// module and the session authenticator for other domains.
+		// Every domain is wired through ModuleWithService so no
+		// module builds a second identity service or pool.
 		identitySvc := identity.NewService(db)
 		reg.Register(identity.ModuleWithService(identitySvc))
+		reg.Register(institution.ModuleWithService(institution.NewService(db, identitySvc)))
+		reg.Register(students.ModuleWithService(students.NewService(db), identitySvc))
+		reg.Register(admissions.ModuleWithService(admissions.NewService(db), identitySvc))
 		reg.Register(academics.ModuleWithService(academics.NewService(db.Pool(), identitySvc)))
+		reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()), identitySvc))
+		reg.Register(attendance.ModuleWithService(attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())), identitySvc))
+		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc)))
 	} else {
 		reg.Register(identity.Module())
+		reg.Register(institution.Module())
+		reg.Register(students.Module())
+		reg.Register(admissions.Module())
 		reg.Register(academics.Module())
+		reg.Register(timetable.Module())
+		reg.Register(attendance.Module())
+		reg.Register(assessment.Module())
 	}
 
 	srv := &http.Server{
