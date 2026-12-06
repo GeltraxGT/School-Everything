@@ -24,6 +24,23 @@ written as `~/workspace/pgsql-binaries/` and
 `psql` prompts for the role password interactively, so supply
 it via `PGPASSWORD` or stdin when scripting the proof query.
 
+**Re-provisioned again 2026-12-06 after a second VM
+replacement.** The replacement again wiped the installed
+packages, the cluster data in `/var/lib/postgresql/16/main`,
+and the `scratch_test` role and database (test data only,
+nothing real lost). The eight `.deb` files at
+`~/pgsql-binaries/debs/` survived, as did Go 1.24.0 at
+`~/go-dist/go`. Re-ran `dpkg -i` on the eight files in the
+order listed below, `pg_ctlcluster 16 main start`, recreated
+the role and database with the commands above, and re-verified
+the full suite from main at `97646f4` (Phase 3 U7 merged):
+`go test -count=1 -p 1 -v ./...` with `TEST_DATABASE_URL` set
+gives 141 pass, 0 fail, 0 skip; without `TEST_DATABASE_URL`
+it gives 64 pass, 0 fail, 77 skip (the 77 database tests skip
+`BLOCKED`, never counted as passing). `gofmt -l .` clean,
+`go vet ./...` pass. Deviation from the documented procedure:
+none.
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in

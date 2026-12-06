@@ -96,6 +96,45 @@ before new Phase 3 code.**
   (diff, migrations present, gofmt/vet clean, database
   package tests pass). Limit: RLS inert for the owner
   connection; domain code must use `TenantTxWithSetting`.
+- 2026-12-06 ~12:10 IST: U3 PUSHED + VERIFIED. Remote main
+  `dc9e3073` (204 files, no old-repos). Worktree
+  `work-scratch-data3` pruned.
+- 2026-12-06 ~12:05 IST: U7 LANDED (Flutter foundation).
+  Worker in isolated worktree `work-scratch-flutter`, branch
+  `flutter-foundation`, merged to main as `36a6da4` (merge
+  commit, main had moved on U2/U3; 98 files, +7,038). Flutter
+  SDK was found after all: `~/flutter-sdk`, Flutter 3.47.6,
+  Dart 3.13.5 — no install needed. `flutter analyze` clean,
+  `flutter test` 55/55 pass. Auth state machine, secure
+  refresh storage, biometric re-entry with password fallback,
+  step-up hook, FCM/local notifications wiring with fake
+  fallback, deep links, offline outbox (in-memory for now).
+  Coordinator verified in the worktree (analyze + tests
+  re-run: clean, 55/55; build/ not tracked, no secret files,
+  no keys in lib/pubspec). BLOCKED, honestly: `flutter build
+  apk` has no Android SDK in this sandbox, no Chrome either;
+  real-device push/biometric stays UNVERIFIED. Inbox/chat
+  pages show 501 not-implemented until U4/U6 land; no chat
+  send or device registration endpoint yet.
+- 2026-12-06 ~12:09 IST: VM REPLACED AGAIN (uptime 2 min).
+  PostgreSQL gone (no /usr/lib/postgresql, no cluster).
+  The Go suite check on main after the U7 merge failed only
+  on connection refused, not on code. Re-provision unit
+  spawned (worktree `work-scratch-pg3`, branch
+  `pg-reprovision3`): reinstall .debs per POSTGRES_SETUP.md,
+  recreate scratch_test, re-verify 141/141. U4/U6 spawn
+  after the database is back. U7 push waits for the same
+  re-verification (Flutter part already verified in the
+  worktree).
+- 2026-12-06 ~12:12 IST: PG RE-PROVISIONED (second time).
+  Worker in isolated worktree `work-scratch-pg3`, branch
+  `pg-reprovision3`, merged ff to main as `f4f25fe` (1 file,
+  +17). Eight .debs reinstalled, cluster 16/main started,
+  scratch_test recreated. Full suite re-verified: **141 pass
+  / 0 fail / 0 skip** with a real DB; without DSN 64 pass /
+  77 skip / 0 fail. Coordinator verified in the worktree
+  (pg_isready accepting, gofmt/vet clean, database + api
+  packages pass). U4/U6 spawn next.
 
 ## Completed
 

@@ -1,0 +1,38 @@
+name: school_platform
+description: "Flutter client for the School-Everything education platform (Scratch-build). Student/parent and staff flows on the Phase 1/2 identity contract; Phase 3 communication/notification surface is planned-only (501) in openapi v0.2.0-phase2."
+publish_to: "none"
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.8.0 <4.0.0"
+  flutter: ">=3.35.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Networking. Correlation IDs and the error envelope are handled in
+  # lib/core/network/api_client.dart, not by this package.
+  http: ^1.6.0
+  # Refresh credential storage. Backed by iOS Keychain / Android Keystore.
+  flutter_secure_storage: ^11.2.0
+  # Device-local biometric / device-owner re-entry (addendum section 3).
+  # The OS matches; the app only receives a boolean result.
+  local_auth: ^3.0.2
+  # Push delivery. No Firebase credentials live in this repo; see
+  # apps/mobile/README.md. firebase_core must be initialised with
+  # platform config files added at build time, never committed.
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
+  flutter_local_notifications: ^23.0.4
+  # Offline detection for the reconnect/reconciliation patterns.
+  connectivity_plus: ^7.3.2
+  # Correlation IDs (X-Correlation-ID) and idempotency keys.
+  uuid: ^4.6.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

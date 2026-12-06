@@ -1,0 +1,92 @@
+/// Deep-link routing for notification taps and shared links.
+///
+/// Link forms (design, to be confirmed against the Phase 3
+/// contract and the web routes when they land):
+/// - `schoolapp://notifications` — notification inbox
+/// - `schoolapp://notifications/<id>` — one notification
+/// - `schoolapp://chat` — conversation list
+/// - `schoolapp://chat/<conversationId>` — one conversation
+/// - `schoolapp://timetable`, `schoolapp://attendance`,
+///   `schoolapp://results`, `schoolapp://fees`, `schoolapp://profile`
+///
+/// The router parses a raw link into a [DeepLink] the app shell can
+/// navigate to. Unknown links resolve to [DeepLink.unknown] and the
+/// shell falls back to the home tab instead of crashing or opening
+/// an arbitrary route. No link ever carries credentials, tokens, or
+/// a tenant: the tenant comes from the session (ADR-011).
+enum DeepLinkKind {
+  notifications,
+  notificationDetail,
+  chat,
+  conversation,
+  timetable,
+  attendance,
+  results,
+  fees,
+  profile,
+  home,
+  unknown,
+}
+
+class DeepLink {
+  const DeepLink({required this.kind, this.id});
+
+  /// Parses a raw deep link. Accepts both the custom scheme
+  /// (`schoolapp://chat/abc`) and an https app link
+  /// (`https://app.example/chat/abc`). Parsing is forgiving about
+  /// trailing slashes and empty segments.
+  factory DeepLink.parse(String raw) {
+    final uri = Uri.tryParse(raw.trim());
+    if (uri == null) return const DeepLink(kind: DeepLinkKind.unknown);
+    // Custom schemes put the first segment in the host
+    // (`schoolapp://chat/abc` has host `chat`, path `/abc`). For
+    // https app links the host is the domain, not a segment.
+    final segments = <String>[
+      if (uri.scheme != 'http' && uri.scheme != 'https' && uri.host.isNotEmpty)
+        uri.host,
+      ...uri.pathSegments,
+    ].where((s) => s.isNotEmpty).toList();
+    if (segments.isEmpty) return const DeepLink(kind: DeepLinkKind.home);
+    final first = segments.first;
+    final id = segments.length > 1 ? segments[1] : null;
+    switch (first) {
+      case 'notifications':
+        return id == null
+            ? const DeepLink(kind: DeepLinkKind.notifications)
+            : DeepLink(kind: DeepLinkKind.notificationDetail, id: id);
+      case 'chat':
+        return id == null
+            ? const DeepLink(kind: DeepLinkKind.chat)
+            : DeepLink(kind: DeepLinkKind.conversation, id: id);
+      case 'timetable':
+        return const DeepLink(kind: DeepLinkKind.timetable);
+      case 'attendance':
+        return const DeepLink(kind: DeepLinkKind.attendance);
+      case 'results':
+        return const DeepLink(kind: DeepLinkKind.results);
+      case 'fees':
+        return const DeepLink(kind: DeepLinkKind.fees);
+      case 'profile':
+        return const DeepLink(kind: DeepLinkKind.profile);
+      default:
+        return const DeepLink(kind: DeepLinkKind.unknown);
+    }
+  }
+
+  /// Extracts the deep link from an FCM message data payload.
+  /// The server sends `deep_link` in the data payload, never in
+  /// the visible notification body.
+  static DeepLink? fromMessageData(Map<String, dynamic> data) {
+    final raw = data['deep_link'];
+    if (raw is! String || raw.isEmpty) return null;
+    return DeepLink.parse(raw);
+  }
+
+  final DeepLinkKind kind;
+
+  /// The resource id for detail links, for example a conversation
+  /// id. Null for list and tab links.
+  final String? id;
+
+  bool get isUnknown => kind == DeepLinkKind.unknown;
+}

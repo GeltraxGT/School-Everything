@@ -13,6 +13,15 @@
   notifications — 14 tables, 14 RLS policies, idempotency and
   dedup enforced in the database, token_hash only on devices.
   Full suite 141/141 on a fresh test database.
+- Phase 3 U7: Flutter app foundation — auth state machine,
+  secure refresh storage, biometric re-entry, FCM/local
+  notifications wiring, deep links, offline outbox.
+  `flutter analyze` clean, `flutter test` 55/55. APK build
+  BLOCKED (no Android SDK in sandbox); real-device
+  verification UNVERIFIED.
+- PostgreSQL re-provisioned a second time after a VM
+  replacement (same documented procedure); full suite
+  re-verified 141/141 on the real test database.
 
 - Spec placed in Scratch-build/; Phase 0 docs (README, TRACK,
   ARCHITECTURE, DECISIONS, TESTING, CHANGELOG) written.
