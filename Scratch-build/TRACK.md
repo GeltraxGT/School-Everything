@@ -7,6 +7,17 @@ Local main: `5dbca7a` (gate record) + push-verification note below. Tree clean.
 **Phase 3 GATE: MET (verified independently by the lead).**
 **Gate question open: approve Phase 4 or redirect.**
 
+**Phase 4 (hostel/campus ops) APPROVED 2026-12-06 ~17:32 IST,
+with two decisions attached: (a) fix the Phase 3 Finding 1
+gateway duplicate-delivery window gateway-side, keeping the
+client dedup as defense-in-depth; (b) identity follow-ups —
+`communication.conversation.read` in the role presets and a
+`sessions.device_id` migration so device revoke blocks refresh.
+VM replaced a fourth time before Phase 4 start (uptime ~8 min
+at 17:33 IST); PostgreSQL gone again, Go + Flutter + .debs
+survive. U1 pilot re-provisions PostgreSQL and re-verifies the
+209/209 + Flutter 106/2 baseline before any new code.**
+
 ## Current phase
 
 **Phase 0 — discovery & planning, DONE. Phase 1 — foundation, DONE.
@@ -20,6 +31,54 @@ mobile) APPROVED 2026-12-06 ~11:08 IST, DONE, **gate MET
 209/209 tests with a real DB, 7/7 gate tests, Flutter 106/106
 + 2 live checks, live smoke :18093 ready 200, 11 modules.
 Gate question open: approve Phase 4 or redirect.**
+
+## Phase 4 plan (units)
+
+- U1 PILOT: PostgreSQL re-provision (4th VM replacement) +
+  baseline re-verify (209/209 Go, Flutter 106/2).
+- U2 contracts Phase 4: OpenAPI 0.4.0-phase4 + event schemas
+  (hostel, facilities/library/transport), contract-first.
+- U3 data platform: migrations for hostel/facilities/library/
+  transport + RLS.
+- U4 gateway duplicate-delivery fix (Phase 3 Finding 1):
+  gateway-side dedup, client dedup kept as defense-in-depth.
+- U5 identity follow-ups: `communication.conversation.read`
+  in role presets + `sessions.device_id` migration so device
+  revoke blocks refresh. Runs after U3 (migration numbering).
+- U6 hostel domain: structure, applications + approvals,
+  allocation, gate/visitors, mess, maintenance.
+- U7 facilities/library/transport domains.
+- U8 Flutter hostel/campus flows (apps/mobile only).
+- U9 QA gate: hostel E2E, gate register, inventory audit,
+  transport linkage, tenant isolation, contract spot-check,
+  live smoke.
+- Rolling window max 7 direct children. One owner per path,
+  isolated worktrees under `~/workspace/work-scratch-<unit>`.
+  TRACK.md and CHANGELOG.md are coordinator-owned; workers
+  never edit them.
+
+## Phase 4 progress
+
+- 2026-12-06 ~17:40 IST: U1 PILOT LANDED (PostgreSQL
+  re-provision, 4th VM replacement). Worker in isolated
+  worktree `work-scratch-pg5`, branch `pg-reprovision5`,
+  merged ff to main as `7f76847` (1 file, +19 lines,
+  POSTGRES_SETUP.md status paragraph only). Eight .debs
+  reinstalled in documented order, cluster 16/main started,
+  scratch_test role + database recreated. Full suite
+  re-verified: **209 pass / 0 fail / 0 skip** with a real
+  DB; without DSN 91 pass / 118 skip / 0 fail; `flutter
+  analyze` clean, `flutter test` 106 pass / 2 skipped.
+  Coordinator verified in the worktree (gofmt clean, vet
+  pass, 16 packages ok, no FAIL, two consecutive green
+  runs). Pilot falsified nothing in the brief template;
+  fan-out starts.
+- 2026-12-06 ~17:47 IST: U1 PUSHED + VERIFIED. Remote main
+  `e7569fa5` (416 files, no old-repos). Worktree
+  `work-scratch-pg5` pruned. Wave 1 spawned: U2 contracts
+  Phase 4 (worktree `work-scratch-contracts4`, branch
+  `contracts-phase4`) and U4 gateway duplicate-delivery fix
+  (worktree `work-scratch-wsfix`, branch `ws-dedup-fix`).
 
 ## Phase 3 plan (units)
 
