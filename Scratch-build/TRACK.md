@@ -137,6 +137,10 @@ Gate question open: approve Phase 4 or redirect.**
   delivered events on one long-lived connection the oldest
   entry evicts, so a duplicate is theoretically possible
   again — accepted, not a gate item. U3 still running.
+- 2026-12-06 ~18:38 IST: U4 PUSHED + VERIFIED. Remote main
+  `0c6bcc2c` (445 files, no old-repos, dedup test present).
+  Worktree `work-scratch-wsfix` pruned. U3 data platform
+  still running.
 
 ## Phase 3 plan (units)
 
