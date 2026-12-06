@@ -1772,6 +1772,24 @@ func (s *Service) notificationByID(ctx context.Context, tenant, notificationID s
 
 // --- devices ---
 
+// DeviceStatus implements identity.DeviceRegistry: it reports who
+// owns a device registration and whether it is revoked, so identity
+// refresh can block a revoked device. The call names no tenant, so
+// the lookup is by id alone (device ids are globally unique UUIDs).
+// A missing device returns identity.ErrDeviceNotFound, which
+// identity treats as not revoked (stale link).
+func (s *Service) DeviceStatus(ctx context.Context, deviceID string) (identity.DeviceStatus, error) {
+	d, err := scanDevice(s.db.Pool().QueryRow(ctx,
+		`SELECT `+deviceColumns+` FROM devices WHERE id = $1`, deviceID))
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return identity.DeviceStatus{}, identity.ErrDeviceNotFound
+		}
+		return identity.DeviceStatus{}, fmt.Errorf("notifications: load device status: %w", err)
+	}
+	return identity.DeviceStatus{UserID: d.UserID, TenantID: d.TenantID, IsRevoked: d.IsRevoked}, nil
+}
+
 // deviceByID loads one device row of a tenant.
 func (s *Service) deviceByID(ctx context.Context, tenant, deviceID string) (*DeviceRegistration, error) {
 	d, err := scanDevice(s.db.Pool().QueryRow(ctx,

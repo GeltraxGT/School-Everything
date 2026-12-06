@@ -153,8 +153,12 @@ func newTestEnv(t *testing.T) *testEnv {
 	env.userA = seed("user-a@example.test", env.tenantA, allNotifPerms())
 	env.userA2 = seed("user-a2@example.test", env.tenantA, allNotifPerms())
 	env.userB = seed("user-b@example.test", env.tenantB, allNotifPerms())
+	// A bare teacher no longer has no permissions: Phase 4 grants
+	// preset teachers the chat and own-use notifications
+	// permissions, so the no-permission user uses an unknown role,
+	// which grants nothing (fail closed).
 	env.userNoPerm = seed("noperm-a@example.test", env.tenantA,
-		[]identity.RoleAssignment{{Role: "teacher", ScopeType: "class", ScopeID: "class-1", Permissions: []string{}}})
+		[]identity.RoleAssignment{{Role: "unknown", ScopeType: "class", ScopeID: "class-1", Permissions: []string{}}})
 	return env
 }
 
@@ -801,6 +805,44 @@ func TestDeviceRegisterRotateListRevoke(t *testing.T) {
 	res = env.do(t, http.MethodPost, "/api/v1/notifications/devices/"+d.ID+"/revoke", nil, nil, false)
 	if res.Code != http.StatusUnauthorized {
 		t.Fatalf("revoke without session = %d, want 401", res.Code)
+	}
+}
+
+// TestDeviceStatusForIdentityRegistry covers the production
+// identity.DeviceRegistry implementation on the notifications
+// service: identity refresh asks it whether a session's device
+// is revoked, so the read path must report the owner, the tenant,
+// and the revoked flag, and must report a missing device as
+// identity.ErrDeviceNotFound (identity treats a stale link as
+// not revoked).
+func TestDeviceStatusForIdentityRegistry(t *testing.T) {
+	env := newTestEnv(t)
+	a := env.login(t, "user-a@example.test")
+	ctx := context.Background()
+
+	d := env.mustRegisterDevice(t, a, "install-status", "token-status", PlatformAndroid)
+	st, err := env.svc.DeviceStatus(ctx, d.ID)
+	if err != nil {
+		t.Fatalf("DeviceStatus(active) = %v, want no error", err)
+	}
+	if st.UserID != env.userA || st.TenantID != env.tenantA || st.IsRevoked {
+		t.Fatalf("DeviceStatus(active) = %+v, want user %s tenant %s not revoked", st, env.userA, env.tenantA)
+	}
+
+	auth := env.authContext(t, a)
+	if _, err := env.svc.RevokeDevice(ctx, auth, d.ID, "test-correlation"); err != nil {
+		t.Fatalf("RevokeDevice = %v, want no error", err)
+	}
+	st, err = env.svc.DeviceStatus(ctx, d.ID)
+	if err != nil {
+		t.Fatalf("DeviceStatus(revoked) = %v, want no error", err)
+	}
+	if !st.IsRevoked || st.UserID != env.userA {
+		t.Fatalf("DeviceStatus(revoked) = %+v, want revoked for user %s", st, env.userA)
+	}
+
+	if _, err := env.svc.DeviceStatus(ctx, uuidString()); !errors.Is(err, identity.ErrDeviceNotFound) {
+		t.Fatalf("DeviceStatus(missing) = %v, want identity.ErrDeviceNotFound", err)
 	}
 }
 

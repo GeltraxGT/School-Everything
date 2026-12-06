@@ -39,13 +39,50 @@ const CookieName = "session_id"
 // cookie-authenticated requests.
 const CSRFHeader = "X-CSRF-Token"
 
+// DeviceStatus is the slice of a notifications device
+// registration identity needs: who owns it and whether it is
+// revoked. Identity never reads the notifications devices table
+// itself; it asks the registry.
+type DeviceStatus struct {
+	UserID    string
+	TenantID  string
+	IsRevoked bool
+}
+
+// ErrDeviceNotFound is returned by a DeviceRegistry when the
+// device id names no registration.
+var ErrDeviceNotFound = errors.New("identity: device not found")
+
+// DeviceRegistry is the minimal read surface identity needs from
+// the notifications device registry. The production
+// implementation lives in the notifications domain (a method on
+// its Service); tests inject a double. Wiring is
+// Service.WithDeviceRegistry, mirroring the attendance slot-reader
+// setter: identity is constructed before the notifications
+// service, so the registry cannot be a constructor argument.
+// Until a registry is wired, sessions record a presented
+// device_id but refresh cannot check revocation.
+type DeviceRegistry interface {
+	DeviceStatus(ctx context.Context, deviceID string) (DeviceStatus, error)
+}
+
 // Service owns identity persistence and rules.
 type Service struct {
 	db     *database.DB
 	outbox *database.PostgresOutbox
 
+	devices DeviceRegistry
+
 	mu            sync.Mutex
 	loginFailures map[string][]time.Time
+}
+
+// WithDeviceRegistry wires the notifications device registry used
+// to validate a device presented at login and to block refresh
+// for a revoked device. It returns the service for chaining.
+func (s *Service) WithDeviceRegistry(r DeviceRegistry) *Service {
+	s.devices = r
+	return s
 }
 
 // NewService returns a Service bound to db. db must already have
@@ -103,6 +140,29 @@ func validEmail(email string) bool {
 
 func normalizeEmail(email string) string {
 	return strings.ToLower(strings.TrimSpace(email))
+}
+
+// validUUID reports whether s is a canonical hyphenated UUID:
+// 8-4-4-4-12 hex digits. Device ids arrive from clients, so the
+// shape is checked before the value reaches SQL.
+func validUUID(s string) bool {
+	if len(s) != 36 {
+		return false
+	}
+	for i := 0; i < 36; i++ {
+		c := s[i]
+		switch i {
+		case 8, 13, 18, 23:
+			if c != '-' {
+				return false
+			}
+		default:
+			if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f' || c >= 'A' && c <= 'F') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // uuidString formats a 128-bit hex id as a UUID string, for event
@@ -313,6 +373,33 @@ func (s *Service) Login(ctx context.Context, req LoginRequest, correlationID str
 	if err != nil {
 		return nil, err
 	}
+	// A presented device binds this session to a notifications
+	// device registration. With a registry wired, the device must
+	// exist, belong to this user, and not be revoked; without one
+	// the id is recorded unverified and the refresh check activates
+	// once a registry is wired.
+	var deviceIDParam any
+	if strings.TrimSpace(req.DeviceID) != "" {
+		if !validUUID(req.DeviceID) {
+			return nil, errIdentity("identity.validation_failed", 400, "device_id is invalid")
+		}
+		if s.devices != nil {
+			status, err := s.devices.DeviceStatus(ctx, req.DeviceID)
+			if err != nil {
+				if errors.Is(err, ErrDeviceNotFound) {
+					return nil, errIdentity("identity.validation_failed", 400, "device_id is not a registered device")
+				}
+				return nil, fmt.Errorf("identity: check device: %w", err)
+			}
+			if status.UserID != user.ID {
+				return nil, errIdentity("identity.validation_failed", 400, "device_id belongs to another user")
+			}
+			if status.IsRevoked {
+				return nil, errIdentity("identity.validation_failed", 400, "device_id is revoked")
+			}
+		}
+		deviceIDParam = req.DeviceID
+	}
 	var activeTenant *string
 	active := 0
 	for i := range memberships {
@@ -351,9 +438,9 @@ func (s *Service) Login(ctx context.Context, req LoginRequest, correlationID str
 		tenantParam = *activeTenant
 	}
 	_, err = tx.Exec(ctx,
-		`INSERT INTO sessions (id, user_id, tenant_id, token_hash, csrf_token_hash, device_label, expires_at, created_by_user_id, updated_by_user_id)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $2, $2)`,
-		sessionID, user.ID, tenantParam, hashToken(sessionToken), hashToken(csrfToken), req.DeviceLabel, now.Add(SessionLifetime))
+		`INSERT INTO sessions (id, user_id, tenant_id, token_hash, csrf_token_hash, device_label, device_id, expires_at, created_by_user_id, updated_by_user_id)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $2, $2)`,
+		sessionID, user.ID, tenantParam, hashToken(sessionToken), hashToken(csrfToken), req.DeviceLabel, deviceIDParam, now.Add(SessionLifetime))
 	if err != nil {
 		return nil, fmt.Errorf("identity: create session: %w", err)
 	}
@@ -368,6 +455,9 @@ func (s *Service) Login(ctx context.Context, req LoginRequest, correlationID str
 		return nil, fmt.Errorf("identity: commit login tx: %w", err)
 	}
 	sess := Session{ID: sessionID, UserID: user.ID, DeviceLabel: req.DeviceLabel, CreatedAt: now, ExpiresAt: now.Add(SessionLifetime), LastSeenAt: now}
+	if req.DeviceID != "" {
+		sess.DeviceID = req.DeviceID
+	}
 	if activeTenant != nil {
 		sess.TenantID = *activeTenant
 	}
@@ -440,14 +530,18 @@ func (s *Service) userByID(ctx context.Context, id string) (User, string, error)
 func scanSessionRow(row pgx.Row) (sessionRecord, error) {
 	var rec sessionRecord
 	var tenant *string
+	var deviceID *string
 	var revoked *time.Time
 	err := row.Scan(&rec.ID, &rec.UserID, &tenant, &rec.TokenHash, &rec.CSRFTokenHash,
-		&rec.DeviceLabel, &rec.CreatedAt, &rec.ExpiresAt, &rec.LastSeenAt, &revoked)
+		&rec.DeviceLabel, &deviceID, &rec.CreatedAt, &rec.ExpiresAt, &rec.LastSeenAt, &revoked)
 	if err != nil {
 		return rec, err
 	}
 	if tenant != nil {
 		rec.TenantID = *tenant
+	}
+	if deviceID != nil {
+		rec.DeviceID = *deviceID
 	}
 	rec.RevokedAt = revoked
 	return rec, nil
@@ -456,7 +550,7 @@ func scanSessionRow(row pgx.Row) (sessionRecord, error) {
 func (s *Service) sessionByTokenHash(ctx context.Context, tokenHash string) (sessionRecord, error) {
 	return scanSessionRow(s.db.Pool().QueryRow(ctx,
 		`SELECT id::text, user_id::text, tenant_id::text, token_hash, csrf_token_hash,
-		 device_label, created_at, expires_at, last_seen_at, revoked_at
+		 device_label, device_id::text, created_at, expires_at, last_seen_at, revoked_at
 		 FROM sessions WHERE token_hash = $1`, tokenHash))
 }
 
@@ -576,7 +670,7 @@ func (s *Service) ListSessions(ctx context.Context, auth *AuthContext, page, pag
 			return SessionListResponse{}, fmt.Errorf("identity: count sessions: %w", err)
 		}
 		rows, err = s.db.Pool().Query(ctx,
-			`SELECT id::text, user_id::text, tenant_id::text, device_label, created_at, expires_at, last_seen_at
+			`SELECT id::text, user_id::text, tenant_id::text, device_label, device_id::text, created_at, expires_at, last_seen_at
 			 FROM sessions WHERE user_id = $1 AND tenant_id IS NULL AND revoked_at IS NULL
 			 ORDER BY last_seen_at DESC LIMIT $2 OFFSET $3`,
 			auth.User.ID, pageSize, (page-1)*pageSize)
@@ -591,7 +685,7 @@ func (s *Service) ListSessions(ctx context.Context, auth *AuthContext, page, pag
 			return SessionListResponse{}, fmt.Errorf("identity: count sessions: %w", err)
 		}
 		rows, err = q.Query(ctx,
-			`SELECT id::text, user_id::text, tenant_id::text, device_label, created_at, expires_at, last_seen_at
+			`SELECT id::text, user_id::text, tenant_id::text, device_label, device_id::text, created_at, expires_at, last_seen_at
 			 FROM sessions WHERE tenant_id = $1 AND user_id = $2 AND revoked_at IS NULL
 			 ORDER BY last_seen_at DESC LIMIT $3 OFFSET $4`,
 			auth.User.ID, pageSize, (page-1)*pageSize)
@@ -604,11 +698,15 @@ func (s *Service) ListSessions(ctx context.Context, auth *AuthContext, page, pag
 	for rows.Next() {
 		var sess Session
 		var tenantID *string
-		if err := rows.Scan(&sess.ID, &sess.UserID, &tenantID, &sess.DeviceLabel, &sess.CreatedAt, &sess.ExpiresAt, &sess.LastSeenAt); err != nil {
+		var deviceID *string
+		if err := rows.Scan(&sess.ID, &sess.UserID, &tenantID, &sess.DeviceLabel, &deviceID, &sess.CreatedAt, &sess.ExpiresAt, &sess.LastSeenAt); err != nil {
 			return SessionListResponse{}, fmt.Errorf("identity: scan session: %w", err)
 		}
 		if tenantID != nil {
 			sess.TenantID = *tenantID
+		}
+		if deviceID != nil {
+			sess.DeviceID = *deviceID
 		}
 		sess.IsCurrent = sess.ID == auth.Session.ID
 		data = append(data, sess)
@@ -668,7 +766,7 @@ func (s *Service) RevokeSession(ctx context.Context, auth *AuthContext, sessionI
 	}
 	rows, err := q.Query(ctx,
 		`SELECT id::text, user_id::text, tenant_id::text, token_hash, csrf_token_hash,
-		 device_label, created_at, expires_at, last_seen_at, revoked_at
+		 device_label, device_id::text, created_at, expires_at, last_seen_at, revoked_at
 		 FROM sessions WHERE tenant_id = $1 AND id = $2 AND revoked_at IS NULL`, sessionID)
 	if err != nil {
 		return fmt.Errorf("identity: find session: %w", err)
@@ -744,6 +842,22 @@ func (s *Service) Refresh(ctx context.Context, rawToken, correlationID string) (
 	if sess.RevokedAt != nil || time.Now().UTC().After(sess.ExpiresAt) {
 		return nil, errIdentity("identity.refresh_revoked", 401, "refresh token is invalid, expired, or already used")
 	}
+	// A session bound to a revoked device cannot refresh: the
+	// whole token family and the session are revoked, exactly as
+	// on refresh-token reuse. A stale link (device row gone) is
+	// not a revocation; a registry failure is an internal error,
+	// never a silent pass.
+	if sess.DeviceID != "" && s.devices != nil {
+		status, err := s.devices.DeviceStatus(ctx, sess.DeviceID)
+		if err != nil {
+			if !errors.Is(err, ErrDeviceNotFound) {
+				return nil, fmt.Errorf("identity: check device revocation: %w", err)
+			}
+		} else if status.IsRevoked {
+			_ = s.revokeFamily(ctx, rec.FamilyID)
+			return nil, errIdentity("identity.refresh_revoked", 401, "refresh token is invalid, expired, or already used")
+		}
+	}
 	newSessionToken, err := newToken()
 	if err != nil {
 		return nil, err
@@ -792,7 +906,7 @@ func (s *Service) Refresh(ctx context.Context, rawToken, correlationID string) (
 	sess.TokenHash = hashToken(newSessionToken)
 	sess.ExpiresAt = now.Add(SessionLifetime)
 	sess.LastSeenAt = now
-	out := Session{ID: sess.ID, UserID: sess.UserID, DeviceLabel: sess.DeviceLabel,
+	out := Session{ID: sess.ID, UserID: sess.UserID, DeviceLabel: sess.DeviceLabel, DeviceID: sess.DeviceID,
 		CreatedAt: sess.CreatedAt, ExpiresAt: sess.ExpiresAt, LastSeenAt: sess.LastSeenAt}
 	if sess.TenantID != "" {
 		out.TenantID = sess.TenantID
@@ -824,7 +938,7 @@ func (s *Service) refreshByTokenHash(ctx context.Context, tokenHash string) (ref
 func (s *Service) sessionByID(ctx context.Context, id string) (sessionRecord, error) {
 	return scanSessionRow(s.db.Pool().QueryRow(ctx,
 		`SELECT id::text, user_id::text, tenant_id::text, token_hash, csrf_token_hash,
-		 device_label, created_at, expires_at, last_seen_at, revoked_at
+		 device_label, device_id::text, created_at, expires_at, last_seen_at, revoked_at
 		 FROM sessions WHERE id = $1`, id))
 }
 

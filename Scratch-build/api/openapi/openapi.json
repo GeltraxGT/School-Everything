@@ -7911,6 +7911,11 @@
         "additionalProperties": false,
         "description": "Login credentials. Passwords are hashed with Argon2id server-side and are never stored, logged, or returned.",
         "properties": {
+          "device_id": {
+            "description": "Optional id of a registered notifications device to bind this session to. When present, the device must exist, belong to the logging-in user, and not be revoked; otherwise login is rejected. When the device is later revoked, refresh is blocked.",
+            "format": "uuid",
+            "type": "string"
+          },
           "device_label": {
             "description": "Optional label for this session, for example Pixel 8.",
             "maxLength": 128,
@@ -9257,6 +9262,11 @@
         "properties": {
           "created_at": {
             "format": "date-time",
+            "type": "string"
+          },
+          "device_id": {
+            "description": "Id of the notifications device this session is bound to, when login presented one. Null when unbound.",
+            "format": "uuid",
             "type": "string"
           },
           "device_label": {

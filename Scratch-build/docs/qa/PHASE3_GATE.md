@@ -236,12 +236,23 @@ key returned 200 with the original message id
 
 ## Known limitations (pinned, not fixed)
 
-- (a) Preset 403s: `communication.conversation.read` is in NO
-  identity role preset — re-proven by
-  `TestPhase3PresetRolesCannotChat`.
-- (b) Device revoke ≠ refresh block: sessions carry only a
-  free-text `device_label`, no device link — re-proven by
-  `TestPhase3DeviceRevokeDoesNotBlockRefresh`.
+- (a) Preset 403s: FIXED in Phase 4 (U5).
+  `communication.conversation.read` is now in the admin,
+  coordinator, teacher, class-teacher, parent, student, and
+  hostel-warden presets, plus the own-use notifications
+  permissions; `TestPhase3PresetRolesCannotChat` was converted
+  to `TestPhase3PresetRolesCanChat` and passes.
+- (b) Device revoke ≠ refresh block: FIXED in Phase 4 (U5).
+  Migration 0016 adds `sessions.device_id`; login binds the
+  session to the presented device, refresh checks the
+  notifications device registry (wired in `cmd/server/main.go`
+  via `WithDeviceRegistry`), and refresh with a revoked device
+  returns 401 `identity.refresh_revoked` and revokes the token
+  family plus the session. `TestPhase3DeviceRevokeDoesNotBlockRefresh`
+  was converted to `TestPhase3DeviceRevokeBlocksRefresh` and
+  passes. Known limit: an already-issued session cookie stays
+  valid until expiry or the next refresh; device revoke bites
+  at refresh, not on live session use.
 - (c) Dead-letter listing, unread counts (service-only) and
   template create-update have no HTTP path — confirmed by
   omission in the 41-op contract spot-check.

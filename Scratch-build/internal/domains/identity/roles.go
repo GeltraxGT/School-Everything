@@ -13,7 +13,14 @@ import "strings"
 // rolePermissions maps a normalized role preset name to the
 // permissions PRODUCT_SCOPE grants it. Only the identity permissions
 // and the permissions this slice checks are listed; other domains
-// extend this table when their contracts land.
+// extend this table when their contracts land. The chat presets
+// (administrator, coordinator, teacher, class teacher, parent,
+// student, hostel warden) also hold communication.conversation.read
+// and the own-use notifications permissions (inbox read,
+// preferences manage, device manage, template read): PRODUCT_SCOPE
+// section 4.3 grants preferences.manage to every authenticated
+// user, and a role that can chat must be able to read its inbox
+// and manage its own devices without an explicit grant.
 var rolePermissions = map[string][]string{
 	"institution_administrator": {
 		"identity.user.invite", "identity.user.read", "identity.user.manage",
@@ -25,8 +32,10 @@ var rolePermissions = map[string][]string{
 		"academics.structure.read", "academics.structure.manage", "academics.timetable.manage",
 		"assessment.marks.moderate", "assessment.results.publish",
 		"finance.fee.configure", "finance.payment.refund",
-		"communication.message.send", "communication.conversation.manage",
-		"communication.moderate", "analytics.reports.read", "audit.read",
+		"communication.message.send", "communication.conversation.read", "communication.conversation.manage",
+		"communication.moderate", "notifications.inbox.read", "notifications.preferences.manage",
+		"notifications.device.manage", "notifications.template.read",
+		"analytics.reports.read", "audit.read",
 		"support.ticket.manage",
 	},
 	"institution_owner": {
@@ -69,16 +78,19 @@ var rolePermissions = map[string][]string{
 		"academics.structure.read", "academics.structure.manage", "academics.timetable.manage",
 		"attendance.correct",
 		"assessment.marks.moderate", "assessment.results.publish",
-		"communication.moderate", "analytics.reports.read",
+		"communication.conversation.read", "communication.moderate",
+		"notifications.inbox.read", "notifications.preferences.manage",
+		"notifications.device.manage", "notifications.template.read",
+		"analytics.reports.read",
 	},
-	"teacher":           {"students.record.read", "academics.structure.read", "attendance.mark", "attendance.correct", "assessment.marks.enter", "communication.message.send"},
-	"class_teacher":     {"students.record.read", "academics.structure.read", "attendance.mark", "attendance.correct", "assessment.marks.enter", "communication.message.send"},
-	"parent":            {"students.record.read", "admissions.application.create", "communication.message.send"},
-	"student":           {"students.record.read", "communication.message.send"},
+	"teacher":           {"students.record.read", "academics.structure.read", "attendance.mark", "attendance.correct", "assessment.marks.enter", "communication.message.send", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
+	"class_teacher":     {"students.record.read", "academics.structure.read", "attendance.mark", "attendance.correct", "assessment.marks.enter", "communication.message.send", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
+	"parent":            {"students.record.read", "admissions.application.create", "communication.message.send", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
+	"student":           {"students.record.read", "communication.message.send", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
 	"accountant":        {"students.record.read", "finance.fee.configure", "finance.payment.refund"},
 	"librarian":         {"students.record.read"},
 	"transport_manager": {"students.record.read"},
-	"hostel_warden":     {"students.record.read", "attendance.mark"},
+	"hostel_warden":     {"students.record.read", "attendance.mark", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
 }
 
 // normalizeRole lowercases a role name and turns spaces and dashes

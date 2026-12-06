@@ -141,6 +141,96 @@ Gate question open: approve Phase 4 or redirect.**
   `0c6bcc2c` (445 files, no old-repos, dedup test present).
   Worktree `work-scratch-wsfix` pruned. U3 data platform
   still running.
+- 2026-12-06 ~18:55 IST: U3 LANDED (data platform Phase 4).
+  Worker in isolated worktree `work-scratch-data4`, branch
+  `data-phase4`, commit `d90c332` (9 files, +2,208).
+  Migrations 0012 hostel, 0013 library, 0014 transport,
+  0015 facilities: **39 tables, 39 RLS policies** (one per
+  table, keyed on app.current_tenant_id). Every table
+  carries tenant_id UUID NOT NULL + id/created_at/
+  updated_at. Composite FKs enforce tenant consistency
+  (each Phase 4 parent carries UNIQUE (tenant_id, id); 3
+  pre-existing parents gained additive UNIQUE indexes in
+  0012). Uniqueness in the DB: one active allocation per
+  bed, one active loan per copy, one active booking per
+  facility window (trigger + per-facility advisory lock,
+  btree_gist avoided), barcode/route code/vehicle
+  registration per tenant, and per-parent sequencing
+  (stop per route, floor per block, bed per room, mess
+  menu per building/date/meal). Library fines carry a
+  nullable finance_invoice_id with no FK and no finance
+  table (Phase 5). No separate trips table: the contract
+  models a trip as a pickup/drop leg of a transport
+  assignment. Coordinator verified in the worktree on a
+  FRESH DB `scratch_test_p4u3v`: **230 pass / 0 fail /
+  0 skip** (219 + 11 new), gofmt clean, vet pass; merged
+  to main as `8ef55c2`. Verified on main on a fresh DB
+  `scratch_test_p4u3m`: **232 pass / 0 fail / 0 skip**
+  (230 + 2 U4 tests). Known limits: RLS inert for the
+  owner connection (domain code must use
+  TenantTxWithSetting); room-number uniqueness within a
+  building, bed-in-room-in-building chain across the three
+  allocation columns, assignment-stop-belongs-to-route,
+  and waitlist positions are service rules, not DB
+  constraints. Next migration number is 0016 (U5 owns it).
+- 2026-12-06 ~19:00 IST: U3 PUSHED + VERIFIED. Remote main
+  `57f480ed` (454 files, no old-repos, migration 0012
+  present). Worktree `work-scratch-data4` pruned. Wave 2
+  spawned in parallel:
+- 2026-12-06 ~19:05 IST: U5 LANDED (identity follow-ups).
+  Worker in isolated worktree `work-scratch-id4`, branch
+  `identity-phase4`, commit `52cba86` (8 files, +480/-61).
+  Migration 0016 adds `sessions.device_id` (plain nullable
+  UUID + index, no FK to devices — the modular-monolith
+  boundary forbids a domain owning another domain's table;
+  recorded in the migration file). Login binds the session
+  to the presented `device_id`; refresh checks the registry
+  before rotating and preserves device_id across rotation;
+  refresh with a revoked device returns 401
+  `identity.refresh_revoked` and revokes the token family
+  plus the session; a stale link (device row gone) is
+  treated as not revoked; a registry error is a 500, never
+  a silent pass. Presets changed: administrator,
+  coordinator, teacher, class-teacher, parent, student,
+  hostel warden each gained `communication.conversation.read`
+  plus the own-use notifications permissions (inbox read,
+  preferences manage, device manage, template read).
+  `TestPhase3DeviceRevokeDoesNotBlockRefresh` converted to
+  `TestPhase3DeviceRevokeBlocksRefresh` and
+  `TestPhase3PresetRolesCannotChat` converted to
+  `TestPhase3PresetRolesCanChat`; neither test was deleted.
+  Worker reported 233 pass / 2 fail: both failures were
+  stale notifications fixtures seeding the no-permission
+  user as a preset teacher (which now holds notifications
+  permissions by design). Coordinator integration in
+  `a736157`: the fixture now uses an unknown role (fail
+  closed, per the Phase 2 precedent); added the production
+  `DeviceStatus` method on the notifications service and
+  the one-line `WithDeviceRegistry` wiring in
+  `cmd/server/main.go` (the worker had wired the registry
+  only in gate tests); added `device_id` to the OpenAPI
+  `LoginRequest` and `Session` schemas (10 insertions);
+  updated docs/qa/PHASE3_GATE.md limitations (a) and (b)
+  to FIXED. Coordinator also added
+  `TestDeviceStatusForIdentityRegistry` on main (`bf05234`):
+  active device reports owner/tenant/not-revoked, revoked
+  device reports revoked, missing device returns
+  `identity.ErrDeviceNotFound`. Verified on a FRESH DB
+  `scratch_test_p4u5v`: **235 pass / 0 fail / 0 skip**;
+  merged to main as `b3588eb`. Verified on main on fresh
+  DBs: 234 pass / 1 fail (the known `TestWSReadEventBroadcast`
+  flake, 3/3 green on re-run, timing under concurrent
+  worker load — not a U5 regression), then **236 pass /
+  0 fail / 0 skip** on `scratch_test_p4u5w` with the new
+  test. Known limit: an already-issued session cookie stays
+  valid until expiry or the next refresh; device revoke
+  bites at refresh, not on live session use. U6/U7 still
+  running.
+  U5 identity follow-ups (worktree `work-scratch-id4`,
+  branch `identity-phase4`), U6 hostel domain (worktree
+  `work-scratch-hostel`, branch `hostel-domain`), U7
+  facilities/library/transport domains (worktree
+  `work-scratch-campus`, branch `campus-domains`).
 
 ## Phase 3 plan (units)
 

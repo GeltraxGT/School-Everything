@@ -78,7 +78,12 @@ func main() {
 		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc)))
 		commSvc := communication.NewService(db, identitySvc)
 		reg.Register(communication.ModuleWithService(commSvc))
-		reg.Register(notifications.ModuleWithService(notifications.NewService(db, identitySvc)))
+		notifSvc := notifications.NewService(db, identitySvc)
+		// Device revoke blocks refresh: identity asks the
+		// notifications registry whether the session's device
+		// is revoked before rotating a refresh token.
+		identitySvc.WithDeviceRegistry(notifSvc)
+		reg.Register(notifications.ModuleWithService(notifSvc))
 		reg.Register(websocket.ModuleWithGateway(websocket.NewGateway(db, commSvc, identitySvc)))
 	} else {
 		reg.Register(identity.Module())

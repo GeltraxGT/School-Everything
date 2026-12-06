@@ -16,16 +16,19 @@
 //
 // Known limitations are asserted as the behaviour they are, not
 // fixed here (no production-code changes in this unit):
-//   - (a) communication.conversation.read is in NO identity role
-//     preset: preset-only roles get 403 on chat/inbox and only
-//     explicit-permission memberships can use them
-//     (TestPhase3PresetRolesCannotChat).
-//   - (b) device revoke does NOT block identity refresh tokens:
-//     identity sessions carry only a free-text device_label, no
-//     device link (TestPhase3DeviceRevokeDoesNotBlockRefresh).
 //   - (d) GET /api/v1/finance/invoices has no live route: the
 //     contract promises 501 platform.not_implemented, the server
 //     returns 404 (TestPhase3ContractSpotCheck records the drift).
+//
+// Fixed by the Phase 4 identity follow-up (migration 0016, chat
+// role presets, identity.DeviceRegistry), and asserted as fixed
+// here:
+//   - (a) communication.conversation.read and the own-use
+//     notifications permissions are now in the chat role presets,
+//     so preset-only roles can chat (TestPhase3PresetRolesCanChat).
+//   - (b) sessions carry a device_id link to a notifications
+//     device registration, and revoking the device blocks the
+//     session's refresh tokens (TestPhase3DeviceRevokeBlocksRefresh).
 //
 // Skipped, never faked, when TEST_DATABASE_URL is not set.
 package tests_test
@@ -34,6 +37,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -47,6 +52,7 @@ import (
 	"time"
 
 	gws "github.com/gorilla/websocket"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/academics"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/admissions"
@@ -65,10 +71,10 @@ import (
 )
 
 // p3Perms is the explicit grant for the gate's chat users: every
-// Phase 3 permission, because no identity role preset grants
-// communication.conversation.read, notifications.inbox.read,
-// notifications.device.manage or notifications.preferences.manage
-// (limitation (a) — see TestPhase3PresetRolesCannotChat).
+// Phase 3 permission. The chat role presets now grant the same
+// read/manage permissions (see TestPhase3PresetRolesCanChat), so
+// these explicit grants are the belt to the presets' braces for
+// the gate's main users.
 func p3Perms() []string {
 	return []string{
 		"communication.conversation.read", "communication.conversation.manage",
@@ -122,6 +128,12 @@ func newP3Env(t *testing.T) *p3Env {
 		t.Fatalf("truncate phase 3 tables: %v", err)
 	}
 	ident := identity.NewService(db)
+	// The gate wires the device registry the production server
+	// wires in main.go: identity asks it whether a session's
+	// device is revoked. This test double reads the devices table
+	// directly; the production implementation is a method on the
+	// notifications service.
+	ident.WithDeviceRegistry(&p3DeviceRegistry{db: db})
 	stuSvc := students.NewService(db)
 	attSvc := attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool()))
 	commSvc := communication.NewService(db, ident)
@@ -218,6 +230,64 @@ func (env *p3Env) login(t *testing.T, email string) *p3Client {
 	var lr identity.LoginResponse
 	if err := json.Unmarshal(res.Body.Bytes(), &lr); err != nil {
 		t.Fatalf("decode login response: %v", err)
+	}
+	c := &p3Client{csrf: lr.CSRFToken, sessionID: lr.Session.ID}
+	for _, ck := range res.Result().Cookies() {
+		switch ck.Name {
+		case identity.CookieName:
+			c.session = ck
+			c.rawToken = ck.Value
+		case "refresh_token":
+			c.refresh = ck
+		}
+	}
+	if c.session == nil || c.session.Value == "" {
+		t.Fatal("login set no session cookie")
+	}
+	if c.refresh == nil || c.refresh.Value == "" {
+		t.Fatal("login set no refresh cookie")
+	}
+	return c
+}
+
+// p3DeviceRegistry is the gate's test double for
+// identity.DeviceRegistry. It reads the notifications devices
+// table directly; the production implementation is a method on
+// the notifications service, wired the same way in main.go.
+type p3DeviceRegistry struct {
+	db *database.DB
+}
+
+func (r *p3DeviceRegistry) DeviceStatus(ctx context.Context, deviceID string) (identity.DeviceStatus, error) {
+	var st identity.DeviceStatus
+	err := r.db.Pool().QueryRow(ctx,
+		`SELECT user_id::text, tenant_id::text, is_revoked FROM devices WHERE id = $1`,
+		deviceID).Scan(&st.UserID, &st.TenantID, &st.IsRevoked)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return st, identity.ErrDeviceNotFound
+		}
+		return st, fmt.Errorf("p3 device registry: %w", err)
+	}
+	return st, nil
+}
+
+// loginWithDevice logs in presenting a registered device id and
+// returns the client. It fails the test unless the login response
+// carries the device link.
+func (env *p3Env) loginWithDevice(t *testing.T, email, deviceID string) *p3Client {
+	t.Helper()
+	res := env.do(t, http.MethodPost, "/api/v1/identity/auth/login",
+		map[string]any{"identifier": email, "password": "test-only-password", "device_label": "test-device", "device_id": deviceID}, nil, false)
+	if res.Code != http.StatusOK {
+		t.Fatalf("login %s with device = %d, want 200: %s", email, res.Code, res.Body.String())
+	}
+	var lr identity.LoginResponse
+	if err := json.Unmarshal(res.Body.Bytes(), &lr); err != nil {
+		t.Fatalf("decode login response: %v", err)
+	}
+	if lr.Session.DeviceID != deviceID {
+		t.Fatalf("login session device_id = %q, want %q", lr.Session.DeviceID, deviceID)
 	}
 	c := &p3Client{csrf: lr.CSRFToken, sessionID: lr.Session.ID}
 	for _, ck := range res.Result().Cookies() {
@@ -717,19 +787,40 @@ func TestPhase3RevocationBlocksPushAndSession(t *testing.T) {
 	}
 }
 
-// TestPhase3DeviceRevokeDoesNotBlockRefresh pins limitation (b):
-// revoking a push device does NOT revoke the identity session or
-// its refresh token, because identity sessions carry only a
-// free-text device_label and no device link. This test asserts the
-// current behaviour so a future identity migration that links
-// devices must update it deliberately.
-func TestPhase3DeviceRevokeDoesNotBlockRefresh(t *testing.T) {
+// TestPhase3DeviceRevokeBlocksRefresh asserts the Phase 4
+// identity follow-up for limitation (b): a session bound to a
+// device by device_id cannot refresh once that device is revoked.
+// The refresh is rejected with 401 identity.refresh_revoked and
+// the session is revoked; a session with no device link refreshes
+// normally through the same revoke.
+func TestPhase3DeviceRevokeBlocksRefresh(t *testing.T) {
 	env := newP3Env(t)
 	d := env.mustRegisterDevice(t, env.parent, "gate-install-refresh", "token-refresh")
+	linked := env.loginWithDevice(t, "p3-parent-a@example.test", d.ID)
+	var stored *string
+	if err := env.db.Pool().QueryRow(context.Background(),
+		`SELECT device_id::text FROM sessions WHERE id = $1`, linked.sessionID).Scan(&stored); err != nil {
+		t.Fatalf("read sessions.device_id: %v", err)
+	}
+	if stored == nil || *stored != d.ID {
+		t.Fatalf("sessions.device_id = %v, want %q", stored, d.ID)
+	}
 	res := env.do(t, http.MethodPost, "/api/v1/notifications/devices/"+d.ID+"/revoke", nil, env.parent, true)
 	mustStatus(t, res, http.StatusOK, "revoke device")
+	if res := env.refresh(t, linked); res.Code != http.StatusUnauthorized {
+		t.Fatalf("refresh after device revoke = %d, want 401: %s", res.Code, res.Body.String())
+	}
+	if code := decodeError(t, env.refresh(t, linked)); code != "identity.refresh_revoked" {
+		t.Fatalf("refresh after device revoke error = %q, want identity.refresh_revoked", code)
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/identity/auth/me", nil, linked, false)
+	if res.Code != http.StatusUnauthorized {
+		t.Fatalf("me after device-revoke refresh = %d, want 401 (session revoked)", res.Code)
+	}
+	// The parent's original session carries no device link: its
+	// refresh still succeeds after the same device revoke.
 	if res := env.refresh(t, env.parent); res.Code != http.StatusOK {
-		t.Fatalf("refresh after device revoke = %d, want 200 (device revoke does not touch identity sessions): %s", res.Code, res.Body.String())
+		t.Fatalf("refresh without device link = %d, want 200: %s", res.Code, res.Body.String())
 	}
 }
 
@@ -915,12 +1006,12 @@ func TestPhase3TenantIsolationAllPaths(t *testing.T) {
 	bad.noEvent(t, 800*time.Millisecond, "communication.message.created")
 }
 
-// TestPhase3PresetRolesCannotChat pins limitation (a): no identity
-// role preset grants communication.conversation.read (or any
-// notifications read/manage permission), so preset-only roles get
-// 403 on chat and inbox while an explicit-permission membership
-// succeeds on the same paths.
-func TestPhase3PresetRolesCannotChat(t *testing.T) {
+// TestPhase3PresetRolesCanChat asserts the Phase 4 identity
+// follow-up for limitation (a): the chat role presets now grant
+// communication.conversation.read and the own-use notifications
+// permissions, so preset-only roles can use chat, inbox,
+// preferences, devices, and templates without an explicit grant.
+func TestPhase3PresetRolesCanChat(t *testing.T) {
 	env := newP3Env(t)
 	for _, tc := range []struct {
 		name string
@@ -929,20 +1020,17 @@ func TestPhase3PresetRolesCannotChat(t *testing.T) {
 		{"preset teacher", env.presetT},
 		{"preset institution_administrator", env.presetA},
 	} {
-		res := env.do(t, http.MethodGet, "/api/v1/communication/conversations", nil, tc.c, false)
-		if res.Code != http.StatusForbidden {
-			t.Fatalf("%s GET conversations = %d, want 403: %s", tc.name, res.Code, res.Body.String())
-		}
-		if code := decodeError(t, res); code != "identity.forbidden" {
-			t.Fatalf("%s GET conversations error = %q, want identity.forbidden", tc.name, code)
-		}
-		res = env.do(t, http.MethodGet, "/api/v1/notifications/inbox", nil, tc.c, false)
-		if res.Code != http.StatusForbidden {
-			t.Fatalf("%s GET inbox = %d, want 403: %s", tc.name, res.Code, res.Body.String())
-		}
-		res = env.do(t, http.MethodGet, "/api/v1/notifications/preferences", nil, tc.c, false)
-		if res.Code != http.StatusForbidden {
-			t.Fatalf("%s GET preferences = %d, want 403: %s", tc.name, res.Code, res.Body.String())
+		for _, path := range []string{
+			"/api/v1/communication/conversations",
+			"/api/v1/notifications/inbox",
+			"/api/v1/notifications/preferences",
+			"/api/v1/notifications/devices",
+			"/api/v1/notifications/templates",
+		} {
+			res := env.do(t, http.MethodGet, path, nil, tc.c, false)
+			if res.Code != http.StatusOK {
+				t.Fatalf("%s GET %s = %d, want 200: %s", tc.name, path, res.Code, res.Body.String())
+			}
 		}
 	}
 	// The same paths succeed for the explicit-permission parent.

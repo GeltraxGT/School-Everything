@@ -59,6 +59,24 @@ func TestRolePermissions(t *testing.T) {
 	if HasPermission(unknown, "identity.user.read") {
 		t.Error("unknown role grants permissions (must fail closed)")
 	}
+	// Chat presets: the Phase 4 identity follow-up grants
+	// communication.conversation.read and the own-use
+	// notifications permissions to the seven roles that chat.
+	for _, role := range []string{"institution_administrator", "academic_coordinator", "teacher", "class_teacher", "parent", "student", "hostel_warden"} {
+		m := Membership{Roles: []RoleAssignment{{Role: role, ScopeType: "tenant", ScopeID: "t1"}}}
+		for _, p := range []string{"communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"} {
+			if !HasPermission(m, p) {
+				t.Errorf("preset %q lacks %q", role, p)
+			}
+		}
+	}
+	// Roles outside the chat set hold none of the chat permissions.
+	for _, role := range []string{"librarian", "accountant", "transport_manager", "auditor", "institution_owner"} {
+		m := Membership{Roles: []RoleAssignment{{Role: role, ScopeType: "tenant", ScopeID: "t1"}}}
+		if HasPermission(m, "communication.conversation.read") {
+			t.Errorf("preset %q holds communication.conversation.read", role)
+		}
+	}
 	explicit := Membership{Roles: []RoleAssignment{
 		{Role: "custom", ScopeType: "tenant", ScopeID: "t1", Permissions: []string{"identity.user.read"}},
 	}}

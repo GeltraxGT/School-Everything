@@ -38,12 +38,16 @@ type Membership struct {
 
 // Session is one authenticated session. The session identifier in
 // this shape is an identifier, not the credential: the credential
-// travels only in the HttpOnly session cookie.
+// travels only in the HttpOnly session cookie. DeviceID is the
+// notifications device registration this session is bound to, when
+// the client presented one at login; empty when no device was
+// presented.
 type Session struct {
 	ID          string    `json:"id"`
 	UserID      string    `json:"user_id"`
 	TenantID    string    `json:"tenant_id,omitempty"`
 	DeviceLabel string    `json:"device_label,omitempty"`
+	DeviceID    string    `json:"device_id,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	ExpiresAt   time.Time `json:"expires_at"`
 	LastSeenAt  time.Time `json:"last_seen_at"`
@@ -115,11 +119,17 @@ type InvitationListResponse struct {
 	Pagination PaginationMeta `json:"pagination"`
 }
 
-// LoginRequest is the POST /auth/login body.
+// LoginRequest is the POST /auth/login body. DeviceID is the
+// notifications device registration the client presents, when it
+// has one: the session is bound to that device, so revoking the
+// device blocks the session's refresh tokens. It is optional and
+// not yet in the OpenAPI LoginRequest schema; a client that omits
+// it logs in exactly as before with a NULL device link.
 type LoginRequest struct {
 	Identifier  string `json:"identifier"`
 	Password    string `json:"password"`
 	DeviceLabel string `json:"device_label,omitempty"`
+	DeviceID    string `json:"device_id,omitempty"`
 }
 
 // TenantSelectRequest is the POST /auth/tenant/select body.

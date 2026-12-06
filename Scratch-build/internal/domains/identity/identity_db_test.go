@@ -648,3 +648,161 @@ func mustAuth(t *testing.T, env *testEnv, c *client) *AuthContext {
 	}
 	return auth
 }
+
+// stubDeviceRegistry is the test double for DeviceRegistry: it
+// returns one canned status for any device id, or err.
+type stubDeviceRegistry struct {
+	status DeviceStatus
+	err    error
+}
+
+func (s *stubDeviceRegistry) DeviceStatus(_ context.Context, _ string) (DeviceStatus, error) {
+	return s.status, s.err
+}
+
+// loginWithDevice logs in presenting a device id and returns the
+// client plus the decoded login response.
+func (env *testEnv) loginWithDevice(t *testing.T, email, deviceID string) (*client, LoginResponse) {
+	t.Helper()
+	res := env.do(t, http.MethodPost, "/api/v1/identity/auth/login",
+		map[string]any{"identifier": email, "password": "test-only-password", "device_label": "test-device", "device_id": deviceID}, nil, false)
+	if res.Code != http.StatusOK {
+		t.Fatalf("login %s with device = %d, want 200: %s", email, res.Code, res.Body.String())
+	}
+	var lr LoginResponse
+	if err := json.Unmarshal(res.Body.Bytes(), &lr); err != nil {
+		t.Fatalf("decode login response: %v", err)
+	}
+	c := &client{csrf: lr.CSRFToken}
+	for _, ck := range res.Result().Cookies() {
+		if ck.Name == CookieName {
+			c.session = ck
+		}
+		if ck.Name == "refresh_token" {
+			c.refresh = ck
+		}
+	}
+	return c, lr
+}
+
+func (env *testEnv) refreshWith(t *testing.T, c *client) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/identity/auth/refresh", nil)
+	req.Header.Set("Authorization", "Bearer "+c.refresh.Value)
+	res := httptest.NewRecorder()
+	env.handler.ServeHTTP(res, req)
+	return res
+}
+
+func TestLoginRecordsDeviceIDAndRefreshPreservesIt(t *testing.T) {
+	env := newTestEnv(t)
+	deviceID := uuidString()
+	env.svc.WithDeviceRegistry(&stubDeviceRegistry{status: DeviceStatus{UserID: env.teacherA.ID, TenantID: env.tenantA}})
+	c, lr := env.loginWithDevice(t, "teacher-a@example.test", deviceID)
+	if lr.Session.DeviceID != deviceID {
+		t.Fatalf("login session device_id = %q, want %q", lr.Session.DeviceID, deviceID)
+	}
+	var stored *string
+	if err := env.svc.db.Pool().QueryRow(context.Background(),
+		`SELECT device_id::text FROM sessions WHERE id = $1`, lr.Session.ID).Scan(&stored); err != nil {
+		t.Fatalf("read sessions.device_id: %v", err)
+	}
+	if stored == nil || *stored != deviceID {
+		t.Fatalf("sessions.device_id = %v, want %q", stored, deviceID)
+	}
+	res := env.refreshWith(t, c)
+	if res.Code != http.StatusOK {
+		t.Fatalf("refresh with linked device = %d, want 200: %s", res.Code, res.Body.String())
+	}
+	var rr RefreshResponse
+	if err := json.Unmarshal(res.Body.Bytes(), &rr); err != nil {
+		t.Fatalf("decode refresh: %v", err)
+	}
+	if rr.Session.DeviceID != deviceID {
+		t.Fatalf("refresh session device_id = %q, want %q", rr.Session.DeviceID, deviceID)
+	}
+	if rr.Session.ID != lr.Session.ID {
+		t.Fatalf("refresh session id = %q, want the same session %q", rr.Session.ID, lr.Session.ID)
+	}
+}
+
+func TestLoginRejectsUnknownForeignAndRevokedDevice(t *testing.T) {
+	env := newTestEnv(t)
+	deviceID := uuidString()
+	// Unknown device: the registry reports no registration.
+	env.svc.WithDeviceRegistry(&stubDeviceRegistry{err: ErrDeviceNotFound})
+	res := env.do(t, http.MethodPost, "/api/v1/identity/auth/login",
+		map[string]any{"identifier": "teacher-a@example.test", "password": "test-only-password", "device_id": deviceID}, nil, false)
+	if res.Code != http.StatusBadRequest || decodeError(t, res) != "identity.validation_failed" {
+		t.Fatalf("login with unknown device = %d %s, want 400 identity.validation_failed", res.Code, res.Body.String())
+	}
+	// Another user's device.
+	env.svc.WithDeviceRegistry(&stubDeviceRegistry{status: DeviceStatus{UserID: env.adminA.ID, TenantID: env.tenantA}})
+	res = env.do(t, http.MethodPost, "/api/v1/identity/auth/login",
+		map[string]any{"identifier": "teacher-a@example.test", "password": "test-only-password", "device_id": deviceID}, nil, false)
+	if res.Code != http.StatusBadRequest || decodeError(t, res) != "identity.validation_failed" {
+		t.Fatalf("login with another user's device = %d %s, want 400 identity.validation_failed", res.Code, res.Body.String())
+	}
+	// A revoked device.
+	env.svc.WithDeviceRegistry(&stubDeviceRegistry{status: DeviceStatus{UserID: env.teacherA.ID, TenantID: env.tenantA, IsRevoked: true}})
+	res = env.do(t, http.MethodPost, "/api/v1/identity/auth/login",
+		map[string]any{"identifier": "teacher-a@example.test", "password": "test-only-password", "device_id": deviceID}, nil, false)
+	if res.Code != http.StatusBadRequest || decodeError(t, res) != "identity.validation_failed" {
+		t.Fatalf("login with revoked device = %d %s, want 400 identity.validation_failed", res.Code, res.Body.String())
+	}
+	// A malformed device id never reaches the registry.
+	res = env.do(t, http.MethodPost, "/api/v1/identity/auth/login",
+		map[string]any{"identifier": "teacher-a@example.test", "password": "test-only-password", "device_id": "not-a-uuid"}, nil, false)
+	if res.Code != http.StatusBadRequest || decodeError(t, res) != "identity.validation_failed" {
+		t.Fatalf("login with malformed device_id = %d %s, want 400 identity.validation_failed", res.Code, res.Body.String())
+	}
+	// No device presented: behaviour is unchanged, device_id NULL.
+	env.svc.WithDeviceRegistry(nil)
+	c := env.login(t, "teacher-a@example.test")
+	res = env.do(t, http.MethodGet, "/api/v1/identity/auth/me", nil, c, false)
+	if res.Code != http.StatusOK {
+		t.Fatalf("me without device = %d, want 200: %s", res.Code, res.Body.String())
+	}
+}
+
+func TestRefreshBlockedWhenDeviceRevoked(t *testing.T) {
+	env := newTestEnv(t)
+	deviceID := uuidString()
+	stub := &stubDeviceRegistry{status: DeviceStatus{UserID: env.teacherA.ID, TenantID: env.tenantA}}
+	env.svc.WithDeviceRegistry(stub)
+	c, lr := env.loginWithDevice(t, "teacher-a@example.test", deviceID)
+	// While the device is live, refresh works.
+	if res := env.refreshWith(t, c); res.Code != http.StatusOK {
+		t.Fatalf("refresh before revoke = %d, want 200: %s", res.Code, res.Body.String())
+	}
+	// The first refresh rotated the token: log in again for a
+	// fresh refresh token, then revoke the device.
+	c, lr = env.loginWithDevice(t, "teacher-a@example.test", deviceID)
+	stub.status.IsRevoked = true
+	res := env.refreshWith(t, c)
+	if res.Code != http.StatusUnauthorized || decodeError(t, res) != "identity.refresh_revoked" {
+		t.Fatalf("refresh after device revoke = %d %s, want 401 identity.refresh_revoked", res.Code, res.Body.String())
+	}
+	// The session itself is revoked: the session cookie no longer
+	// authenticates, and the refresh token stays dead.
+	res = env.do(t, http.MethodGet, "/api/v1/identity/auth/me", nil, c, false)
+	if res.Code != http.StatusUnauthorized {
+		t.Fatalf("me after device-revoke refresh = %d, want 401", res.Code)
+	}
+	if res := env.refreshWith(t, c); res.Code != http.StatusUnauthorized || decodeError(t, res) != "identity.refresh_revoked" {
+		t.Fatalf("second refresh after device revoke = %d %s, want 401 identity.refresh_revoked", res.Code, res.Body.String())
+	}
+	var revokedAt *time.Time
+	if err := env.svc.db.Pool().QueryRow(context.Background(),
+		`SELECT revoked_at FROM sessions WHERE id = $1`, lr.Session.ID).Scan(&revokedAt); err != nil {
+		t.Fatalf("read revoked session: %v", err)
+	}
+	if revokedAt == nil {
+		t.Fatal("session revoked_at is NULL after device-revoke refresh")
+	}
+	// A session with no device link is untouched by the revoke.
+	plain := env.login(t, "teacher-a@example.test")
+	if res := env.refreshWith(t, plain); res.Code != http.StatusOK {
+		t.Fatalf("refresh without device link = %d, want 200: %s", res.Code, res.Body.String())
+	}
+}
