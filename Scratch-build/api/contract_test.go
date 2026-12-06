@@ -1,12 +1,13 @@
 // Package api holds contract tests for the published API surface.
 //
 // These tests validate the contracts themselves, not an implementation:
-// openapi.json must parse, every Phase 1 and Phase 2 path must have a
-// response schema, every reference must resolve, and every event schema
-// must declare the full envelope. The identity domain owner builds against
-// these contracts in Phase 1 and the academic-core owners in Phase 2; a
-// failing test here means the contract is ambiguous or broken, not that
-// an implementation is wrong.
+// openapi.json must parse, every Phase 1, Phase 2, and Phase 3 path must
+// have a response schema, every reference must resolve, and every event
+// schema must declare the full envelope. The identity domain owner builds
+// against these contracts in Phase 1, the academic-core owners in Phase 2,
+// and the communication and notifications owners in Phase 3; a failing test
+// here means the contract is ambiguous or broken, not that an
+// implementation is wrong.
 package api
 
 import (
@@ -670,22 +671,22 @@ func TestPhase2StubsImplemented(t *testing.T) {
 func TestPhase3PlusStubsStillPlanned(t *testing.T) {
 	doc := loadOpenAPI(t)
 	paths := doc["paths"].(map[string]any)
-	// The twelve stubs Phase 2 does not touch. Each stays planned,
+	// The nine stubs Phase 3 does not touch. Each stays planned,
 	// stays listed, and keeps returning 501 (checked by
-	// TestPlannedStubsReturn501).
+	// TestPlannedStubsReturn501). The three Phase 3 stubs Phase 3
+	// implements (/api/v1/communication/conversations,
+	// /api/v1/notifications/inbox, /api/v1/ws) are covered by
+	// TestPhase3StubsImplemented instead.
 	remaining := []string{
 		"/api/v1/analytics/reports",
 		"/api/v1/audit/events",
-		"/api/v1/communication/conversations",
 		"/api/v1/facilities",
 		"/api/v1/finance/invoices",
 		"/api/v1/hostel/buildings",
 		"/api/v1/hr/staff",
 		"/api/v1/library/catalogue",
-		"/api/v1/notifications/inbox",
 		"/api/v1/support/tickets",
 		"/api/v1/transport/routes",
-		"/api/v1/ws",
 	}
 	for _, path := range remaining {
 		item, ok := paths[path].(map[string]any)
@@ -744,4 +745,226 @@ func TestPhase2EventSchemasExist(t *testing.T) {
 		}
 	}
 	t.Logf("Phase 2 event schemas present: %d", len(want))
+}
+
+func TestOpenAPIVersionIsPhase3(t *testing.T) {
+	doc := loadOpenAPI(t)
+	info, ok := doc["info"].(map[string]any)
+	if !ok {
+		t.Fatal("openapi.info is missing")
+	}
+	if got := info["version"]; got != "0.3.0-phase3" {
+		t.Errorf("openapi.info.version = %v, want 0.3.0-phase3", got)
+	}
+}
+
+func TestRequiredPhase3PathsExist(t *testing.T) {
+	doc := loadOpenAPI(t)
+	paths := doc["paths"].(map[string]any)
+	// Phase 3 operation inventory, generated from the contract.
+	required := map[string][]string{
+		"/api/v1/communication/attachments/{attachmentId}":                                      {"get"},
+		"/api/v1/communication/blocks":                                                          {"get", "post"},
+		"/api/v1/communication/blocks/{blockedUserId}":                                          {"delete"},
+		"/api/v1/communication/conversations":                                                   {"get", "post"},
+		"/api/v1/communication/conversations/{conversationId}":                                  {"get", "patch"},
+		"/api/v1/communication/conversations/{conversationId}/members":                          {"get", "post"},
+		"/api/v1/communication/conversations/{conversationId}/members/{userId}":                 {"delete"},
+		"/api/v1/communication/conversations/{conversationId}/members/{userId}/restrict":        {"post", "delete"},
+		"/api/v1/communication/conversations/{conversationId}/messages":                         {"get", "post"},
+		"/api/v1/communication/conversations/{conversationId}/messages/{messageId}":             {"get", "patch", "delete"},
+		"/api/v1/communication/conversations/{conversationId}/messages/{messageId}/attachments": {"get", "post"},
+		"/api/v1/communication/conversations/{conversationId}/messages/{messageId}/pin":         {"post"},
+		"/api/v1/communication/conversations/{conversationId}/messages/{messageId}/reactions":   {"post", "delete"},
+		"/api/v1/communication/conversations/{conversationId}/messages/{messageId}/replies":     {"get"},
+		"/api/v1/communication/conversations/{conversationId}/messages/{messageId}/report":      {"post"},
+		"/api/v1/communication/conversations/{conversationId}/messages/{messageId}/unpin":       {"post"},
+		"/api/v1/communication/conversations/{conversationId}/read":                             {"post"},
+		"/api/v1/communication/search":                                                          {"get"},
+		"/api/v1/communication/unread":                                                          {"get"},
+		"/api/v1/notifications/devices":                                                         {"get", "post"},
+		"/api/v1/notifications/devices/{deviceId}/revoke":                                       {"post"},
+		"/api/v1/notifications/inbox":                                                           {"get"},
+		"/api/v1/notifications/inbox/mark-all-read":                                             {"post"},
+		"/api/v1/notifications/inbox/{notificationId}":                                          {"get"},
+		"/api/v1/notifications/inbox/{notificationId}/read":                                     {"post"},
+		"/api/v1/notifications/preferences":                                                     {"get", "patch"},
+		"/api/v1/notifications/templates":                                                       {"get"},
+		"/api/v1/notifications/templates/{templateId}":                                          {"get"},
+		"/api/v1/ws": {"get"},
+	}
+	for path, methods := range required {
+		item, ok := paths[path].(map[string]any)
+		if !ok {
+			t.Errorf("required Phase 3 path %s is missing", path)
+			continue
+		}
+		for _, method := range methods {
+			if _, ok := item[method].(map[string]any); !ok {
+				t.Errorf("required Phase 3 operation %s %s is missing", method, path)
+			}
+		}
+	}
+	if len(required) == 0 {
+		t.Fatal("no Phase 3 paths in the inventory")
+	}
+	t.Logf("Phase 3 paths in the inventory: %d", len(required))
+}
+
+func TestPhase3OperationsAreFullySpecified(t *testing.T) {
+	doc := loadOpenAPI(t)
+	paths := doc["paths"].(map[string]any)
+	components := doc["components"].(map[string]any)
+	schemas := components["schemas"].(map[string]any)
+	phase3 := 0
+	for path, rawItem := range paths {
+		item, ok := rawItem.(map[string]any)
+		if !ok {
+			t.Fatalf("path %s is not an object", path)
+		}
+		for method, rawOp := range item {
+			if strings.HasPrefix(method, "x-") {
+				continue
+			}
+			op, ok := rawOp.(map[string]any)
+			if !ok {
+				t.Fatalf("operation %s %s is not an object", method, path)
+			}
+			if op["x-phase"] != float64(3) {
+				continue
+			}
+			if op["x-planned"] == true {
+				continue
+			}
+			phase3++
+			if op["x-required-permission"] == nil || op["x-required-permission"] == "" {
+				t.Errorf("Phase 3 operation %s %s has no x-required-permission", method, path)
+			}
+			desc, _ := op["description"].(string)
+			if !strings.Contains(desc, "session tenant") {
+				t.Errorf("Phase 3 operation %s %s must document that the tenant is the session tenant", method, path)
+			}
+			responses, ok := op["responses"].(map[string]any)
+			if !ok || len(responses) == 0 {
+				t.Fatalf("Phase 3 operation %s %s has no responses", method, path)
+			}
+			if _, has501 := responses["501"]; has501 {
+				t.Errorf("Phase 3 operation %s %s must not return 501", method, path)
+			}
+			// The WebSocket gateway answers 101, every other Phase 3
+			// operation answers 2xx. Either way the success response
+			// must carry a schema.
+			success := false
+			for code, rawResp := range responses {
+				if !strings.HasPrefix(code, "2") && code != "101" {
+					continue
+				}
+				resp, ok := rawResp.(map[string]any)
+				if !ok {
+					continue
+				}
+				content, ok := resp["content"].(map[string]any)
+				if !ok {
+					continue
+				}
+				for _, rawMedia := range content {
+					media, ok := rawMedia.(map[string]any)
+					if !ok || media["schema"] == nil {
+						continue
+					}
+					success = true
+				}
+			}
+			if !success {
+				t.Errorf("Phase 3 operation %s %s has no success response with a schema", method, path)
+			}
+			body, ok := op["requestBody"].(map[string]any)
+			if !ok {
+				continue
+			}
+			content, ok := body["content"].(map[string]any)
+			if !ok {
+				continue
+			}
+			media, ok := content["application/json"].(map[string]any)
+			if !ok {
+				continue
+			}
+			schema, ok := media["schema"].(map[string]any)
+			if !ok {
+				continue
+			}
+			ref, _ := schema["$ref"].(string)
+			name := strings.TrimPrefix(ref, "#/components/schemas/")
+			target, ok := schemas[name].(map[string]any)
+			if !ok {
+				t.Fatalf("request body of %s %s references undefined schema %q", method, path, ref)
+			}
+			props, _ := target["properties"].(map[string]any)
+			if _, hasTenant := props["tenant_id"]; hasTenant {
+				t.Errorf("request body schema %s for %s %s must not accept tenant_id; the tenant comes from the session", name, method, path)
+			}
+		}
+	}
+	if phase3 == 0 {
+		t.Fatal("no Phase 3 operations found")
+	}
+	t.Logf("Phase 3 operations fully specified: %d", phase3)
+}
+
+func TestPhase3StubsImplemented(t *testing.T) {
+	doc := loadOpenAPI(t)
+	paths := doc["paths"].(map[string]any)
+	// The three Phase 1 stubs Phase 3 implements. Each keeps its path
+	// and method; only the 501 stub is replaced by the real operation.
+	implemented := []string{
+		"/api/v1/communication/conversations",
+		"/api/v1/notifications/inbox",
+		"/api/v1/ws",
+	}
+	for _, path := range implemented {
+		item, ok := paths[path].(map[string]any)
+		if !ok {
+			t.Errorf("implemented Phase 3 stub path %s is missing", path)
+			continue
+		}
+		op, ok := item["get"].(map[string]any)
+		if !ok {
+			t.Errorf("implemented Phase 3 stub path %s has no GET operation", path)
+			continue
+		}
+		if op["x-planned"] == true {
+			t.Errorf("Phase 3 stub path %s is still marked planned", path)
+		}
+		if _, has501 := op["responses"].(map[string]any)["501"]; has501 {
+			t.Errorf("Phase 3 stub path %s still returns 501", path)
+		}
+	}
+}
+
+func TestPhase3EventSchemasExist(t *testing.T) {
+	// The 9 Phase 3 event schemas from the contract brief (DOMAIN_MAP
+	// sections 3.11-3.12 name a partly different set; see the events
+	// README for the reconciliation note). Envelope shape and
+	// event_type const are checked for every file by
+	// TestEventSchemasDeclareEnvelope; this test guards against a
+	// Phase 3 event file being deleted or renamed.
+	want := []string{
+		"communication.conversation.created.json",
+		"communication.message.created.json",
+		"communication.message.deleted.json",
+		"communication.message.edited.json",
+		"communication.message.read.json",
+		"notifications.device.registered.json",
+		"notifications.device.revoked.json",
+		"notifications.notification.created.json",
+		"notifications.notification.delivered.json",
+	}
+	dir := filepath.Join(apiDir(t), "events")
+	for _, name := range want {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Errorf("Phase 3 event schema %s is missing: %v", name, err)
+		}
+	}
+	t.Logf("Phase 3 event schemas present: %d", len(want))
 }

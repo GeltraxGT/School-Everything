@@ -60,6 +60,38 @@ Phase 2 events (DOMAIN_MAP sections 3.3-3.9, ADR-014 dotted form):
 - `assessment.marks.corrected.json` — a mark was corrected after
   publication.
 
+Phase 3 events (contract brief, ADR-014 dotted form):
+
+- `communication.conversation.created.json` — a conversation was
+  created.
+- `communication.message.created.json` — a message was persisted
+  in a conversation, before any live delivery (ADR-006).
+- `communication.message.edited.json` — a message was edited.
+- `communication.message.deleted.json` — a message was deleted.
+- `communication.message.read.json` — a user marked messages read
+  in a conversation.
+- `notifications.notification.created.json` — a notification record
+  was created for a user.
+- `notifications.notification.delivered.json` — a delivery adapter
+  confirmed delivery of a notification.
+- `notifications.device.registered.json` — a device was registered
+  for push delivery.
+- `notifications.device.revoked.json` — a device registration was
+  revoked.
+
+Naming note (Phase 3): DOMAIN_MAP sections 3.11-3.12 name a
+partly different set — `communication.message.moderated`,
+`notifications.delivery.failed`, and
+`notifications.device.invalidated` — and do not name
+`communication.message.edited`, `communication.message.deleted`,
+`communication.message.read`, `notifications.notification.delivered`,
+`notifications.device.registered`, or
+`notifications.device.revoked`. The nine files above follow the
+Phase 3 contract brief, which is the authority for this unit; the
+coordinator reconciles the DOMAIN_MAP list before the domain
+workers build against these events. No event name was invented
+beyond the brief.
+
 ## Envelope
 
 Every event carries `event_id`, `event_type`, `event_version`,

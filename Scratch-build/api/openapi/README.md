@@ -7,7 +7,7 @@ code must be written to match it.
 
 ## Status
 
-Version `0.2.0-phase2`. OpenAPI 3.1. Validated against the official
+Version `0.3.0-phase3`. OpenAPI 3.1. Validated against the official
 OpenAPI 3.1 schema with zero errors (see `api/contract_test.go` for
 the structural checks that run in CI; the full schema validation was
 run once during authoring with `jsonschema` against
@@ -102,19 +102,102 @@ matrix: `institution.profile.read`,
   event: DOMAIN_MAP names `admissions.application.decided` and
   the marks lifecycle events only.
 
-### Stubs remaining (Phase 3-5)
+### Stubs remaining (Phase 4-5)
 
-12 paths, each still `x-planned: true` returning 501:
+9 paths, each still `x-planned: true` returning 501:
 `/api/v1/analytics/reports`, `/api/v1/audit/events`,
-`/api/v1/communication/conversations`, `/api/v1/facilities`,
-`/api/v1/finance/invoices`, `/api/v1/hostel/buildings`,
-`/api/v1/hr/staff`, `/api/v1/library/catalogue`,
-`/api/v1/notifications/inbox`, `/api/v1/support/tickets`,
-`/api/v1/transport/routes`, `/api/v1/ws`.
+`/api/v1/facilities`, `/api/v1/finance/invoices`,
+`/api/v1/hostel/buildings`, `/api/v1/hr/staff`,
+`/api/v1/library/catalogue`, `/api/v1/support/tickets`,
+`/api/v1/transport/routes`.
+
+## What is Phase 3
+
+Communication and notifications. Every Phase 3 operation is fully
+specified: path, method, request and response schemas, the error
+envelope, pagination on every list, tenant from the session
+(ADR-011), idempotency on retried writes, and one
+`x-required-permission` per operation. Phase 1 and Phase 2
+operations are byte-identical except the contract version; the only
+other Phase 1/2 change is this section and the stubs list above.
+
+- Communication: conversations, membership, messages, replies,
+  reactions, pins, search (`/api/v1/communication/...`). 29
+  operations. Messages are persisted in PostgreSQL before any live
+  delivery (ADR-006); sends take a client idempotency key in the
+  `Idempotency-Key` header or `client_idempotency_key` and replay
+  returns the original message. Mute and archive change only the
+  requesting user's own view. Non-members receive 404, not 403,
+  so membership cannot be probed.
+- WebSocket: the realtime gateway (`GET /api/v1/ws`, 101) delivers
+  `WebSocketEvent` frames only; REST provides history, membership,
+  search, and recovery. A reconnect passes `last_event_id` to
+  replay missed events from the persisted outbox. Typing and
+  presence events are ephemeral and are never persisted as
+  messages.
+- Attachments: metadata only (object key, type, size). Bytes live
+  in private object storage behind short-lived signed URLs and
+  never in PostgreSQL. Creating an attachment returns a signed
+  upload URL; reading one returns a fresh signed download URL.
+- Notifications: inbox, preferences, templates, device
+  registrations (`/api/v1/notifications/...`). 11 operations. The
+  inbox is the source of truth; push delivery is never
+  guaranteed. Preferences are per-user only and include quiet
+  hours, per-category choices, and lock-screen privacy. Device
+  tokens are write-only: accepted on registration, never returned,
+  never logged, never emitted in events.
+- The 3 Phase 3 planned stubs from Phase 1 kept their path and
+  method; only the `501` stub was replaced by the real operation:
+  `/api/v1/communication/conversations`,
+  `/api/v1/notifications/inbox`, `/api/v1/ws`.
+
+41 Phase 3 operations across 29 paths (116 paths total, 160
+operations). The finance stub `/api/v1/finance/invoices` keeps
+`x-phase: 3` and stays planned; it belongs to a later phase, not
+to this communication and notifications unit.
+
+### New permissions (Phase 3)
+
+PRODUCT_SCOPE section 4.3 says Phase 2-5 domains gain their
+permissions when their contracts are written. Phase 3 adds four:
+
+- `communication.conversation.read` — list and read conversations,
+  messages, members, read states, unread counts, search results,
+  and attachments, and report messages, block users, and mute or
+  archive for oneself (all membership-gated).
+- `notifications.inbox.read` — list, read, and mark-read one's own
+  notification inbox.
+- `notifications.device.manage` — register, list, and revoke one's
+  own device registrations.
+- `notifications.template.read` — read notification templates.
+
+The other Phase 3 permissions already exist in the matrix:
+`communication.message.send` (send, edit and delete one's own
+messages, react, pin), `communication.conversation.manage`
+(create conversations, manage membership),
+`communication.moderate` (restrict members; reports are reviewed
+under this permission), and
+`notifications.preferences.manage` (own preferences only).
+
+### Deliberately not Phase 3
+
+- Notification template management (create, update, delete) is
+  read-only in this contract; templates are listed and read only.
+  Template management is a later Phase 3 unit.
+- Tenant-level notification defaults are not in this contract;
+  user preferences cover the per-user surface and tenant defaults
+  live in institution configuration.
+- No `communication.message.moderated`,
+  `notifications.delivery.failed`, or
+  `notifications.device.invalidated` event: DOMAIN_MAP sections
+  3.11-3.12 name those three, but the Phase 3 contract brief
+  names a different nine (see `api/events/README.md`). The
+  coordinator reconciles the two lists; no event name was
+  invented here beyond the brief.
 
 ## Planned stubs
 
-Every Phase 2-5 domain has one representative path marked
+Every not-yet-built domain has one representative path marked
 `x-planned: true` with `x-phase` and `x-domain`. Each stub returns
 `501` with the standard error envelope (`platform.not_implemented`)
 until its phase lands. That is ADR-013: an endpoint either performs

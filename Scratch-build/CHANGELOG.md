@@ -6,6 +6,9 @@
   `academics.assignment_exists` in OpenAPI (was the Phase 2 open
   item); new contract test. Baseline re-verified 127/127 on a
   fresh test database (126 + 1 new test).
+- Phase 3 U2: OpenAPI 0.3.0-phase3 — 41 communication and
+  notification operations, 9 new event schemas, 4 new
+  permissions. Full suite 132/132 on a fresh test database.
 
 - Spec placed in Scratch-build/; Phase 0 docs (README, TRACK,
   ARCHITECTURE, DECISIONS, TESTING, CHANGELOG) written.

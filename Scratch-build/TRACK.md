@@ -54,6 +54,30 @@ before new Phase 3 code.**
   Pilot falsified nothing in the brief template; fan-out starts.
 - Wave 1 next: U2 contracts Phase 3 + U7 Flutter foundation
   (independent of U2; SDK check first).
+- 2026-12-06 ~11:16 IST: U1 PUSHED + VERIFIED. Remote main
+  `5e148379` (189 files, no old-repos). Worktree
+  `work-scratch-409` pruned. Wave 1 spawned: U2 contracts
+  Phase 3 (worktree `work-scratch-contracts3`, branch
+  `contracts-phase3`) and U7 Flutter foundation (worktree
+  `work-scratch-flutter`, branch `flutter-foundation`).
+- 2026-12-06 ~11:24 IST: U2 LANDED (contracts Phase 3).
+  Worker in isolated worktree `work-scratch-contracts3`,
+  branch `contracts-phase3`, merged ff to main as `81b7d5e`
+  (13 files, +11,181/-4,650 — mostly sorted-key insertion
+  in openapi.json). OpenAPI 0.3.0-phase3: 116 paths, 158
+  schemas, 41 Phase 3 operations, 9 new event schemas.
+  Decisions: idempotency key on send with replay, non-members
+  get 404 not 403, attachments metadata only with signed URLs,
+  device tokens write-only, 4 new permissions. Full suite on
+  a fresh DB `scratch_test_p3u2`: **132 pass / 0 fail /
+  0 skip** (127 + 5 new contract tests); without DSN 62 pass /
+  70 skip / 0 fail. Coordinator verified in the worktree
+  (version, counts, ws path, gofmt/vet clean, api tests pass).
+  Reconciliation note: DOMAIN_MAP §§3.11-3.12 name three
+  events the U2 brief did not (`communication.message.moderated`,
+  `notifications.delivery.failed`,
+  `notifications.device.invalidated`) — U6 to add them or
+  record why not.
 
 ## Completed
 
