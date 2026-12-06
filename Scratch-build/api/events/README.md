@@ -89,6 +89,71 @@ Phase 3 events (contract brief, ADR-014 dotted form):
   notifications worker (Phase 3) to reconcile DOMAIN_MAP section
   3.12, which names it and the Phase 3 contract brief did not.
 
+Phase 4 events (contract brief, ADR-014 dotted form; 27 files,
+added by the U2 contracts worker, Phase 4):
+
+Hostel:
+
+- `hostel.application.submitted.json` — a hostel application was
+  submitted.
+- `hostel.application.decided.json` — a hostel application was
+  approved or rejected.
+- `hostel.bed.allocated.json` — a bed was allocated to a student.
+- `hostel.allocation.created.json` — an allocation record was
+  created.
+- `hostel.allocation.transferred.json` — a student was transferred
+  to another room or bed.
+- `hostel.resident.checked_in.json` — a student checked in to the
+  hostel.
+- `hostel.resident.checked_out.json` — a student checked out or
+  vacated.
+- `hostel.outpass.approved.json` — an out-pass or leave request was
+  approved.
+- `hostel.outpass.returned.json` — a student returned from an
+  out-pass and the return was confirmed.
+- `hostel.visitor.checked_in.json` — a visitor checked in.
+- `hostel.rollcall.marked.json` — hostel roll-call was marked.
+- `hostel.ticket.resolved.json` — a maintenance or complaint ticket
+  was resolved.
+- `hostel.incident.reported.json` — a hostel incident was reported.
+
+Library:
+
+- `library.item.issued.json` — a library item was issued. The
+  contract brief example `library.book.issued` names the same
+  fact; the DOMAIN_MAP name `library.item.issued` is canonical
+  per ADR-014.
+- `library.item.returned.json` — a library item was returned.
+- `library.item.overdue.json` — a library item became overdue.
+- `library.reservation.created.json` — a library reservation was
+  created.
+- `library.fine.recorded.json` — a library fine was recorded
+  (finance stub reference only until Phase 5).
+
+Transport:
+
+- `transport.route.assigned.json` — a route was assigned to a
+  vehicle and driver. This is a different fact from
+  `transport.student.mapped` below.
+- `transport.route.changed.json` — a route or its stops changed.
+- `transport.student.mapped.json` — a student was mapped to a
+  route and stop.
+- `transport.trip.status.changed.json` — a trip's pickup/drop
+  status changed.
+- `transport.vehicle.document.expiring.json` — a vehicle document
+  is expiring.
+
+Facilities:
+
+- `facilities.booking.created.json` — a facility booking was
+  created.
+- `facilities.booking.cancelled.json` — a facility booking was
+  cancelled.
+- `facilities.maintenance.requested.json` — facility maintenance
+  was requested.
+- `facilities.maintenance.resolved.json` — facility maintenance
+  was resolved.
+
 Naming note (Phase 3): DOMAIN_MAP sections 3.11-3.12 name a
 partly different set — `communication.message.moderated`,
 `notifications.delivery.failed`, and

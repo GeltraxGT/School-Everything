@@ -7,7 +7,7 @@ code must be written to match it.
 
 ## Status
 
-Version `0.3.0-phase3`. OpenAPI 3.1. Validated against the official
+Version `0.4.0-phase4`. OpenAPI 3.1. Validated against the official
 OpenAPI 3.1 schema with zero errors (see `api/contract_test.go` for
 the structural checks that run in CI; the full schema validation was
 run once during authoring with `jsonschema` against
@@ -102,14 +102,214 @@ matrix: `institution.profile.read`,
   event: DOMAIN_MAP names `admissions.application.decided` and
   the marks lifecycle events only.
 
-### Stubs remaining (Phase 4-5)
+### Stubs remaining (Phase 5)
 
-9 paths, each still `x-planned: true` returning 501:
+5 paths, each still `x-planned: true` returning 501:
 `/api/v1/analytics/reports`, `/api/v1/audit/events`,
-`/api/v1/facilities`, `/api/v1/finance/invoices`,
-`/api/v1/hostel/buildings`, `/api/v1/hr/staff`,
-`/api/v1/library/catalogue`, `/api/v1/support/tickets`,
-`/api/v1/transport/routes`.
+`/api/v1/finance/invoices`, `/api/v1/hr/staff`,
+`/api/v1/support/tickets`. The HR stub stays planned in this
+phase: DOMAIN_MAP section 3.17 puts staff profiles, leave, and
+document expiry in Phase 4 as a stub, and the Phase 4 brief
+keeps HR a stub; no HR operation is added here.
+
+## What is Phase 4
+
+Hostel and campus operations. Every Phase 4 operation is fully
+specified: path, method, request and response schemas, the error
+envelope, pagination on every list, tenant from the session
+(ADR-011), idempotency on retried writes, and one
+`x-required-permission` per operation. Phase 1, Phase 2, and
+Phase 3 operations are byte-identical except the contract
+version and this section; the only other Phase 1/2/3 change is
+the four stub GETs below, whose path and method are unchanged
+and whose `501` stub is replaced by the real operation.
+
+- Hostel structure: buildings, blocks, floors, rooms, beds
+  (`/api/v1/hostel/buildings`, `.../blocks`, `.../floors`,
+  `.../rooms`, `.../beds`). 20 operations.
+- Hostel applications, allocations, waitlist: applications with
+  approve, reject, and withdraw; allocations with transfer,
+  check-in, check-out, and vacate; waitlist with cancel
+  (`/api/v1/hostel/applications`, `.../allocations`,
+  `.../waitlist`). 17 operations. Approving an application
+  does not allocate a bed. Allocating a bed requires an
+  approved application and the bed becomes occupied; transfer,
+  check-out, and vacate free the bed. A duplicate active
+  application returns 409 `hostel.application_exists`; an
+  occupied bed returns 409 `hostel.bed_already_allocated`;
+  a check-in of an already checked-in resident returns 409
+  `hostel.already_checked_in`.
+- Wardens and duty rosters (`/api/v1/hostel/wardens`,
+  `.../duty-rosters`). 7 operations.
+- Out-passes: requests with approve, reject, and return
+  confirmation (`/api/v1/hostel/out-passes`). 6 operations.
+  An overlapping active out-pass returns 409
+  `hostel.outpass_overlaps`. Guardian approval is recorded
+  where the tenant requires it.
+- Visitors: registration with gate check-in and check-out
+  (`/api/v1/hostel/visitors`). 5 operations.
+- Mess: menus and meal attendance (`/api/v1/hostel/mess/...`).
+  5 operations.
+- Hostel tickets: complaints and maintenance tickets with
+  triage and resolution (`/api/v1/hostel/tickets`). 6
+  operations.
+- Hostel roll-call (`/api/v1/hostel/roll-calls`). 3
+  operations. Roll-call is separate from class attendance
+  and shares no table with it (DOMAIN_MAP 3.13); marking
+  uses the existing `attendance.mark` permission.
+- Incidents: report with controlled access
+  (`/api/v1/hostel/incidents`). 4 operations. Restricted
+  incidents are readable only by wardens and administrators;
+  no incident detail beyond identifiers ever appears in an
+  event.
+- Hostel inventory and stock checks
+  (`/api/v1/hostel/inventory`, `.../stock-checks`). 8
+  operations, including asset issue and return.
+- Library: catalogue, copies, loans (issue, return, renew),
+  reservations (cancel, fulfil), overdue list, fines
+  (`/api/v1/library/...`). 21 operations. Issuing an
+  unavailable copy returns 409 `library.copy_not_available`;
+  a duplicate active reservation returns 409
+  `library.reservation_exists`. Fines are a finance stub
+  reference only: a fine records `finance_category`
+  `library_fines` and `finance_invoice_id` is null until a
+  finance invoice exists in Phase 5; no finance
+  implementation is invented here.
+- Transport: routes, stops, vehicles, vehicle documents,
+  drivers, attendants, student-route assignment, pickup and
+  drop status, maintenance reminders
+  (`/api/v1/transport/...`). 31 operations. A duplicate
+  active assignment returns 409
+  `transport.assignment_exists`.
+- Facilities: facilities, rooms, bookings (cancel, approve),
+  inventory, stock checks, maintenance requests (resolve),
+  audit trail (`/api/v1/facilities/...`). 26 operations. A
+  conflicting booking window returns 409
+  `facilities.booking_conflicts`. The audit trail is read
+  under the existing `audit.read` permission.
+
+159 Phase 4 operations across 101 paths (213 paths total, 315
+operations). The 4 Phase 4 planned stubs from Phase 1 kept
+their path and method; only the `501` stub was replaced by
+the real operation: `/api/v1/hostel/buildings`,
+`/api/v1/library/catalogue`, `/api/v1/transport/routes`,
+`/api/v1/facilities`.
+
+### New permissions (Phase 4)
+
+PRODUCT_SCOPE section 4.3 says Phase 2-5 domains gain their
+permissions when their contracts are written. Phase 4 adds
+34 permissions (PRODUCT_SCOPE itself is coordinator-owned and
+is not edited by this contract unit; the declarations here
+are the contract record, and the coordinator records them in
+PRODUCT_SCOPE section 4.3):
+
+- `hostel.structure.read`, `hostel.structure.manage` — read
+  and manage hostel buildings, blocks, floors, rooms, beds,
+  wardens, and duty rosters.
+- `hostel.application.create`, `hostel.application.read` —
+  submit and read hostel applications and waitlist entries.
+- `hostel.allocation.read` — read allocations and waitlist
+  entries (allocation writes keep the existing
+  `hostel.allocation.manage`).
+- `hostel.outpass.create`, `hostel.outpass.read` — request
+  and read out-passes (approval keeps the existing
+  `hostel.leave.approve`).
+- `hostel.visitor.read`, `hostel.visitor.manage` — read and
+  manage visitor registrations and gate check-in/out.
+- `hostel.mess.read`, `hostel.mess.manage` — read and manage
+  mess menus and meal attendance.
+- `hostel.ticket.read`, `hostel.ticket.manage` — read and
+  manage hostel tickets.
+- `hostel.rollcall.read` — read roll-calls (marking uses the
+  existing `attendance.mark`).
+- `hostel.incident.report`, `hostel.incident.manage` —
+  report incidents and manage them with controlled access.
+- `hostel.inventory.read`, `hostel.inventory.manage` — read
+  and manage hostel inventory and stock checks.
+- `library.catalogue.read`, `library.catalogue.manage` —
+  read and manage the catalogue and copies.
+- `library.circulation.read` — read loans and reservations
+  (issue, return, renew, reserve keep the existing
+  `library.circulation.manage`).
+- `library.fine.read` — read library fines.
+- `transport.route.read` — read routes and stops (writes
+  keep the existing `transport.route.manage`).
+- `transport.vehicle.read`, `transport.vehicle.manage` —
+  read and manage vehicles, documents, and maintenance
+  reminders.
+- `transport.driver.manage` — manage drivers and
+  attendants.
+- `transport.assignment.read`,
+  `transport.assignment.manage` — read and manage
+  student-route assignment.
+- `transport.trip.manage` — record pickup and drop status.
+- `facilities.read` — read facilities and rooms.
+- `facilities.booking.read` — read bookings (writes keep
+  the existing `facilities.booking.manage`).
+- `facilities.inventory.manage` — manage facilities
+  inventory and stock checks.
+- `facilities.maintenance.read`,
+  `facilities.maintenance.manage` — read and manage
+  facilities maintenance requests.
+
+The other Phase 4 permissions already exist in the matrix:
+`hostel.allocation.manage`, `hostel.leave.approve`,
+`library.circulation.manage`, `transport.route.manage`,
+`facilities.booking.manage`, `attendance.mark`,
+`audit.read`.
+
+### Phase 4 events
+
+27 new event schemas in `api/events/`, dotted form per
+ADR-014, DOMAIN_MAP sections 3.13-3.16 as the ownership
+authority. Hostel (13): `hostel.application.submitted`,
+`hostel.application.decided`, `hostel.bed.allocated`,
+`hostel.allocation.created`, `hostel.allocation.transferred`,
+`hostel.resident.checked_in`, `hostel.resident.checked_out`,
+`hostel.outpass.approved`, `hostel.outpass.returned`,
+`hostel.rollcall.marked`, `hostel.incident.reported`,
+`hostel.visitor.checked_in`, `hostel.ticket.resolved`.
+Library (5): `library.item.issued`, `library.item.returned`,
+`library.item.overdue`, `library.reservation.created`,
+`library.fine.recorded`. Transport (5):
+`transport.route.changed`, `transport.route.assigned`,
+`transport.vehicle.document.expiring`,
+`transport.student.mapped`, `transport.trip.status.changed`.
+Facilities (4): `facilities.booking.created`,
+`facilities.booking.cancelled`,
+`facilities.maintenance.requested`,
+`facilities.maintenance.resolved`. Reconciliation note: the
+brief examples `library.book.issued` and
+`transport.route.assigned` name the same business facts as
+the DOMAIN_MAP events `library.item.issued` (issue) and
+`transport.student.mapped` (student mapped to a route); the
+DOMAIN_MAP name is canonical per ADR-014, and
+`transport.route.assigned` here means a route assigned to a
+vehicle and driver, which is a different fact from a student
+mapping. No event name was invented beyond the brief and the
+DOMAIN_MAP reconciliation.
+
+### Deliberately not Phase 4
+
+- HR staff (`/api/v1/hr/staff`) stays a Phase 4 planned stub
+  returning 501. HR is a stub in this phase per the brief;
+  no staff profile, leave, or document-expiry operation is
+  added.
+- No finance implementation. Library fines carry only a
+  `finance_invoice_id` stub reference, null until Phase 5
+  finance. Hostel and transport fee categories are not
+  created here; finance is Phase 5.
+- No dead-letter listing, unread-count, or template
+  management HTTP path (Phase 3 gate limitation (c)). Those
+  belong to a later unit, not to Phase 4.
+- The finance 404-not-501 drift (Phase 3 gate Finding 1)
+  is Phase 5's problem and is not fixed here.
+- No `hostel.emergency.broadcast` operation or event: spec
+  section 3 I names emergency announcements, but no
+  DOMAIN_MAP event or contract operation is defined for
+  them; announcements go through the existing notification
+  and communication domains.
 
 ## What is Phase 3
 

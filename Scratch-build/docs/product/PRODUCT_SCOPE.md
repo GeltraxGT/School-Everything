@@ -181,9 +181,43 @@ WebSocket event. Frontend route hiding is not authorization.
 | `notifications.preferences.manage` | Manage own notification preferences | Every authenticated user, own preferences only |
 | `hostel.allocation.manage` | Allocate rooms and beds, transfers | Hostel warden, Institution administrator |
 | `hostel.leave.approve` | Approve out-pass and leave | Hostel warden, Parent (own child, where configured) |
+| `hostel.structure.read` | Read hostels, blocks, floors, rooms, beds, occupancy | Hostel warden, Institution administrator, Auditor |
+| `hostel.structure.manage` | Create and manage hostel structure and capacity | Hostel warden, Institution administrator |
+| `hostel.application.create` | Submit a hostel application | Student, Parent (own children only) |
+| `hostel.application.read` | Read hostel applications in scope | Hostel warden, Institution administrator, Student (own record), Parent (own children only) |
+| `hostel.allocation.read` | Read allocations, occupancy, waitlist in scope | Hostel warden, Institution administrator, Student (own record), Parent (own children only) |
+| `hostel.outpass.create` | Request an out-pass or leave | Student, Parent (own children only) |
+| `hostel.outpass.read` | Read out-pass requests and return status | Hostel warden, Institution administrator, Student (own record), Parent (own children only) |
+| `hostel.visitor.read` | Read visitor log in scope | Hostel warden, Institution administrator |
+| `hostel.visitor.manage` | Register and check visitors in and out | Hostel warden, Institution administrator |
+| `hostel.mess.read` | Read mess menus and meal attendance | Student, Parent (own children only), Hostel warden |
+| `hostel.mess.manage` | Manage mess menus and meal plans | Hostel warden, Institution administrator |
+| `hostel.ticket.read` | Read maintenance and complaint tickets | Student, Hostel warden, Institution administrator |
+| `hostel.ticket.manage` | Triage and resolve tickets | Hostel warden, Institution administrator |
+| `hostel.rollcall.read` | Read hostel roll-call and attendance | Hostel warden, Institution administrator |
+| `hostel.incident.report` | Report a hostel incident | Student, Hostel warden, Teacher |
+| `hostel.incident.manage` | Manage incident reports and controlled access | Hostel warden, Institution administrator |
+| `hostel.inventory.read` | Read hostel inventory and assets | Hostel warden, Institution administrator, Auditor |
+| `hostel.inventory.manage` | Manage hostel inventory, issue and return | Hostel warden, Institution administrator |
+| `library.catalogue.read` | Read the library catalogue | Librarian, Teacher, Student, Parent |
+| `library.catalogue.manage` | Manage catalogue entries and copies | Librarian, Institution administrator |
+| `library.circulation.read` | Read loans, reservations, overdue status | Librarian, Student (own record), Parent (own children only) |
+| `library.fine.read` | Read library fines in scope | Librarian, Accountant, Parent (own children only), Student (own record) |
 | `library.circulation.manage` | Issue, return, reserve items | Librarian |
+| `transport.route.read` | Read routes, stops, assignments in scope | Transport manager, Institution administrator, Parent (own children only), Student (own record) |
 | `transport.route.manage` | Manage routes, stops, vehicles, drivers | Transport manager, Institution administrator |
+| `transport.vehicle.read` | Read vehicles and documents | Transport manager, Institution administrator |
+| `transport.vehicle.manage` | Manage vehicles and document reminders | Transport manager, Institution administrator |
+| `transport.driver.manage` | Manage drivers and attendants | Transport manager, Institution administrator |
+| `transport.assignment.read` | Read student-route assignments | Transport manager, Institution administrator, Parent (own children only), Student (own record) |
+| `transport.assignment.manage` | Assign students to routes and stops | Transport manager, Institution administrator |
+| `transport.trip.manage` | Manage trips and pickup/drop status | Transport manager, Institution administrator |
+| `facilities.read` | Read facilities, rooms, labs, equipment | Teacher, Institution administrator, Auditor |
+| `facilities.booking.read` | Read facility bookings in scope | Teacher, Institution administrator |
 | `facilities.booking.manage` | Book rooms, labs, equipment | Teacher, Institution administrator |
+| `facilities.inventory.manage` | Manage facility inventory and assets | Institution administrator, IT / operations administrator |
+| `facilities.maintenance.read` | Read facility maintenance requests | Institution administrator, IT / operations administrator |
+| `facilities.maintenance.manage` | Manage facility maintenance and service requests | Institution administrator, IT / operations administrator |
 | `hr.staff.manage` | Manage staff profiles and employment records | HR / staff administrator, Institution administrator |
 | `hr.leave.approve` | Approve staff leave | HR / staff administrator, Academic coordinator |
 | `analytics.reports.read` | Read institution analytics in scope | Institution owner, Institution administrator, Academic coordinator, Auditor |

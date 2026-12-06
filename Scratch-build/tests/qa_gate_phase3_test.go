@@ -1047,7 +1047,9 @@ func TestPhase3ContractSpotCheck(t *testing.T) {
 			}
 		}
 	}
-	// 29 contract paths, 41 operations (openapi.json v0.3.0-phase3).
+	// 29 contract paths, 41 operations (openapi.json v0.4.0-phase4;
+	// the Phase 3 spot-check pins the Phase 4 version now that the
+	// contract moved on).
 	if checked != 41 {
 		t.Fatalf("checked Phase 3 operations = %d, want 41", checked)
 	}
@@ -1131,8 +1133,8 @@ func p3LoadOpenAPI(t *testing.T) map[string]any {
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatalf("parse openapi.json: %v", err)
 	}
-	if v, _ := doc["info"].(map[string]any)["version"].(string); v != "0.3.0-phase3" {
-		t.Fatalf("openapi version = %q, want 0.3.0-phase3", v)
+	if v, _ := doc["info"].(map[string]any)["version"].(string); v != "0.4.0-phase4" {
+		t.Fatalf("openapi version = %q, want 0.4.0-phase4", v)
 	}
 	return doc
 }

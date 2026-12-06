@@ -1,0 +1,84 @@
+{
+  "$id": "https://schema.school-everything.local/events/facilities.maintenance.resolved.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Emitted when a facilities maintenance request is resolved. Published by the facilities domain.",
+  "properties": {
+    "correlation_id": {
+      "description": "Correlation ID of the request or job that caused the change, propagated to logs, jobs, events, and WebSocket messages. Maps to outbox_events.correlation_id.",
+      "type": "string"
+    },
+    "data": {
+      "additionalProperties": false,
+      "description": "Event payload. Identifiers only: never secrets, passwords, tokens, or unnecessary student data. Consumers fetch authorized details through domain interfaces.",
+      "properties": {
+        "facility_id": {
+          "description": "Facility the request belongs to.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "maintenance_id": {
+          "description": "Maintenance request that was resolved.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "resolved_by_user_id": {
+          "description": "User who resolved the request.",
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "maintenance_id",
+        "facility_id"
+      ],
+      "type": "object"
+    },
+    "event_id": {
+      "description": "Opaque unique event identifier (UUID or ULID). The dedup key: outbox_events.event_id is UNIQUE, so replaying the same event_id never creates a second outbox row.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "event_type": {
+      "const": "facilities.maintenance.resolved",
+      "description": "Namespaced event type, for example identity.user.created.",
+      "type": "string"
+    },
+    "event_version": {
+      "description": "Schema version of this event type, starting at 1. Consumers must ignore unknown minor fields and reject unknown major versions.",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "idempotency_key": {
+      "description": "Key that makes relay and consumption idempotent. Defaults to event_id when the producer has no distinct key. Persisted inside outbox_events.payload because the outbox table has no dedicated idempotency_key column; the table's UNIQUE event_id is the primary dedup key. See events README.",
+      "type": "string"
+    },
+    "occurred_at": {
+      "description": "When the business change occurred, RFC 3339 UTC. Maps to outbox_events.occurred_at.",
+      "format": "date-time",
+      "type": "string"
+    },
+    "tenant_id": {
+      "description": "Tenant (institution) the event belongs to. Consumers must scope every follow-up read to this tenant.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "trace_id": {
+      "description": "Distributed trace ID. In the foundation the trace ID equals the correlation ID (internal/platform/observability). When OpenTelemetry lands, this carries the trace ID and correlation_id keeps the request correlation value. Persisted inside outbox_events.payload because the outbox table has no dedicated trace_id column; see events README.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "event_id",
+    "event_type",
+    "event_version",
+    "tenant_id",
+    "occurred_at",
+    "correlation_id",
+    "trace_id",
+    "idempotency_key",
+    "data"
+  ],
+  "title": "facilities.maintenance.resolved",
+  "type": "object"
+}
