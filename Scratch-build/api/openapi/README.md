@@ -7,7 +7,7 @@ code must be written to match it.
 
 ## Status
 
-Version `0.1.0-phase1`. OpenAPI 3.1. Validated against the official
+Version `0.2.0-phase2`. OpenAPI 3.1. Validated against the official
 OpenAPI 3.1 schema with zero errors (see `api/contract_test.go` for
 the structural checks that run in CI; the full schema validation was
 run once during authoring with `jsonschema` against
@@ -25,6 +25,90 @@ Identity, tenancy, and institution configuration only.
   and its audit history.
 - Health: `/health/live`, `/health/ready`, `/health/startup`, and
   the foundation `/api/v1/modules` endpoint.
+
+## What is Phase 2
+
+The academic core. Every Phase 2 operation is fully specified:
+path, method, request and response schemas, the error envelope,
+pagination on every list, tenant from the session (ADR-011), and
+one `x-required-permission` per operation. Phase 1 operations are
+unchanged; the only Phase 1 change is the contract version and
+this section.
+
+- Institution academic calendar: academic years, terms, holidays
+  (`/api/v1/institution/academic-years`, `.../terms`,
+  `/api/v1/institution/holidays`). 12 operations.
+- Admissions: enquiries and applications, review, decide, enroll
+  (`/api/v1/admissions/...`). 9 operations.
+- Students: records, transfer, promote, withdraw, consent
+  (`/api/v1/students/...`). 9 operations.
+- Guardians: profiles and parent-child relationships
+  (`/api/v1/guardians/...`, `/api/v1/students/{studentId}/guardians`).
+  7 operations.
+- Academics: structures (grades/sections for schools; faculties,
+  departments, programmes, courses, semesters, batches for higher
+  education), subjects, faculty assignments, rosters
+  (`/api/v1/academics/...`). 11 operations.
+- Timetable: slots, conflict checks, substitutions
+  (`/api/v1/timetable/...`). 9 operations.
+- Attendance: sessions, marking, corrections, summaries
+  (`/api/v1/attendance/...`). 9 operations.
+- Assessment: assessments, grading schemes, marks, moderation,
+  approval, publication, corrections, transcripts, report cards
+  (`/api/v1/assessment/...`). 15 operations.
+
+81 Phase 2 operations across 54 paths (90 paths total). The 7
+Phase 2 planned stubs from Phase 1 kept their path and method;
+only the `501` stub was replaced by the real operation:
+`/api/v1/academics/structures`,
+`/api/v1/admissions/applications`, `/api/v1/assessment/assessments`,
+`/api/v1/attendance/sessions`, `/api/v1/guardians`,
+`/api/v1/students`, `/api/v1/timetable`.
+
+### New permissions (Phase 2)
+
+PRODUCT_SCOPE section 4.3 says Phase 2-5 domains gain their
+permissions when their contracts are written. Phase 2 adds two:
+
+- `admissions.application.create` — submit applications and record
+  enquiries (review and decisions keep
+  `admissions.application.review`).
+- `academics.structure.read` — read academic structures, subjects,
+  and faculty assignments (writes keep
+  `academics.structure.manage`).
+
+Every other Phase 2 permission already exists in the Phase 0/1
+matrix: `institution.profile.read`,
+`institution.config.manage`, `students.record.read`,
+`students.record.manage`, `academics.structure.manage`,
+`academics.timetable.manage`, `attendance.mark`,
+`attendance.correct`, `assessment.marks.enter`,
+`assessment.marks.moderate`, `assessment.results.publish`.
+
+### Deliberately not Phase 2
+
+- HR staff (`/api/v1/hr/staff`) stays a Phase 4 planned stub
+  returning 501. DOMAIN_MAP section 3.17 puts staff profiles,
+  leave, and document expiry in Phase 4; Phase 2 covers staff
+  only as faculty assignments inside academics.
+- No new institution-domain events: DOMAIN_MAP section 3.1 names
+  only `institution.tenant.created`,
+  `institution.config.changed`, and `institution.campus.created`,
+  so academic-year and term changes are covered by
+  `institution.config.changed`. No event name was invented.
+- No `admissions.application.reviewed` or `assessment.created`
+  event: DOMAIN_MAP names `admissions.application.decided` and
+  the marks lifecycle events only.
+
+### Stubs remaining (Phase 3-5)
+
+12 paths, each still `x-planned: true` returning 501:
+`/api/v1/analytics/reports`, `/api/v1/audit/events`,
+`/api/v1/communication/conversations`, `/api/v1/facilities`,
+`/api/v1/finance/invoices`, `/api/v1/hostel/buildings`,
+`/api/v1/hr/staff`, `/api/v1/library/catalogue`,
+`/api/v1/notifications/inbox`, `/api/v1/support/tickets`,
+`/api/v1/transport/routes`, `/api/v1/ws`.
 
 ## Planned stubs
 

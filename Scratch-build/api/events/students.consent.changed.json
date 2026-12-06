@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schema.school-everything.local/events/students.consent.changed.json",
+  "title": "students.consent.changed",
+  "description": "Emitted when consent is granted or withdrawn for a student in a tenant. Published by the students domain. Payload carries identifiers only.",
+  "type": "object",
+  "properties": {
+    "event_id": {
+      "description": "Opaque unique event identifier (UUID or ULID). The dedup key: outbox_events.event_id is UNIQUE, so replaying the same event_id never creates a second outbox row.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "event_type": {
+      "const": "students.consent.changed",
+      "description": "Event type. Fixed for this schema.",
+      "type": "string"
+    },
+    "event_version": {
+      "description": "Schema version of this event type, starting at 1. Consumers must ignore unknown minor fields and reject unknown major versions.",
+      "minimum": 1,
+      "type": "integer"
+    },
+    "tenant_id": {
+      "description": "Tenant (institution) the event belongs to. Consumers must scope every follow-up read to this tenant.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "occurred_at": {
+      "description": "When the business change occurred, RFC 3339 UTC. Maps to outbox_events.occurred_at.",
+      "format": "date-time",
+      "type": "string"
+    },
+    "correlation_id": {
+      "description": "Correlation ID of the request or job that caused the change, propagated to logs, jobs, events, and WebSocket messages. Maps to outbox_events.correlation_id.",
+      "type": "string"
+    },
+    "trace_id": {
+      "description": "Distributed trace ID. In the foundation the trace ID equals the correlation ID (internal/platform/observability). When OpenTelemetry lands, this carries the trace ID and correlation_id keeps the request correlation value. Persisted inside outbox_events.payload because the outbox table has no dedicated trace_id column; see events README.",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "description": "Key that makes relay and consumption idempotent. Defaults to event_id when the producer has no distinct key. Persisted inside outbox_events.payload because the outbox table has no dedicated idempotency_key column; the table's UNIQUE event_id is the primary dedup key. See events README.",
+      "type": "string"
+    },
+    "data": {
+      "description": "Event payload. Identifiers only: never secrets, passwords, tokens, or unnecessary student data. Consumers fetch authorized details through domain interfaces.",
+      "type": "object",
+      "properties": {
+        "student_id": {
+          "description": "Student whose consent changed.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "consent_type": {
+          "description": "What consent covers.",
+          "type": "string",
+          "enum": [
+            "photo_use",
+            "data_processing",
+            "field_trip",
+            "medical_care",
+            "communication"
+          ]
+        },
+        "granted": {
+          "description": "True when consent is now granted, false when withdrawn.",
+          "type": "boolean"
+        },
+        "guardian_id": {
+          "description": "Guardian who granted or withdrew consent, when one acted.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "actor_user_id": {
+          "description": "User who recorded the consent change.",
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "student_id",
+        "consent_type",
+        "granted"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "event_id",
+    "event_type",
+    "event_version",
+    "tenant_id",
+    "occurred_at",
+    "correlation_id",
+    "trace_id",
+    "idempotency_key",
+    "data"
+  ],
+  "additionalProperties": false
+}

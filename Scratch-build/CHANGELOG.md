@@ -48,3 +48,8 @@
   test database. Known flake: one parallel-migration race
   on schema_migrations, not reproduced on re-runs; U9 to
   investigate.
+- Contracts Phase 2 landed 2026-12-06 (`319e0da`): OpenAPI
+  0.2.0-phase2 (90 paths, 120 schemas, 81 Phase 2 operations)
+  and 22 new event schemas. Phase 1 operations unchanged
+  except the 7 stubs Phase 2 implements. 12 contract tests
+  pass; full suite 51/51 on a fresh test database.

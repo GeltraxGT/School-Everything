@@ -2,9 +2,9 @@
 
 Last updated: 2026-12-06 ~09:35 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `bb2ef365` (Phase 1 gate: identity slice,
-101 files on remote, verified no old-repos). Local main: `cd5f1f4`
-(U1 re-provision landed, Phase 2 pilot).
+Remote main at last push: `2b18a36a` (U1 re-provision landed).
+Local main: `319e0da` (U2 contracts Phase 2 landed; U3 platform
+still running).
 
 ## Current phase
 
@@ -35,11 +35,32 @@ Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
 
 ## In progress
 
-- Phase 2, wave 1 (spawning after U1 lands): U2 contracts Phase 2
-  (OpenAPI + event schemas, contract-first) and U3 platform
-  (single shared DB pool, outbox relay worker, RLS policies).
-  Wave 2 after contracts freeze: institution, academics, people,
-  timetable + attendance, assessment. Wave 3: QA + gate verification.
+- Phase 2, wave 1: U2 contracts Phase 2 LANDED 2026-12-06 ~09:45
+  IST (see below). U3 platform (single shared DB pool, outbox
+  relay worker, RLS policies) still running. Wave 2 after
+  contracts freeze: institution, academics, people, timetable +
+  attendance, assessment. Wave 3: QA + gate verification.
+- 2026-12-06 ~09:45 IST: U2 LANDED (contracts Phase 2). Worker
+  in isolated worktree `work-scratch-contracts2`, branch
+  `contracts-phase2`, merged ff to main as `319e0da` (26 files,
+  +15,785/-1,464). OpenAPI 0.2.0-phase2: 90 paths, 120 schemas,
+  81 Phase 2 operations; 7 Phase 2 stubs implemented keeping
+  path + method, 12 Phase 3-5 stubs still 501. 22 new event
+  schemas, dotted form per ADR-014. Decisions: one academic
+  structure kind enum (grade/section/faculty/department/
+  programme/course/semester/batch); two new permissions
+  (admissions.application.create, academics.structure.read)
+  declared in the contract; HR staff stays a Phase 4 stub per
+  DOMAIN_MAP 3.17. Coordinator verified: gofmt clean, go vet
+  pass, api tests 12 pass, full suite 51/0/0 on a fresh
+  scratch_test2 database; Phase 1 operations byte-identical
+  except the 7 intended stub implementations. Follow-up: the
+  two new permissions exist in the contract but not yet in
+  docs/product/PRODUCT_SCOPE.md; a docs sync is owed (U4 or
+  a small follow-up unit). Flake watch: TestTenantIsolationOutbox
+  failed once on the worker's run, then passed on re-run
+  (third occurrence of the migration-race pattern); U9 to
+  investigate.
 - 2026-12-06 ~09:35 IST: U1 LANDED (PostgreSQL re-provision,
   pilot). Worker in isolated worktree `work-scratch-pg2`, branch
   `pg-reprovision`, merged ff to main as `cd5f1f4` (1 file, +17

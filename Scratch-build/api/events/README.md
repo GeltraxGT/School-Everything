@@ -18,6 +18,48 @@ files follow.
 - `institution.campus.created.json` — a campus was created inside
   the session tenant.
 
+Phase 2 events (DOMAIN_MAP sections 3.3-3.9, ADR-014 dotted form):
+
+- `admissions.application.submitted.json` — an admission
+  application was submitted.
+- `admissions.application.decided.json` — an admission application
+  was accepted or rejected.
+- `admissions.student.enrolled.json` — an accepted applicant was
+  enrolled and the student record created.
+- `students.student.created.json` — a student record was created.
+- `students.student.transferred.json` — a student was transferred
+  to another structure.
+- `students.student.withdrawn.json` — a student was withdrawn.
+- `students.consent.changed.json` — consent was granted or
+  withdrawn for a student.
+- `guardians.relationship.created.json` — a guardian was linked to
+  a student.
+- `guardians.relationship.verified.json` — a guardian relationship
+  was verified or unverified.
+- `academics.structure.changed.json` — an academic structure was
+  created or updated.
+- `academics.assignment.created.json` — a staff member was assigned
+  to a structure and subject.
+- `academics.roster.changed.json` — students were added to or
+  removed from a structure roster.
+- `timetable.slot.created.json` — a timetable slot was created.
+- `timetable.slot.changed.json` — a timetable slot was updated or
+  deleted.
+- `timetable.substitution.approved.json` — a substitution request
+  was approved or rejected.
+- `attendance.marked.json` — attendance was marked for a session.
+- `attendance.corrected.json` — an attendance correction was
+  approved and applied.
+- `attendance.absence.escalated.json` — an absence was escalated
+  under the tenant escalation policy.
+- `assessment.marks.entered.json` — marks were entered for an
+  assessment.
+- `assessment.marks.approved.json` — moderated marks were approved.
+- `assessment.results.published.json` — assessment results were
+  published.
+- `assessment.marks.corrected.json` — a mark was corrected after
+  publication.
+
 ## Envelope
 
 Every event carries `event_id`, `event_type`, `event_version`,

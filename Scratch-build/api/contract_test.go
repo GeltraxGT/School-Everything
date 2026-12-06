@@ -1,11 +1,12 @@
 // Package api holds contract tests for the published API surface.
 //
 // These tests validate the contracts themselves, not an implementation:
-// openapi.json must parse, every Phase 1 path must have a response
-// schema, every reference must resolve, and every event schema must
-// declare the full envelope. The identity domain owner builds against
-// these contracts; a failing test here means the contract is ambiguous
-// or broken, not that an implementation is wrong.
+// openapi.json must parse, every Phase 1 and Phase 2 path must have a
+// response schema, every reference must resolve, and every event schema
+// must declare the full envelope. The identity domain owner builds against
+// these contracts in Phase 1 and the academic-core owners in Phase 2; a
+// failing test here means the contract is ambiguous or broken, not that
+// an implementation is wrong.
 package api
 
 import (
@@ -394,4 +395,293 @@ func TestEventSchemasDeclareEnvelope(t *testing.T) {
 		t.Fatal("no event schemas found besides envelope.json")
 	}
 	t.Logf("event schemas declaring the full envelope: %d", events)
+}
+
+func TestRequiredPhase2PathsExist(t *testing.T) {
+	doc := loadOpenAPI(t)
+	paths := doc["paths"].(map[string]any)
+	// Phase 2 operation inventory, generated from the contract.
+	required := map[string][]string{
+		"/api/v1/academics/assignments":                             {"get", "post"},
+		"/api/v1/academics/structures":                              {"get", "post"},
+		"/api/v1/academics/structures/{structureId}":                {"get", "patch"},
+		"/api/v1/academics/structures/{structureId}/roster":         {"get", "post"},
+		"/api/v1/academics/subjects":                                {"get", "post"},
+		"/api/v1/academics/subjects/{subjectId}":                    {"get"},
+		"/api/v1/admissions/applications":                           {"get", "post"},
+		"/api/v1/admissions/applications/{applicationId}":           {"get"},
+		"/api/v1/admissions/applications/{applicationId}/decide":    {"post"},
+		"/api/v1/admissions/applications/{applicationId}/enroll":    {"post"},
+		"/api/v1/admissions/applications/{applicationId}/review":    {"post"},
+		"/api/v1/admissions/enquiries":                              {"get", "post"},
+		"/api/v1/admissions/enquiries/{enquiryId}":                  {"get"},
+		"/api/v1/assessment/assessments":                            {"get", "post"},
+		"/api/v1/assessment/assessments/{assessmentId}":             {"get", "patch"},
+		"/api/v1/assessment/assessments/{assessmentId}/approve":     {"post"},
+		"/api/v1/assessment/assessments/{assessmentId}/marks":       {"get", "post"},
+		"/api/v1/assessment/assessments/{assessmentId}/moderate":    {"post"},
+		"/api/v1/assessment/assessments/{assessmentId}/publish":     {"post"},
+		"/api/v1/assessment/grading-schemes":                        {"get", "post"},
+		"/api/v1/assessment/grading-schemes/{schemeId}":             {"get"},
+		"/api/v1/assessment/marks/{markId}/correct":                 {"post"},
+		"/api/v1/assessment/report-cards":                           {"get"},
+		"/api/v1/assessment/transcripts/{studentId}":                {"get"},
+		"/api/v1/attendance/corrections":                            {"get", "post"},
+		"/api/v1/attendance/corrections/{correctionId}/approve":     {"post"},
+		"/api/v1/attendance/sessions":                               {"get", "post"},
+		"/api/v1/attendance/sessions/{sessionId}":                   {"get"},
+		"/api/v1/attendance/sessions/{sessionId}/mark":              {"post"},
+		"/api/v1/attendance/sessions/{sessionId}/records":           {"get"},
+		"/api/v1/attendance/summary":                                {"get"},
+		"/api/v1/guardians":                                         {"get", "post"},
+		"/api/v1/guardians/relationships/{relationshipId}/verify":   {"post"},
+		"/api/v1/guardians/{guardianId}":                            {"get", "patch"},
+		"/api/v1/guardians/{guardianId}/relationships":              {"post"},
+		"/api/v1/institution/academic-years":                        {"get", "post"},
+		"/api/v1/institution/academic-years/{academicYearId}":       {"get", "patch"},
+		"/api/v1/institution/academic-years/{academicYearId}/terms": {"get", "post"},
+		"/api/v1/institution/holidays":                              {"get", "post"},
+		"/api/v1/institution/holidays/{holidayId}":                  {"delete", "get"},
+		"/api/v1/institution/terms/{termId}":                        {"get", "patch"},
+		"/api/v1/students":                                          {"get", "post"},
+		"/api/v1/students/{studentId}":                              {"get", "patch"},
+		"/api/v1/students/{studentId}/consent":                      {"get", "patch"},
+		"/api/v1/students/{studentId}/guardians":                    {"get"},
+		"/api/v1/students/{studentId}/promote":                      {"post"},
+		"/api/v1/students/{studentId}/transfer":                     {"post"},
+		"/api/v1/students/{studentId}/withdraw":                     {"post"},
+		"/api/v1/timetable":                                         {"get"},
+		"/api/v1/timetable/conflicts":                               {"post"},
+		"/api/v1/timetable/slots":                                   {"post"},
+		"/api/v1/timetable/slots/{slotId}":                          {"delete", "get", "patch"},
+		"/api/v1/timetable/substitutions":                           {"get", "post"},
+		"/api/v1/timetable/substitutions/{substitutionId}/approve":  {"post"},
+	}
+	for path, methods := range required {
+		item, ok := paths[path].(map[string]any)
+		if !ok {
+			t.Errorf("required Phase 2 path %s is missing", path)
+			continue
+		}
+		for _, method := range methods {
+			if _, ok := item[method].(map[string]any); !ok {
+				t.Errorf("required Phase 2 operation %s %s is missing", method, path)
+			}
+		}
+	}
+	if len(required) == 0 {
+		t.Fatal("no Phase 2 paths in the inventory")
+	}
+	t.Logf("Phase 2 paths in the inventory: %d", len(required))
+}
+
+func TestPhase2OperationsAreFullySpecified(t *testing.T) {
+	doc := loadOpenAPI(t)
+	paths := doc["paths"].(map[string]any)
+	components := doc["components"].(map[string]any)
+	schemas := components["schemas"].(map[string]any)
+	phase2 := 0
+	for path, rawItem := range paths {
+		item, ok := rawItem.(map[string]any)
+		if !ok {
+			t.Fatalf("path %s is not an object", path)
+		}
+		for method, rawOp := range item {
+			if strings.HasPrefix(method, "x-") {
+				continue
+			}
+			op, ok := rawOp.(map[string]any)
+			if !ok {
+				t.Fatalf("operation %s %s is not an object", method, path)
+			}
+			if op["x-phase"] != float64(2) {
+				continue
+			}
+			if op["x-planned"] == true {
+				t.Errorf("Phase 2 operation %s %s is still marked planned", method, path)
+			}
+			phase2++
+			if op["x-required-permission"] == nil || op["x-required-permission"] == "" {
+				t.Errorf("Phase 2 operation %s %s has no x-required-permission", method, path)
+			}
+			desc, _ := op["description"].(string)
+			if !strings.Contains(desc, "session tenant") {
+				t.Errorf("Phase 2 operation %s %s must document that the tenant is the session tenant", method, path)
+			}
+			responses, ok := op["responses"].(map[string]any)
+			if !ok || len(responses) == 0 {
+				t.Fatalf("Phase 2 operation %s %s has no responses", method, path)
+			}
+			if _, has501 := responses["501"]; has501 {
+				t.Errorf("Phase 2 operation %s %s must not return 501", method, path)
+			}
+			success := false
+			for code, rawResp := range responses {
+				if !strings.HasPrefix(code, "2") {
+					continue
+				}
+				resp, ok := rawResp.(map[string]any)
+				if !ok {
+					continue
+				}
+				content, ok := resp["content"].(map[string]any)
+				if !ok {
+					continue
+				}
+				for _, rawMedia := range content {
+					media, ok := rawMedia.(map[string]any)
+					if !ok || media["schema"] == nil {
+						continue
+					}
+					success = true
+				}
+			}
+			if !success {
+				t.Errorf("Phase 2 operation %s %s has no 2xx response with a schema", method, path)
+			}
+			body, ok := op["requestBody"].(map[string]any)
+			if !ok {
+				continue
+			}
+			content, ok := body["content"].(map[string]any)
+			if !ok {
+				continue
+			}
+			media, ok := content["application/json"].(map[string]any)
+			if !ok {
+				continue
+			}
+			schema, ok := media["schema"].(map[string]any)
+			if !ok {
+				continue
+			}
+			ref, _ := schema["$ref"].(string)
+			name := strings.TrimPrefix(ref, "#/components/schemas/")
+			target, ok := schemas[name].(map[string]any)
+			if !ok {
+				t.Fatalf("request body of %s %s references undefined schema %q", method, path, ref)
+			}
+			props, _ := target["properties"].(map[string]any)
+			if _, hasTenant := props["tenant_id"]; hasTenant {
+				t.Errorf("request body schema %s for %s %s must not accept tenant_id; the tenant comes from the session", name, method, path)
+			}
+		}
+	}
+	if phase2 == 0 {
+		t.Fatal("no Phase 2 operations found")
+	}
+	t.Logf("Phase 2 operations fully specified: %d", phase2)
+}
+
+func TestPhase2StubsImplemented(t *testing.T) {
+	doc := loadOpenAPI(t)
+	paths := doc["paths"].(map[string]any)
+	// The seven Phase 1 stubs Phase 2 implements. Each keeps its path
+	// and method; only the 501 stub is replaced by the real operation.
+	implemented := []string{
+		"/api/v1/academics/structures",
+		"/api/v1/admissions/applications",
+		"/api/v1/assessment/assessments",
+		"/api/v1/attendance/sessions",
+		"/api/v1/guardians",
+		"/api/v1/students",
+		"/api/v1/timetable",
+	}
+	for _, path := range implemented {
+		item, ok := paths[path].(map[string]any)
+		if !ok {
+			t.Errorf("implemented Phase 2 stub path %s is missing", path)
+			continue
+		}
+		op, ok := item["get"].(map[string]any)
+		if !ok {
+			t.Errorf("implemented Phase 2 stub path %s has no GET operation", path)
+			continue
+		}
+		if op["x-planned"] == true {
+			t.Errorf("Phase 2 stub path %s is still marked planned", path)
+		}
+		if _, has501 := op["responses"].(map[string]any)["501"]; has501 {
+			t.Errorf("Phase 2 stub path %s still returns 501", path)
+		}
+	}
+}
+
+func TestPhase3PlusStubsStillPlanned(t *testing.T) {
+	doc := loadOpenAPI(t)
+	paths := doc["paths"].(map[string]any)
+	// The twelve stubs Phase 2 does not touch. Each stays planned,
+	// stays listed, and keeps returning 501 (checked by
+	// TestPlannedStubsReturn501).
+	remaining := []string{
+		"/api/v1/analytics/reports",
+		"/api/v1/audit/events",
+		"/api/v1/communication/conversations",
+		"/api/v1/facilities",
+		"/api/v1/finance/invoices",
+		"/api/v1/hostel/buildings",
+		"/api/v1/hr/staff",
+		"/api/v1/library/catalogue",
+		"/api/v1/notifications/inbox",
+		"/api/v1/support/tickets",
+		"/api/v1/transport/routes",
+		"/api/v1/ws",
+	}
+	for _, path := range remaining {
+		item, ok := paths[path].(map[string]any)
+		if !ok {
+			t.Errorf("planned stub path %s is missing", path)
+			continue
+		}
+		for method, rawOp := range item {
+			if strings.HasPrefix(method, "x-") {
+				continue
+			}
+			op := rawOp.(map[string]any)
+			if op["x-planned"] != true {
+				t.Errorf("Phase 3+ stub %s %s is no longer marked planned", method, path)
+			}
+			if phase, ok := op["x-phase"].(float64); !ok || phase < 3 {
+				t.Errorf("Phase 3+ stub %s %s has x-phase %v, want 3 or later", method, path, op["x-phase"])
+			}
+		}
+	}
+}
+
+func TestPhase2EventSchemasExist(t *testing.T) {
+	// The 22 Phase 2 event schemas from DOMAIN_MAP sections 3.3-3.9.
+	// Envelope shape and event_type const are checked for every file
+	// by TestEventSchemasDeclareEnvelope; this test guards against a
+	// Phase 2 event file being deleted or renamed.
+	want := []string{
+		"academics.assignment.created.json",
+		"academics.roster.changed.json",
+		"academics.structure.changed.json",
+		"admissions.application.decided.json",
+		"admissions.application.submitted.json",
+		"admissions.student.enrolled.json",
+		"assessment.marks.approved.json",
+		"assessment.marks.corrected.json",
+		"assessment.marks.entered.json",
+		"assessment.results.published.json",
+		"attendance.absence.escalated.json",
+		"attendance.corrected.json",
+		"attendance.marked.json",
+		"guardians.relationship.created.json",
+		"guardians.relationship.verified.json",
+		"students.consent.changed.json",
+		"students.student.created.json",
+		"students.student.transferred.json",
+		"students.student.withdrawn.json",
+		"timetable.slot.changed.json",
+		"timetable.slot.created.json",
+		"timetable.substitution.approved.json",
+	}
+	dir := filepath.Join(apiDir(t), "events")
+	for _, name := range want {
+		if _, err := os.Stat(filepath.Join(dir, name)); err != nil {
+			t.Errorf("Phase 2 event schema %s is missing: %v", name, err)
+		}
+	}
+	t.Logf("Phase 2 event schemas present: %d", len(want))
 }
