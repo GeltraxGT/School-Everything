@@ -7,6 +7,7 @@ import 'core/auth/biometric_unlock.dart';
 import 'core/config/app_config.dart';
 import 'core/network/api_client.dart';
 import 'core/network/connectivity_monitor.dart';
+import 'core/notifications/deep_links.dart';
 import 'core/notifications/notification_service.dart';
 import 'core/storage/outbox.dart';
 import 'core/storage/secure_credential_store.dart';
@@ -87,6 +88,7 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
   late NotificationService _notifications;
   late final Reconciler _reconciler;
   bool _started = false;
+  DeepLink? _deepLink;
 
   @override
   void initState() {
@@ -112,8 +114,13 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
       await _notifications.initialise();
     }
     _notifications.onMessageOpened.listen((message) {
-      // Deep-link taps route through the home shell. The shell is
-      // rebuilt from auth state; the link is handled there.
+      // A notification tap carries the deep link in the data
+      // payload. The shell navigates to it; unknown links fall
+      // back to the home tab instead of crashing.
+      final link = DeepLink.fromMessageData(message.data);
+      if (link != null && !link.isUnknown) {
+        setState(() => _deepLink = link);
+      }
     });
     await widget.auth.restoreSession();
     if (mounted) setState(() => _started = true);
@@ -121,7 +128,10 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
 
   /// Reconnect reconciliation (spec §3 H): replay queued writes
   /// first, then re-fetch the inbox and the conversation list, so
-  /// the app never trusts push delivery alone.
+  /// the app never trusts push delivery alone. Queued message
+  /// sends replay with their original idempotency keys through
+  /// the generic write path: path + payload + key are exactly the
+  /// send the user queued.
   Future<void> _reconcileOnReconnect() async {
     if (!widget.auth.isAuthenticated) return;
     final inbox = InboxRepository(apiClient: widget.apiClient);
@@ -179,6 +189,10 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
                       auth: widget.auth,
                       apiClient: widget.apiClient,
                       connectivity: widget.connectivity,
+                      outbox: widget.outbox,
+                      biometric: widget.biometric,
+                      notificationService: _notifications,
+                      deepLink: _deepLink,
                     ),
                   AuthStatus.needsTenant => TenantSelectPage(auth: widget.auth),
                   AuthStatus.locked => LockScreen(

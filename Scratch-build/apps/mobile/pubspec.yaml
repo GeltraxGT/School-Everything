@@ -1,5 +1,5 @@
 name: school_platform
-description: "Flutter client for the School-Everything education platform (Scratch-build). Student/parent and staff flows on the Phase 1/2 identity contract; Phase 3 communication/notification surface is planned-only (501) in openapi v0.2.0-phase2."
+description: "Flutter client for the School-Everything education platform (Scratch-build). Student/parent and staff flows on the Phase 1/2 identity and academic contracts plus the Phase 3 communication/notification surface (openapi v0.3.0-phase3); fees stay NOT WIRED until the finance endpoints land."
 publish_to: "none"
 version: 0.1.0+1
 

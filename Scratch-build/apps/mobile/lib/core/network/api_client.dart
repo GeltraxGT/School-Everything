@@ -77,6 +77,26 @@ class ApiClient {
 
   Map<String, String> get cookiesForTest => Map.unmodifiable(_cookies);
 
+  /// Cookie header for the WebSocket handshake (`GET /api/v1/ws`
+  /// authenticates with the session cookie, same as REST). Null
+  /// when no session cookie is held. The refresh token is never
+  /// exposed here: it travels only in its own cookie jar entry if
+  /// the server set one, and the socket handshake needs only the
+  /// session cookie.
+  String? get cookieHeader {
+    if (_cookies.isEmpty) return null;
+    return _cookies.entries.map((e) => '${e.key}=${e.value}').join('; ');
+  }
+
+  /// WebSocket URI for a path: http -> ws, https -> wss, same host
+  /// and port as the REST base URL. Used by the realtime gateway
+  /// client; the gateway requires wss in production, same as the
+  /// release https gate on the REST base URL.
+  Uri wsUri(String path, [Map<String, String>? query]) {
+    final rest = uri(path, query);
+    return rest.replace(scheme: rest.scheme == 'https' ? 'wss' : 'ws');
+  }
+
   Uri uri(String path, [Map<String, String>? query]) {
     final clean = path.startsWith('/') ? path.substring(1) : path;
     return _baseUrl.resolve(clean).replace(
@@ -103,8 +123,12 @@ class ApiClient {
   }) =>
       _send('PATCH', path, jsonBody: jsonBody, idempotencyKey: idempotencyKey, allowAuthRetry: allowAuthRetry);
 
-  Future<ApiResponse> delete(String path, {bool allowAuthRetry = true}) =>
-      _send('DELETE', path, allowAuthRetry: allowAuthRetry);
+  Future<ApiResponse> delete(
+    String path, {
+    Map<String, String>? query,
+    bool allowAuthRetry = true,
+  }) =>
+      _send('DELETE', path, query: query, allowAuthRetry: allowAuthRetry);
 
   /// Sends a request with an explicit `Authorization` header, used
   /// only by POST /api/v1/identity/auth/refresh, the one endpoint

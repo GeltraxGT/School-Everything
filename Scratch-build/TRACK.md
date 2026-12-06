@@ -1,9 +1,9 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~12:50 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-06 ~13:20 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `f5aa8b6a` (Phase 3 U6, 380 files).
-Local main: `99ab00a` (Phase 3 U5 merged, unpushed). Tree clean.
+Remote main at last push: `62af065e` (Phase 3 U5, 390 files).
+Local main: `2176e03` (Phase 3 U8 merged, unpushed). Tree clean.
 
 ## Current phase
 
@@ -243,6 +243,48 @@ before new Phase 3 code.**
   frames, `after_message_id` (openapi.json untouched).
   Device-level revocation cannot terminate WS sessions
   (identity-owned gap, same as U6). Next: U8 Flutter flows.
+- 2026-12-06 ~12:55 IST: U5 PUSHED + VERIFIED. Remote main
+  `62af065e` (390 files, no old-repos, websocket present).
+  Worktree `work-scratch-ws5` pruned. U8 Flutter flows
+  spawned next (worktree `work-scratch-u8`, branch
+  `flutter-flows`).
+- 2026-12-06 ~13:20 IST: U8 LANDED (Flutter flows).
+  Worker in isolated worktree `work-scratch-u8`, branch
+  `flutter-flows`, merged ff to main as `2176e03` (30 files,
+  +8,333/-224, apps/mobile only). Chat list + thread (REST
+  source of truth, WS live updates, replies/reactions/pins,
+  edit/delete/report, typing, offline outbox with idempotent
+  flush), notifications inbox + preferences (quiet hours,
+  category toggles, devices + register/revoke with step-up),
+  family dashboard/attendance/timetable/results, staff
+  attendance marking + approvals, deep links. `flutter
+  analyze` clean, `flutter test` **106 pass / 2 skipped /
+  0 fail** (U7 baseline 55 → +51; the 2 skipped are live
+  checks gated on LIVE_CHECK=1). Live checks vs a server
+  built from the worktree on :18092: login, conversations,
+  unread, inbox, send, read-back, idempotent replay same
+  message id, recipient live WS receive, ack flips sent →
+  delivered, reconnect with `last_event_id` — both live
+  tests pass, 6 consecutive runs green (one stale-event
+  flake fixed in the test: fresh gateway connections can
+  replay recent missed events; the test now waits for the
+  event naming its own send). Ack semantics corrected
+  during live testing (gateway ignores sender acks; the
+  controller now acks only others' messages). Coordinator
+  verified on main (`flutter analyze` clean, `flutter test`
+  106/106 + 2 skipped; Go suite still 16 packages ok /
+  0 FAIL). Known limits: fees NOT WIRED (`GET
+  /api/v1/finance/invoices` is a 501 planned stub, Phase 5);
+  timetable 403 for most roles (needs
+  `academics.timetable.manage`); chat/inbox/preferences/
+  device 403 for preset-only roles — no role preset grants
+  those permissions, explicit-permission memberships only
+  (server-side role decision for the coordinator/gate);
+  assessment publishing not in the approvals page; APK/web
+  builds BLOCKED (no Android SDK/Chrome); real-device
+  biometric/push/deep-link/token-refresh UNVERIFIED;
+  outbox in-memory (queued write lost if the app is killed
+  before reconnect). Next: U9 QA gate.
 
 ## Completed
 
