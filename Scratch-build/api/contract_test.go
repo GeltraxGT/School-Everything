@@ -397,6 +397,66 @@ func TestEventSchemasDeclareEnvelope(t *testing.T) {
 	t.Logf("event schemas declaring the full envelope: %d", events)
 }
 
+func TestFacultyAssignmentCreateDocumentsDuplicate409(t *testing.T) {
+	// The implementation returns 409 academics.assignment_exists when
+	// an active assignment already covers the same staff member,
+	// structure, subject, and academic year (service CreateAssignment,
+	// asserted end to end by the QA gate). The contract must list
+	// that response with the same code and message, so a client can
+	// rely on it instead of discovering it at runtime.
+	doc := loadOpenAPI(t)
+	paths := doc["paths"].(map[string]any)
+	item, ok := paths["/api/v1/academics/assignments"].(map[string]any)
+	if !ok {
+		t.Fatal("path /api/v1/academics/assignments is missing")
+	}
+	op, ok := item["post"].(map[string]any)
+	if !ok {
+		t.Fatal("POST /api/v1/academics/assignments is missing")
+	}
+	responses, ok := op["responses"].(map[string]any)
+	if !ok {
+		t.Fatal("POST /api/v1/academics/assignments has no responses")
+	}
+	resp, ok := responses["409"].(map[string]any)
+	if !ok {
+		t.Fatal("POST /api/v1/academics/assignments must document a 409 response for a duplicate active assignment")
+	}
+	wantMessage := "An active assignment for this staff member, structure, subject, and academic year already exists."
+	if resp["description"] != wantMessage {
+		t.Errorf("409 description = %v, want %q", resp["description"], wantMessage)
+	}
+	content, ok := resp["content"].(map[string]any)
+	if !ok {
+		t.Fatal("409 response has no content")
+	}
+	media, ok := content["application/json"].(map[string]any)
+	if !ok {
+		t.Fatal("409 response has no JSON content")
+	}
+	schema, ok := media["schema"].(map[string]any)
+	if !ok || schema["$ref"] != "#/components/schemas/ErrorEnvelope" {
+		t.Fatal("409 response must use the ErrorEnvelope schema")
+	}
+	example, ok := media["example"].(map[string]any)
+	if !ok {
+		t.Fatal("409 response must carry an example error")
+	}
+	errBody, ok := example["error"].(map[string]any)
+	if !ok {
+		t.Fatal("409 example must carry an error object")
+	}
+	if errBody["code"] != "academics.assignment_exists" {
+		t.Errorf("409 example code = %v, want academics.assignment_exists", errBody["code"])
+	}
+	if errBody["message"] != wantMessage {
+		t.Errorf("409 example message = %v, want %q", errBody["message"], wantMessage)
+	}
+	if errBody["module"] != "academics" {
+		t.Errorf("409 example module = %v, want academics", errBody["module"])
+	}
+}
+
 func TestRequiredPhase2PathsExist(t *testing.T) {
 	doc := loadOpenAPI(t)
 	paths := doc["paths"].(map[string]any)

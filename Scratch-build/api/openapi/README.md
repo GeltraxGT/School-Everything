@@ -48,7 +48,9 @@ this section.
 - Academics: structures (grades/sections for schools; faculties,
   departments, programmes, courses, semesters, batches for higher
   education), subjects, faculty assignments, rosters
-  (`/api/v1/academics/...`). 11 operations.
+  (`/api/v1/academics/...`). 11 operations. A duplicate active
+  faculty assignment (same staff member, structure, subject, and
+  academic year) returns 409 `academics.assignment_exists`.
 - Timetable: slots, conflict checks, substitutions
   (`/api/v1/timetable/...`). 9 operations.
 - Attendance: sessions, marking, corrections, summaries

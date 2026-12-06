@@ -674,8 +674,7 @@ func TestTenantIsolationAllDomains(t *testing.T) {
 		expect403(t, res, "parent creating structure")
 		// U5 proposal (a), still open: a duplicate faculty
 		// assignment POST returns 409 academics.assignment_exists,
-		// which the contract does not list. Record the behaviour
-		// here rather than asserting the contract's silence.
+		// documented in the contract since Phase 3 U1 (af06d5c).
 		teacherID := env.teacherID
 		assignBody := map[string]any{"staff_user_id": teacherID, "structure_id": grade.ID,
 			"subject_id": subject.ID, "role": "teacher", "academic_year_id": year.ID}
@@ -683,7 +682,7 @@ func TestTenantIsolationAllDomains(t *testing.T) {
 		mustStatus(t, res, http.StatusCreated, "create faculty assignment")
 		res = env.do(t, http.MethodPost, "/api/v1/academics/assignments", assignBody, admin, true)
 		if res.Code != http.StatusConflict || decodeError(t, res) != "academics.assignment_exists" {
-			t.Fatalf("duplicate assignment = %d %s, want 409 academics.assignment_exists (U5 open item)", res.Code, res.Body.String())
+			t.Fatalf("duplicate assignment = %d %s, want 409 academics.assignment_exists", res.Code, res.Body.String())
 		}
 	})
 

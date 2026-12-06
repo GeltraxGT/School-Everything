@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Phase 3 U1: POST faculty assignments documents 409
+  `academics.assignment_exists` in OpenAPI (was the Phase 2 open
+  item); new contract test. Baseline re-verified 127/127 on a
+  fresh test database (126 + 1 new test).
+
 - Spec placed in Scratch-build/; Phase 0 docs (README, TRACK,
   ARCHITECTURE, DECISIONS, TESTING, CHANGELOG) written.
 - Go 1.24.0 installed in the sandbox (`~/go-dist/go`).

@@ -4889,6 +4889,23 @@
               }
             },
             "description": "Permission academics.structure.manage is required."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "academics.assignment_exists",
+                    "message": "An active assignment for this staff member, structure, subject, and academic year already exists.",
+                    "module": "academics"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "An active assignment for this staff member, structure, subject, and academic year already exists."
           }
         },
         "summary": "Create a faculty assignment",

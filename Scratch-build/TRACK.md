@@ -1,19 +1,59 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~09:35 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-06 ~11:45 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `31c96fd2` (U3 platform landed).
-Local main: `225df1c` + wiring (U5 academics merged; U4/U6/U7/U8
-still running).
+Remote main at last push: `b385c90b` (Phase 2 gate, 189 files).
+Local main: `0cde789` (Phase 2 gate docs). Tree clean.
 
 ## Current phase
 
 **Phase 0 — discovery & planning, DONE. Phase 1 — foundation, DONE.
 Phase 1 gate MET 2026-12-06 ~04:25 IST: cross-tenant isolation
 tests pass against a real PostgreSQL (46/46 with DB). Phase 2
-(academic core) APPROVED 2026-12-06 ~09:31 IST, IN PROGRESS.
-Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
-2026-12-06 ~09:35 IST; 46/46 re-verified by the coordinator.**
+(academic core) DONE, gate MET 2026-12-06 ~10:47 IST, verified
+independently by the lead: 126/126 tests with a real DB, live
+smoke :18085 ready 200, 8 modules. Phase 3 (communication +
+mobile) APPROVED 2026-12-06 ~11:08 IST, IN PROGRESS.
+PostgreSQL 16.15 accepting connections at approval time, so no
+re-provision needed; pilot U1 re-verifies the 126/126 baseline
+before new Phase 3 code.**
+
+## Phase 3 plan (units)
+
+- U1 PILOT: 409 contract revision (doc only) + baseline re-verify.
+- U2 contracts Phase 3: OpenAPI 0.3.0-phase3 + event schemas.
+- U3 data platform: migrations for conversations/messages/devices/
+  notifications + RLS.
+- U4 communication domain: REST, idempotency, outbox, moderation.
+- U5 WebSocket gateway: auth, presence/typing, reconnect recovery.
+- U6 notifications domain: inbox, templates, preferences, devices,
+  FCM adapter (fake, no real credentials), email/SMS interfaces.
+- U7 Flutter foundation: SDK check first; scaffold, auth, networking,
+  offline patterns, biometric re-entry.
+- U8 Flutter flows: student/parent + staff, chat UI, push, deep links.
+- U9 QA gate: offline/reconnect E2E, idempotency, revocation,
+  tenant isolation, contract spot-check, live smoke.
+- Rolling window max 7 direct children. One owner per path, isolated
+  worktrees under `~/workspace/work-scratch-<unit>`. TRACK.md and
+  CHANGELOG.md are coordinator-owned; workers never edit them.
+
+## Phase 3 progress
+
+- 2026-12-06 ~11:12 IST: U1 PILOT LANDED (409 contract revision).
+  Worker in isolated worktree `work-scratch-409`, branch
+  `contract-409`, merged ff to main as `af06d5c` (3 files, +80/-1).
+  POST `/api/v1/academics/assignments` now documents 409
+  `academics.assignment_exists` in OpenAPI, matching the
+  implementation exactly; new contract test
+  `TestFacultyAssignmentCreateDocumentsDuplicate409`. Baseline
+  re-verified on a fresh DB `scratch_test_p3u1`: **127 pass /
+  0 fail / 0 skip** (126 baseline + 1 new test); without DSN
+  57 pass / 70 skip / 0 fail. Coordinator verified in the
+  worktree (gofmt clean, vet pass, api tests pass) and refreshed
+  the stale "(U5 open item)" comment in `tests/qa_gate_test.go`.
+  Pilot falsified nothing in the brief template; fan-out starts.
+- Wave 1 next: U2 contracts Phase 3 + U7 Flutter foundation
+  (independent of U2; SDK check first).
 
 ## Completed
 
