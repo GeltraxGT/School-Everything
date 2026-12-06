@@ -2,9 +2,8 @@
 
 Last updated: 2026-12-06 ~09:35 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `2b18a36a` (U1 re-provision landed).
-Local main: `319e0da` (U2 contracts Phase 2 landed; U3 platform
-still running).
+Remote main at last push: `a3ade9aa` (U2 contracts landed).
+Local main: `d08c20c` (U3 platform merged; wave 2 spawning next).
 
 ## Current phase
 
@@ -35,11 +34,31 @@ Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
 
 ## In progress
 
-- Phase 2, wave 1: U2 contracts Phase 2 LANDED 2026-12-06 ~09:45
-  IST (see below). U3 platform (single shared DB pool, outbox
-  relay worker, RLS policies) still running. Wave 2 after
-  contracts freeze: institution, academics, people, timetable +
-  attendance, assessment. Wave 3: QA + gate verification.
+- Phase 2, wave 1 DONE: U2 contracts Phase 2 LANDED (see below)
+  and U3 platform LANDED 2026-12-06 ~09:50 IST (see below).
+  Wave 2 spawning next: institution, academics, people,
+  timetable + attendance, assessment, against the frozen
+  contracts (OpenAPI 0.2.0-phase2). Wave 3: QA + gate verification.
+- 2026-12-06 ~09:50 IST: U3 LANDED (platform: shared pool,
+  outbox relay, RLS). Worker in isolated worktree
+  `work-scratch-platform2`, branch `platform-shared-pool`,
+  merged to main as `d08c20c` (merge commit, 9 files,
+  +1,097/-71). Server opens exactly one pgx pool (MaxConns 8)
+  and injects it into identity; identity no longer opens a
+  pool (grep-verified by coordinator). Outbox relay worker:
+  SELECT FOR UPDATE SKIP LOCKED claim, exponential backoff,
+  dead-letter after 5 attempts, LogDispatcher interim sink
+  (log-only delivery until a real consumer is wired).
+  Migration 0008: RLS enabled on all 6 tables, tenant-scoped
+  policies keyed on app.current_tenant_id, users_global policy
+  for global accounts. Honest limit: RLS is inert for the app
+  today because it connects as the table owner; RLS.md records
+  the two steps before it bites (non-owner app role + SET LOCAL
+  per tenant operation). Coordinator verified: gofmt clean, go
+  vet pass, with real DB 54 pass / 0 fail / 0 skip, without DB
+  32 pass / 22 skip / 0 fail. Note: the VM was replaced again
+  mid-task; the worker re-provisioned PostgreSQL per
+  POSTGRES_SETUP.md (test data only, nothing lost).
 - 2026-12-06 ~09:45 IST: U2 LANDED (contracts Phase 2). Worker
   in isolated worktree `work-scratch-contracts2`, branch
   `contracts-phase2`, merged ff to main as `319e0da` (26 files,

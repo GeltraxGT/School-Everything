@@ -26,14 +26,15 @@ import (
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	reg := &registry.Registry{}
-	reg.Register(identity.Module())
 
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		addr = ":8080"
 	}
 
+	// One pool for the whole process: the server opens it here and
+	// injects it into the identity module and the health check.
+	// No module opens its own pool.
 	var db *database.DB
 	var dbHealth httpserver.HealthCheck
 	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
@@ -49,6 +50,9 @@ func main() {
 	} else {
 		log.Info("server.starting_without_database", "note", "/health/ready reports degraded until DATABASE_URL is set")
 	}
+
+	reg := &registry.Registry{}
+	reg.Register(identity.ModuleWithDB(db))
 
 	srv := &http.Server{
 		Addr:         addr,

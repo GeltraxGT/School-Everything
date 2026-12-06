@@ -53,3 +53,9 @@
   and 22 new event schemas. Phase 1 operations unchanged
   except the 7 stubs Phase 2 implements. 12 contract tests
   pass; full suite 51/51 on a fresh test database.
+- Platform landed 2026-12-06 (`d08c20c`): one shared DB pool
+  (identity no longer opens its own), bounded outbox relay
+  worker with backoff and dead-lettering, RLS policies on all
+  6 tables as defense-in-depth (inert for the owner role today;
+  see docs/database/RLS.md). 54/54 tests pass with a real
+  database, 32 pass / 22 skip without.
