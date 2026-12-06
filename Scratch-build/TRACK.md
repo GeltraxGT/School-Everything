@@ -226,6 +226,89 @@ Gate question open: approve Phase 4 or redirect.**
   valid until expiry or the next refresh; device revoke
   bites at refresh, not on live session use. U6/U7 still
   running.
+- 2026-12-06 ~19:12 IST: U5 PUSHED + VERIFIED. Remote main
+  `0ebc8eef` (456 files, no old-repos, migration 0016
+  present). Worktree `work-scratch-id4` pruned. U6/U7
+  still running.
+- 2026-12-06 ~19:20 IST: U6 LANDED (hostel domain). Worker
+  in isolated worktree `work-scratch-hostel`, branch
+  `hostel-domain`, commit `87c55dd` (12 files, +8,593).
+  All 81 hostel contract operations registered and served:
+  structure CRUD (room-number uniqueness within a building,
+  bed/resident capacity caps), applications (duplicate live
+  application 409; one-step approval by default, two-step
+  with tenant config `hostel.parent_approval_required`,
+  only the final step emits `hostel.application.decided`),
+  allocations (approved application required, one active
+  allocation per bed in service + partial unique index,
+  transfer closes the old allocation as transferred),
+  check-in/check-out/vacate with bed freeing, waitlist with
+  service-managed queue positions, wardens + duty rosters,
+  out-passes (guardian approval recording, late return lands
+  the row overdue with actual_return_at kept and still fires
+  `hostel.outpass.returned`; return before leave time is a
+  409), visitors (check-in accepts registered or approved —
+  no visitor-approve endpoint exists in the contract),
+  mess menus (one per building/date/meal) + meal attendance,
+  tickets (triage/resolve), roll-calls (counts from
+  records), incidents (restricted flag filter, manage-only
+  read), inventory issue/return + stock checks. Mess billing
+  is a stub linkage only; no finance code. Coordinator
+  verified in the worktree on a FRESH DB `scratch_test_p4u6v`:
+  **259 pass / 0 fail / 0 skip** (232 + 27 new), gofmt
+  clean, vet pass; merged to main as `097e2e2`. Known
+  limits: writes with no matching event schema persist the
+  row with no outbox row (only 13 hostel schemas exist);
+  out-pass rejection and application withdrawal emit no
+  event; no background job marks unreturned out-passes
+  overdue (only the return call does); the two-step parent
+  approval flag has no config endpoint of its own.
+- 2026-12-06 ~19:22 IST: U7 LANDED (library, transport,
+  facilities). Worker in isolated worktree
+  `work-scratch-campus`, branch `campus-domains`, commit
+  `f373491` (18 files, +8,710). Library (21 ops): catalogue
+  CRUD + search, copies with service-owned counts, issue/
+  return/renew, reservations with queue positions, overdue
+  listing, MarkOverdue, RecordFine with NULL
+  finance_invoice_id. Transport (31 ops): routes + stops,
+  vehicles, documents, maintenance reminders, drivers/
+  attendants, assignments (one active assignment per student
+  per academic year; stop-on-route is a service rule),
+  pickup/drop legs; a document expiring within 30 days
+  emits `transport.vehicle.document.expiring` on create.
+  Facilities (26 ops): facilities/rooms, bookings with
+  overlap mapped to the contract 409, inventory issue/
+  return through PATCH, stock checks, maintenance triage/
+  resolution, append-only audit trail for every booking and
+  inventory change. Every write with an event schema
+  persists its outbox event in the same TenantTxWithSetting
+  transaction. Coordinator verified in the worktree on a
+  FRESH DB `scratch_test_p4u7v`: **247 pass / 0 fail /
+  0 skip** (232 + 15 new), gofmt clean, vet pass; merged to
+  main as `333a520`. Known limits: catalogue/copy writes
+  emit no outbox event (no schema exists for them);
+  reservation fulfilment issues a loan for 14 days (the
+  contract fulfil request carries no due date); approve
+  decision notes and trip recorded_at are accepted but have
+  no column; stock checks start at zero discrepancies.
+  Both U6 and U7 runs saw the known
+  `TestWSReadEventBroadcast` timing flake once under load
+  (3/3 green on re-run, not a domain defect). Coordinator
+  wiring in `e999adf`: all four modules registered in
+  `cmd/server/main.go` via ModuleWithService on the shared
+  identity service (ModuleWithDB would build a second
+  identity service). Verified on main on a FRESH DB
+  `scratch_test_p4u67m`: **278 pass / 0 fail / 0 skip**
+  (236 + 27 + 15), gofmt clean, vet pass. Live smoke on
+  :18095: `/health/ready` 200 `db: ready`, **15 modules**
+  incl. hostel, library, transport, facilities; all four
+  new routes answer 401 unauthenticated (routes exist, auth
+  enforced); server stopped cleanly.
+- 2026-12-06 ~19:25 IST: U6+U7 PUSHED + VERIFIED. Remote main
+  `TBD` (files, no old-repos). Worktrees
+  `work-scratch-hostel` and `work-scratch-campus` pruned.
+  U8 Flutter flows spawned next (worktree
+  `work-scratch-flutter4`, branch `flutter-hostel`).
   U5 identity follow-ups (worktree `work-scratch-id4`,
   branch `identity-phase4`), U6 hostel domain (worktree
   `work-scratch-hostel`, branch `hostel-domain`), U7

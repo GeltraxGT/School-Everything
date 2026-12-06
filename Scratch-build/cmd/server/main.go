@@ -23,11 +23,15 @@ import (
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/assessment"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/attendance"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/communication"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/facilities"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/hostel"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/institution"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/library"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/notifications"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/students"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/timetable"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/transport"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/httpserver"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
@@ -76,6 +80,10 @@ func main() {
 		reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()), identitySvc))
 		reg.Register(attendance.ModuleWithService(attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())), identitySvc))
 		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc)))
+		reg.Register(hostel.ModuleWithService(hostel.NewService(db, identitySvc)))
+		reg.Register(library.ModuleWithService(library.NewService(db, identitySvc)))
+		reg.Register(transport.ModuleWithService(transport.NewService(db, identitySvc)))
+		reg.Register(facilities.ModuleWithService(facilities.NewService(db, identitySvc)))
 		commSvc := communication.NewService(db, identitySvc)
 		reg.Register(communication.ModuleWithService(commSvc))
 		notifSvc := notifications.NewService(db, identitySvc)
@@ -94,6 +102,10 @@ func main() {
 		reg.Register(timetable.Module())
 		reg.Register(attendance.Module())
 		reg.Register(assessment.Module())
+		reg.Register(hostel.Module())
+		reg.Register(library.Module())
+		reg.Register(transport.Module())
+		reg.Register(facilities.Module())
 		reg.Register(communication.Module())
 		reg.Register(notifications.Module())
 		reg.Register(websocket.Module())
