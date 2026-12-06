@@ -1,9 +1,41 @@
 # Row-level security (RLS)
 
 Migration `0008_rls` enables row-level security on the identity
-tables and the outbox table. This document states honestly what
-the policies do, what they do not do, and what must change before
-they bite the application itself.
+tables and the outbox table. Migrations `0009_communication` and
+`0010_notifications` enable it on the fourteen Phase 3 tables
+below. This document states honestly what the policies do, what
+they do not do, and what must change before they bite the
+application itself.
+
+## Phase 3 tables
+
+Every Phase 3 table carries `tenant_id` and one
+`<table>_tenant_isolation` policy with the same tenant rule as
+the Phase 1 and Phase 2 tables: `tenant_id` must equal
+`current_setting('app.current_tenant_id', true)`.
+
+| Table | Policy |
+| --- | --- |
+| `conversations` | `conversations_tenant_isolation` |
+| `conversation_members` | `conversation_members_tenant_isolation` |
+| `messages` | `messages_tenant_isolation` |
+| `message_reactions` | `message_reactions_tenant_isolation` |
+| `message_reads` | `message_reads_tenant_isolation` |
+| `message_attachments` | `message_attachments_tenant_isolation` |
+| `blocks` | `blocks_tenant_isolation` |
+| `moderation_reports` | `moderation_reports_tenant_isolation` |
+| `message_edits` | `message_edits_tenant_isolation` |
+| `notifications` | `notifications_tenant_isolation` |
+| `notification_preferences` | `notification_preferences_tenant_isolation` |
+| `notification_templates` | `notification_templates_tenant_isolation` |
+| `devices` | `devices_tenant_isolation` |
+| `push_deliveries` | `push_deliveries_tenant_isolation` |
+
+There is no global-policy table among them: unlike `users` and
+`tenants`, no Phase 3 row is meant to be visible outside its own
+tenant. The catalog test (`TestRLSEnabledAndPoliciesExist`) and
+the forced-RLS proof for conversations and notifications
+(`TestRLSPhase3TablesEnforceTenantScope`) cover these tables.
 
 ## What the policies are
 
@@ -72,12 +104,15 @@ Two things, together, in a later slice. Neither is done here.
    forcing RLS on the owner before the application sets the
    session variable would hide every tenant row from the app.
 2. **Set the session variable on every tenant operation.** The
-   platform layer (`internal/platform/database`) must set
-   `app.current_tenant_id` with `SET LOCAL` inside each tenant
-   transaction, or set it per connection for tenant-scoped
-   queries, and clear it before the connection returns to the
-   pool. Until that wiring exists, the setting is empty and the
-   tenant policies match nothing.
+   platform layer provides `TenantTxWithSetting` and
+   `SetTenantContext` (`internal/platform/database/tenant_session.go`)
+   for this: a tenant transaction that sets `app.current_tenant_id`
+   with `SET LOCAL` before any tenant statement runs, so the
+   setting can never leak across tenants on a pooled connection.
+   Domain code must actually use that helper (or an equivalent
+   `SET LOCAL` inside its transaction) on every tenant operation;
+   until that wiring is used, the setting is empty and the tenant
+   policies match nothing.
 
 Either step alone is not enough: a non-owner app role without the
 setting sees zero tenant rows; the setting without a non-owner
@@ -99,4 +134,12 @@ and the six policies exist with the expected definitions.
 
 The proof is deliberately scoped: it shows the policies are
 correct, not that they currently constrain the application. The
-owner caveat above is the rest of the story.
+owner caveat above is the rest of the story. The Phase 3 proof
+is the same shape in `internal/platform/database/phase3_test.go`
+(`TestRLSPhase3TablesEnforceTenantScope`): forced RLS inside a
+rolled-back transaction hides the other tenant's conversations
+and notifications under a tenant-a setting, and the catalog
+test asserts RLS is enabled and the policy exists on all
+fourteen Phase 3 tables. The same owner caveat applies to them:
+RLS is inert for the owner connection until a non-owner app
+role is used.

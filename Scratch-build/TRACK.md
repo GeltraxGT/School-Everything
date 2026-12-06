@@ -78,6 +78,24 @@ before new Phase 3 code.**
   `notifications.delivery.failed`,
   `notifications.device.invalidated`) — U6 to add them or
   record why not.
+- 2026-12-06 ~11:27 IST: U2 PUSHED + VERIFIED. Remote main
+  `6aff7291` (198 files, no old-repos). Worktree
+  `work-scratch-contracts3` pruned. U3 spawned (data platform,
+  worktree `work-scratch-data3`, branch `data-phase3`).
+  U7 Flutter foundation still running.
+- 2026-12-06 ~12:04 IST: U3 LANDED (Phase 3 schema).
+  Worker in isolated worktree `work-scratch-data3`, branch
+  `data-phase3`, merged ff to main as `47545b3` (8 files,
+  +1,071/-16). Migrations 0009 communication + 0010
+  notifications: 14 tables, 14 RLS policies, idempotency
+  UNIQUE (tenant, conversation, sender, key), dedup partial
+  UNIQUE, token_hash only on devices, GIN search index,
+  `TenantTxWithSetting` helper. Full suite on a fresh DB
+  `scratch_test_p3u3`: **141 pass / 0 fail / 0 skip**
+  (132 + 9 new tests). Coordinator verified in the worktree
+  (diff, migrations present, gofmt/vet clean, database
+  package tests pass). Limit: RLS inert for the owner
+  connection; domain code must use `TenantTxWithSetting`.
 
 ## Completed
 

@@ -9,6 +9,10 @@
 - Phase 3 U2: OpenAPI 0.3.0-phase3 — 41 communication and
   notification operations, 9 new event schemas, 4 new
   permissions. Full suite 132/132 on a fresh test database.
+- Phase 3 U3: migrations 0009 communication + 0010
+  notifications — 14 tables, 14 RLS policies, idempotency and
+  dedup enforced in the database, token_hash only on devices.
+  Full suite 141/141 on a fresh test database.
 
 - Spec placed in Scratch-build/; Phase 0 docs (README, TRACK,
   ARCHITECTURE, DECISIONS, TESTING, CHANGELOG) written.
