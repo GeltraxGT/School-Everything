@@ -41,3 +41,10 @@
   cross-tenant isolation proven against a real PostgreSQL.
   46/46 tests pass with a real database. ADR-015 records the
   refresh-token cookie (contract gap). Phase 1 gate met.
+- Phase 2 approved 2026-12-06. Pilot U1 landed (`cd5f1f4`):
+  PostgreSQL 16.15 re-provisioned after a VM replacement
+  (eight .debs, cluster 16/main, scratch_test recreated);
+  full Phase 1 suite re-verified 46/46 against the real
+  test database. Known flake: one parallel-migration race
+  on schema_migrations, not reproduced on re-runs; U9 to
+  investigate.

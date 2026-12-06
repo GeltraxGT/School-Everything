@@ -1,16 +1,19 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~03:45 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-06 ~09:35 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `623600b0` (Phase 1 gate: identity slice,
-101 files on remote, verified no old-repos). Local main: `9217ed5`.
+Remote main at last push: `bb2ef365` (Phase 1 gate: identity slice,
+101 files on remote, verified no old-repos). Local main: `cd5f1f4`
+(U1 re-provision landed, Phase 2 pilot).
 
 ## Current phase
 
 **Phase 0 — discovery & planning, DONE. Phase 1 — foundation, DONE.
 Phase 1 gate MET 2026-12-06 ~04:25 IST: cross-tenant isolation
 tests pass against a real PostgreSQL (46/46 with DB). Phase 2
-(academic core) NOT started — awaiting the gate decision.**
+(academic core) APPROVED 2026-12-06 ~09:31 IST, IN PROGRESS.
+Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
+2026-12-06 ~09:35 IST; 46/46 re-verified by the coordinator.**
 
 ## Completed
 
@@ -32,7 +35,28 @@ tests pass against a real PostgreSQL (46/46 with DB). Phase 2
 
 ## In progress
 
-- None. Phase 0/1 complete; coordinator reporting for the gate.
+- Phase 2, wave 1 (spawning after U1 lands): U2 contracts Phase 2
+  (OpenAPI + event schemas, contract-first) and U3 platform
+  (single shared DB pool, outbox relay worker, RLS policies).
+  Wave 2 after contracts freeze: institution, academics, people,
+  timetable + attendance, assessment. Wave 3: QA + gate verification.
+- 2026-12-06 ~09:35 IST: U1 LANDED (PostgreSQL re-provision,
+  pilot). Worker in isolated worktree `work-scratch-pg2`, branch
+  `pg-reprovision`, merged ff to main as `cd5f1f4` (1 file, +17
+  lines, POSTGRES_SETUP.md status section only). Eight .debs
+  reinstalled in documented order, cluster 16/main started,
+  scratch_test role + database recreated. Coordinator verified:
+  gofmt clean, go vet pass, without DB all packages ok, with real
+  DB 46 pass / 0 fail / 0 skip on the first run, pg_isready
+  accepting connections. Flake noted by the worker: its first
+  with-DSN run failed 2 tests (TestProbeEndpointRemoved,
+  TestLoginMeAndTenantSelect) with duplicate-key violations on
+  schema_migrations; the next three runs passed 46/0/0 and the
+  coordinator's run passed first try. Suspected parallel migration
+  race against the shared test DB; Phase 2 QA (U9) to look at it
+  before leaning on the suite. Brief-path correction recorded:
+  `~/pgsql-binaries/` and `~/go-dist/` are directly under home,
+  not under `~/workspace/`.
   20-agent roster per spec addendum §1; orchestrator is not counted
   among the 20. Agents own isolated paths only; integration via the
   lead. Push checkpoints via `../scripts/push-to-github.py` only.
@@ -145,6 +169,10 @@ tests pass against a real PostgreSQL (46/46 with DB). Phase 2
   persistence and tenant-isolation tests can now run against a
   real database. Caveat: the cluster lives only in this VM and
   does not survive a VM replacement; rebuild via POSTGRES_SETUP.md.
+  The replacement happened before Phase 2 approval; U1
+  re-provisioned 2026-12-06 ~09:35 IST and re-verified 46/46.
+  Known flake: parallel migration race on schema_migrations
+  (see U1 note above); U9 to investigate.
 - No physical iOS/Android devices in the sandbox: biometric, FCM/APNs
   and push flows are UNVERIFIED on real hardware until the user runs
   them on a device. Do not claim PASS for those.
@@ -153,16 +181,18 @@ tests pass against a real PostgreSQL (46/46 with DB). Phase 2
 
 ## Next actions
 
-1. Lead / user: Phase 0/1 gate decision — approve Phase 2
-   (academic core) or redirect. Phase 2 scope per spec: institution/
-   campus setup, academic year, classes/sections or programme/
-   semester structures, students, guardians, staff, enrollment,
-   timetable, attendance, assessment, results.
-2. Next safe steps (after gate approval): institution owner adds
-   the tenants table + FK to identity memberships; bootstrap-admin
-   path decided (seed vs first-admin invitation); RLS policies as
-   defense-in-depth; single shared DB pool instead of the identity
-   module's own pool; relay worker for the outbox.
+1. Phase 2 wave 1 (in flight): U2 contracts Phase 2, U3 platform
+   (shared pool, outbox relay, RLS).
+2. Wave 2 (after contracts freeze): institution (tenants table +
+   FK to identity memberships, campuses, academic year/terms),
+   academics, people (students/guardians/staff/enrollment),
+   timetable + attendance, assessment.
+3. Parked decisions, resolved for Phase 2: bootstrap-admin path
+   is first-admin via the accepted-invitation flow (no seed
+   backdoor, no default admin password; document in docs/).
+   Refresh token stays HttpOnly cookie per ADR-015; do not change
+   LoginResponse unless it blocks academic core, then bring a
+   contract-revision proposal to the gate.
 4. Lead: push verified checkpoints periodically; never force-push.
 
 ## Agent owners (roster, spec addendum §1)

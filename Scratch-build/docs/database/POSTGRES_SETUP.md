@@ -7,6 +7,23 @@ repository tests pass against it. This document records exactly
 how it was provisioned, because the sandbox started with no
 `psql`, no Docker, and no PostgreSQL.
 
+**Re-provisioned 2026-12-06 after a VM replacement.** The
+replacement wiped the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and the `scratch_test` role and
+database (test data only, nothing real lost). The eight `.deb`
+files at `~/pgsql-binaries/debs/` survived, as did Go at
+`~/go-dist/go`. Re-ran `dpkg -i` on the eight files in the order
+listed below, `pg_ctlcluster 16 main start`, recreated the role
+and database with the commands above, and re-verified the full
+suite: `go test -count=1 ./...` with `TEST_DATABASE_URL` set
+gives 46 pass, 0 fail, 0 skip. Deviation from the documented
+procedure: none in the install itself; the brief's paths were
+written as `~/workspace/pgsql-binaries/` and
+`~/workspace/go-dist/`, but the actual locations are
+`~/pgsql-binaries/` and `~/go-dist/` directly under home.
+`psql` prompts for the role password interactively, so supply
+it via `PGPASSWORD` or stdin when scripting the proof query.
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in
