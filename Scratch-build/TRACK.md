@@ -356,9 +356,55 @@ Gate question open: approve Phase 4 or redirect.**
   merge (the worker's scope was apps/mobile only, so it did
   not edit that file). No real data lost (test DB only).
 - 2026-12-06 ~19:45 IST: U8 PUSHED + VERIFIED. Remote main
-  `TBD` (files, no old-repos). Worktree
-  `work-scratch-flutter4` pruned. U9 QA gate spawned next
-  (worktree `work-scratch-qa4`, branch `qa-gate-phase4`).
+  `6dbdbb15` (502 files, no old-repos, campus pages
+  present). Worktree `work-scratch-flutter4` pruned. U9 QA
+  gate spawned next (worktree `work-scratch-qa4`, branch
+  `qa-gate-phase4`).
+- 2026-12-06 ~20:50 IST: U9 LANDED (QA gate) — **PHASE 4
+  GATE MET.** Worker in isolated worktree `work-scratch-qa4`,
+  branch `qa-gate-phase4`, commit `513ceee` (2 files, +1,888).
+  8 gate tests in `tests/qa_gate_phase4_test.go` over the
+  full 15-module registry on a real PostgreSQL database:
+  hostel application-to-allocation with two-step warden then
+  parent approval (waitlist + vacate freeing the bed); gate
+  register with on-time and late out-pass returns plus
+  visitor check-in/out; inventory audit (library issue/
+  return/reservation, facility booking overlap 409 + cancel,
+  asset issue/return/stock check, 4-entry audit trail);
+  transport linkage (route/stops/vehicle/driver/assignment/
+  pickup/drop legs, stop-on-route 409); tenant isolation
+  read + write per new domain (404/401/403); contract
+  spot-check (159 Phase 4 operations 401 unauthenticated,
+  27 event schemas verified, OpenAPI 0.4.0-phase4);
+  gateway dedup regression (exactly one replay delivery in
+  the window); device-revoke-blocks-refresh regression.
+  Coordinator verified in the worktree on a FRESH DB
+  `scratch_test_p4u9v`: **286 pass / 0 fail / 0 skip**
+  (278 + 8 gate), gofmt clean, vet pass; merged to main as
+  `a8301f2`. Verified on main on a FRESH DB `scratch_test_p4u9m`:
+  **286 pass / 0 fail / 0 skip**; `flutter analyze` clean,
+  `flutter test` **130 pass / 4 skipped**. Live smoke on
+  :18096: `/health/ready` 200 `db: ready`, 15 modules,
+  hostel route 401, `/auth/me` 401; server stopped cleanly.
+  Full evidence in `docs/qa/PHASE4_GATE.md`. Findings:
+  (1) contract drift — live POST /hostel/allocations returns
+  409 `hostel.bed_unavailable` while the contract example
+  promises `hostel.bed_already_allocated` (transfer path uses
+  the same live code; the gate asserts the live code and
+  records the drift — a contract-revision item, not a code
+  defect); (2) finance 404-not-501 (Phase 5, known);
+  (3) two single-occurrence timing flakes, neither
+  reproduced (`TestPhase4GatewayDedupStillHolds` once, then
+  7/7 green; `TestWSReadEventBroadcast` once in the first
+  full run, then 3/3 green); (4) environment only — /tmp
+  (512M tmpfs) hit 98% full during the gate run and broke
+  one link step; TMPDIR on the home disk fixed it (the
+  coordinator now uses `~/tmp-build` for Go builds).
+  **Gate question for the user: approve Phase 5
+  (finance + analytics) or redirect.** Phases 5–6 do NOT
+  start until he says so. Open item: the
+  `hostel.bed_unavailable` vs `hostel.bed_already_allocated`
+  contract revision (doc only, code already consistent).
   U5 identity follow-ups (worktree `work-scratch-id4`,
   branch `identity-phase4`), U6 hostel domain (worktree
   `work-scratch-hostel`, branch `hostel-domain`), U7
