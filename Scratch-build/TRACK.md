@@ -1,9 +1,10 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~13:20 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-06 ~14:00 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `62af065e` (Phase 3 U5, 390 files).
-Local main: `2176e03` (Phase 3 U8 merged, unpushed). Tree clean.
+Remote main at last push: `467c063e` (Phase 3 U8, 413 files).
+Local main: `afa5226` (Phase 3 U9 merged, unpushed). Tree clean.
+**Phase 3 GATE: MET (verified independently by the lead, see below).**
 
 ## Current phase
 
@@ -13,10 +14,11 @@ tests pass against a real PostgreSQL (46/46 with DB). Phase 2
 (academic core) DONE, gate MET 2026-12-06 ~10:47 IST, verified
 independently by the lead: 126/126 tests with a real DB, live
 smoke :18085 ready 200, 8 modules. Phase 3 (communication +
-mobile) APPROVED 2026-12-06 ~11:08 IST, IN PROGRESS.
-PostgreSQL 16.15 accepting connections at approval time, so no
-re-provision needed; pilot U1 re-verifies the 126/126 baseline
-before new Phase 3 code.**
+mobile) APPROVED 2026-12-06 ~11:08 IST, DONE, **gate MET
+2026-12-06 ~14:00 IST, verified independently by the lead:
+209/209 tests with a real DB, 7/7 gate tests, Flutter 106/106
++ 2 live checks, live smoke :18093 ready 200, 11 modules.
+Gate question open: approve Phase 4 or redirect.**
 
 ## Phase 3 plan (units)
 
@@ -285,6 +287,101 @@ before new Phase 3 code.**
   biometric/push/deep-link/token-refresh UNVERIFIED;
   outbox in-memory (queued write lost if the app is killed
   before reconnect). Next: U9 QA gate.
+- 2026-12-06 ~13:30 IST: U8 PUSHED + VERIFIED. Remote main
+  `467c063e` (413 files, no old-repos, mobile chat flows
+  present). Worktree `work-scratch-u8` pruned. U9 QA gate
+  spawned next (worktree `work-scratch-qa3`, branch
+  `qa-gate-phase3`).
+- 2026-12-06 ~13:33 IST: VM REPLACED A THIRD TIME (uptime
+  2 min). PostgreSQL gone again (no /usr/lib/postgresql, no
+  cluster, `pg_isready` not found). Go 1.24.0, Flutter SDK,
+  and the eight .debs at `~/pgsql-binaries/debs/` survive.
+  No real data lost (test DB only).
+- 2026-12-06 ~13:35 IST: U9 BLOCKED MID-GATE (VM replacement).
+  Worker in worktree `work-scratch-qa3`, branch
+  `qa-gate-phase3`, commit `81c2a71` (2 files, +1,324):
+  7 gate tests in `tests/qa_gate_phase3_test.go` + partial
+  evidence doc `docs/qa/PHASE3_GATE.md`. Last green-DB run:
+  **4/7 PASS, 3/7 FAIL — all three test-side relay-timing
+  races, root-caused, fixes planned but unapplied** (relay
+  polls the outbox every 50 ms in tests; stale buffered
+  events / re-subscribe within one poll tick). PASS:
+  revocation blocks push+session, device-revoke-does-not-
+  block-refresh (pins limitation (b)), preset roles cannot
+  chat (pins limitation (a)), contract spot-check 41/41 ops
+  + 12/12 event schemas. NOT RUN (blocked): full Go suites,
+  Flutter checks, LIVE_CHECK=1, live smoke, Phase 2
+  regression. FINDINGS: (1) finance stub drift — contract
+  promises 501 `platform.not_implemented` for `GET
+  /api/v1/finance/invoices` but no finance route exists in
+  Go code; live answer is 404, not 501 (Phase 5, not a §14
+  criterion). (2) Duplicate-delivery window on WS resume
+  (code-read, NOT empirically confirmed): subscribing with
+  `after_message_id` within one relay poll interval can
+  deliver the same `message.created` event twice (explicit
+  replay + relay live broadcast; same `event_id`, so
+  event-id dedup saves a client). **GATE VERDICT so far:
+  NOT MET** — unverifiable, not a product failure. Resume
+  plan: re-provision PostgreSQL first, then U9-resume worker
+  applies the three test fixes in `work-scratch-qa3`,
+  confirms/refutes Finding 2, runs the full set, and records
+  exact counts.
+- 2026-12-06 ~13:40 IST: PG RE-PROVISIONED (third time).
+  Worker in isolated worktree `work-scratch-pg4`, branch
+  `pg-reprovision4`, merged ff to main as `3ba0c98` (1 file,
+  +18: POSTGRES_SETUP.md third-replacement paragraph). Eight
+  .debs reinstalled, cluster 16/main started, scratch_test
+  recreated. Full suite re-verified: **202 pass / 0 fail /
+  0 skip** with a real DB; without DSN 91 pass / 111 skip /
+  0 fail. Coordinator verified on main (pg_isready accepting,
+  202/0/0 re-run). Worktree `work-scratch-pg4` pruned.
+  U9-resume spawned in the existing `work-scratch-qa3`.
+- 2026-12-06 ~14:00 IST: U9 RESUMED + COMPLETE — **PHASE 3
+  GATE MET.** Worker in worktree `work-scratch-qa3`, branch
+  `qa-gate-phase3`, commit `f5ea98e` (2 files, +309/-181 on
+  top of `81c2a71`), merged to main as `afa5226` (merge
+  commit — main had moved on docs only; no conflicts). All
+  three test-side fixes applied (drain + 300 ms settle +
+  drain with DB-looked-up message id; 300 ms settle before
+  re-subscribe; subscribe-first ordering) plus a fourth test
+  bug fixed (ListMessages returns newest-first; assertion
+  corrected to server behaviour). **7/7 gate tests PASS.**
+  Finding 2 CONFIRMED empirically: subscribing with
+  `after_message_id` within one relay poll interval delivers
+  the newest message twice with the IDENTICAL `event_id`
+  (explicit replay + relay live broadcast) — 5/5 attempts;
+  client coverage verified in code (`ChatController._fetchAndInsert`
+  dedups by message id + in-flight guard), so no user-visible
+  duplicate; wire-level wart, gateway-side fix is a new unit,
+  not this gate. Finding 1 unchanged (finance 404-not-501).
+  Full evidence in `docs/qa/PHASE3_GATE.md`. Full suite with
+  real DB: **209 pass / 0 fail / 0 skip** (202 + 7 gate,
+  two consecutive runs identical); without DSN 91 pass / 118
+  skip / 0 fail. `flutter analyze` clean, `flutter test`
+  106 pass / 2 skipped; LIVE_CHECK=1 2/2 pass vs a built
+  server on :18092. Live smoke on a built binary :18092:
+  ready 200, 11 modules, WS send → offline REST send →
+  reconnect replay → mark-read flips sent → read; REST
+  idempotent replay returns 200 with the original id.
+  Contract spot-check: 41/41 Phase 3 ops 401 unauthenticated,
+  12/12 event schemas. Phase 2 regression 4/4. One
+  unexplained transient: a piped triple-count run reported
+  208 on its first pass, unreproduced, recorded in the gate
+  doc (209 lists account for all tests: 202 + 7).
+  Coordinator verified on merged main (gofmt clean, vet pass,
+  209/0/0 with DB, 91/0/118 without, flutter analyze clean,
+  flutter test 106/106 + 2 skipped, live smoke on :18093:
+  ready 200 `db: ready`, 11 modules, unauth WS 401, server
+  stopped cleanly). **Gate question for the user: approve
+  Phase 4 (hostel/campus ops) or redirect.** Phases 4–6 do
+  NOT start until he says so. Known limits carried forward:
+  (a) preset 403s, (b) device revoke ≠ refresh block,
+  (c) no HTTP path for dead-letter/unread-counts/template
+  management, (d) finance 404-not-501, (e) poll relay ≤250 ms,
+  (f) `TestWSReadEventBroadcast` flake never recurred in 4+
+  full runs, (g) `delivery.go` direct UPDATE, (h) WS
+  `send`/`error`/`after_message_id` extensions unenumerated,
+  (i) APK/web builds BLOCKED, real-device UNVERIFIED.
 
 ## Completed
 
