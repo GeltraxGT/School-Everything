@@ -59,6 +59,29 @@ skip (the 111 database tests skip `BLOCKED`, never counted as
 passing). `gofmt -l .` clean, `go vet ./...` pass. Deviation
 from the documented procedure: none.
 
+**Re-provisioned again 2026-12-06 after a fifth VM
+replacement (~14:06 IST, uptime 1 min).** The replacement
+again wiped the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and the `scratch_test` role and
+all test databases (test data only, nothing real lost). The
+eight `.deb` files at `~/pgsql-binaries/debs/` survived, as
+did Go 1.24.0 at `~/go-dist/go` and the Flutter SDK at
+`~/flutter-sdk`. The re-provision happened mid-task inside
+the Phase 4 U8 Flutter worker (its scope was apps/mobile
+only, so it did not edit this file): it re-ran `dpkg -i` on
+the eight files in the order listed below, `pg_ctlcluster 16
+main start`, recreated the role and database with the
+commands above plus the worker's `scratch_test_p4u8` and
+`scratch_test_p4u8live` databases, and re-ran the Go suite:
+`go test -count=1 -p 1 -v ./...` with `TEST_DATABASE_URL`
+set gives **278 pass, 0 fail, 0 skip** — the Phase 4
+baseline fully restored (the first verbose re-run failed
+with 170 failures only because the database was gone at
+that moment). `gofmt -l .` clean, `go vet ./...` pass.
+Deviation from the documented procedure: none. The
+coordinator recorded this paragraph after the merge; the
+worker's own re-verification stands.
+
 **Re-provisioned again 2026-12-06 after a fourth VM
 replacement (~17:33 IST, uptime 8 min).** The replacement again
 wiped the installed packages, the cluster data in

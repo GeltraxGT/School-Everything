@@ -11,6 +11,7 @@ import '../../core/notifications/notification_service.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/storage/outbox.dart';
 import '../academics/attendance_page.dart';
+import '../campus/campus_page.dart';
 import 'dashboard_page.dart';
 import '../academics/fees_page.dart';
 import '../academics/results_page.dart';
@@ -97,7 +98,7 @@ class _HomeShellState extends State<HomeShell> {
   List<_Tab> get _tabs =>
       _audience == HomeAudience.staff ? _staffTabs() : _familyTabs();
 
-  int get _tabCount => _audience == HomeAudience.staff ? 6 : 7;
+  int get _tabCount => _audience == HomeAudience.staff ? 7 : 8;
 
   @override
   void didUpdateWidget(HomeShell oldWidget) {
@@ -182,6 +183,11 @@ class _HomeShellState extends State<HomeShell> {
           page: const FeesPage(),
         ),
         _Tab(
+          label: 'Campus',
+          icon: Icons.school_outlined,
+          page: CampusPage(apiClient: widget.apiClient),
+        ),
+        _Tab(
           label: 'Chat',
           icon: Icons.chat_bubble_outlined,
           page: ConversationsPage(
@@ -243,6 +249,11 @@ class _HomeShellState extends State<HomeShell> {
             apiClient: widget.apiClient,
             biometric: widget.biometric,
           ),
+        ),
+        _Tab(
+          label: 'Campus',
+          icon: Icons.school_outlined,
+          page: CampusPage(apiClient: widget.apiClient),
         ),
         _Tab(
           label: 'Chat',

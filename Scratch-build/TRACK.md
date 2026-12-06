@@ -305,10 +305,60 @@ Gate question open: approve Phase 4 or redirect.**
   new routes answer 401 unauthenticated (routes exist, auth
   enforced); server stopped cleanly.
 - 2026-12-06 ~19:25 IST: U6+U7 PUSHED + VERIFIED. Remote main
-  `TBD` (files, no old-repos). Worktrees
-  `work-scratch-hostel` and `work-scratch-campus` pruned.
-  U8 Flutter flows spawned next (worktree
-  `work-scratch-flutter4`, branch `flutter-hostel`).
+  `33fad9b5` (490 files, no old-repos, hostel + library
+  present). Worktrees `work-scratch-hostel` and
+  `work-scratch-campus` pruned. U8 Flutter flows spawned
+  next (worktree `work-scratch-flutter4`, branch
+  `flutter-hostel`).
+- 2026-12-06 ~19:40 IST: U8 LANDED (Flutter hostel/campus
+  flows). Worker in isolated worktree
+  `work-scratch-flutter4`, branch `flutter-hostel`, commit
+  `3cb43ea` (12 files, +5,492/-1, apps/mobile only). Campus
+  hub page links all four areas. Hostel: applications with
+  create/status/warden approve/reject/withdraw, room and bed
+  status from the active allocation with occupancy counts,
+  out-pass create/decide/return confirmation, visitor
+  register with check-in/out, mess menu for today with meal
+  attendance marking. Library: catalogue search (client-side
+  — the contract has no server search query), loans with
+  return and 14-day renew, reservations with cancel, overdue
+  list, fines display with the real amount and no pay action.
+  Transport: route/stop assignment with pickup/drop
+  recording and a request flow. Facilities: bookings with
+  approve and cancel (no reject endpoint exists in the
+  contract, so cancel is the alternative and the page says
+  so), maintenance requests with resolve, rooms per facility.
+  Each section loads independently; a 403 renders the server
+  reason, never an empty list. Coordinator verified in the
+  worktree: `flutter analyze` clean, `flutter test` **130
+  pass / 4 skipped / 0 fail** (106 + 24 new: 13 repository,
+  11 widget); Go suite on a FRESH DB `scratch_test_p4u8v`:
+  **278 pass / 0 fail / 0 skip**; merged to main as
+  `b474c33`. Live campus checks 2/2 vs a server built from
+  the worktree on :18095: unauthenticated lists 401 on all
+  10 probed endpoints, authenticated lists 200 on all 15,
+  seeded catalogue/routes read back live; finance invoices
+  answer 404 live (the known Phase 5 drift against the
+  contract 501). Known limits: APK/web builds BLOCKED (no
+  Android SDK/Chrome); real-device biometric/push/deep-link
+  UNVERIFIED; live writes not attempted (covered by
+  fake-client repository tests); the Phase 3 live check file
+  was not re-run (needs Phase 3 provisioned users and a
+  seeded conversation; the shell change is additive only).
+- 2026-12-06 ~19:40 IST: VM REPLACED A FIFTH TIME (uptime
+  1 min at ~14:06 IST). PostgreSQL gone again (no cluster,
+  no role, no test databases). The U8 worker re-provisioned
+  it mid-task per POSTGRES_SETUP.md (8 .debs, cluster
+  16/main, scratch_test + scratch_test_p4u8 +
+  scratch_test_p4u8live recreated) and re-verified the Go
+  suite 278/278; the coordinator recorded the fifth
+  re-provision paragraph in POSTGRES_SETUP.md after the
+  merge (the worker's scope was apps/mobile only, so it did
+  not edit that file). No real data lost (test DB only).
+- 2026-12-06 ~19:45 IST: U8 PUSHED + VERIFIED. Remote main
+  `TBD` (files, no old-repos). Worktree
+  `work-scratch-flutter4` pruned. U9 QA gate spawned next
+  (worktree `work-scratch-qa4`, branch `qa-gate-phase4`).
   U5 identity follow-ups (worktree `work-scratch-id4`,
   branch `identity-phase4`), U6 hostel domain (worktree
   `work-scratch-hostel`, branch `hostel-domain`), U7
