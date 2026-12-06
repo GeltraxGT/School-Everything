@@ -83,3 +83,14 @@
   database (fresh scratch_test_int, serial run), 56 pass /
   66 skip without. Live smoke: school E2E and college variant
   both pass end-to-end via curl; /health/ready 200 db ready.
+- QA + gate verification landed 2026-12-06 (`d289a8f`): new
+  tests/qa_gate_test.go (school E2E, college E2E,
+  tenant-isolation across all 7 new domains, contract
+  no-placeholder check) and a TESTING.md QA section. No
+  defects found in product code. Parallel-run flake FIXED in
+  test helpers only: per-package schema isolation plus a
+  migrate retry for the public-schema packages; default
+  parallel `go test ./...` now green (6/6 by U9, 3/3
+  re-verified by the coordinator on a fresh database).
+  126/126 tests pass with a real database (serial run), 56
+  pass / 70 skip without. Live smoke: 52/52 curl checks pass.

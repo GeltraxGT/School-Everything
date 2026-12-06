@@ -33,8 +33,21 @@ func testDB(t *testing.T) *DB {
 	if err != nil {
 		t.Fatalf("NewMigrator: %v", err)
 	}
-	if _, err := mig.Migrate(ctx); err != nil {
-		t.Fatalf("Migrate: %v", err)
+	// The httpserver package migrates the same public schema
+	// concurrently, and the migrator takes no lock, so a
+	// concurrent Migrate can collide on the schema_migrations
+	// primary key. Retry briefly; a retry after the winner
+	// finishes sees the migrations as applied. (U9 flake fix.)
+	var migrateErr error
+	for attempt := 0; attempt < 5; attempt++ {
+		_, migrateErr = mig.Migrate(ctx)
+		if migrateErr == nil {
+			break
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	if migrateErr != nil {
+		t.Fatalf("Migrate: %v", migrateErr)
 	}
 	return db
 }

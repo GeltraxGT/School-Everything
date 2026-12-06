@@ -39,8 +39,54 @@ Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
   and U3 platform LANDED 2026-12-06 ~09:50 IST (see below).
   Wave 2 DONE: U4 institution, U5 academics, U6 people,
   U7 timetable + attendance, U8 assessment, all LANDED and
-  integrated (see below). Wave 3 next: U9 QA + gate
-  verification.
+  integrated (see below). Wave 3 DONE: U9 QA + gate
+  verification LANDED (see below). Phase 2 gate evidence is
+  complete; the gate decision is the user's.
+- 2026-12-06 ~10:50 IST: U9 LANDED (QA + gate verification).
+  Worker in isolated worktree `work-scratch-qa`, branch
+  `qa-gate`, merged to main as `d289a8f` (11 files,
+  +1,233/-11). New `tests/qa_gate_test.go` (4 tests) wires
+  the full 8-module registry exactly as cmd/server/main.go
+  behind the real httpserver shell: school E2E (year -> term
+  -> grade -> subject -> application -> review -> decide ->
+  enroll -> roster -> slot -> session -> mark -> scheme ->
+  exam -> marks 78 -> moderate -> approve -> publish ->
+  report card, marks 78 grade B overall 78/B), college E2E
+  (programme -> 4-credit course -> internal assessment
+  weightage 40 -> marks 85 -> moderate -> approve -> publish
+  -> transcript, credits 4 and weightage 40 survive),
+  tenant-isolation across all 7 new domains (read + write
+  per domain: cross-tenant 404, unauthenticated 401
+  identity.unauthenticated, wrong-permission 403
+  identity.forbidden), contract no-placeholder check
+  (unknown path 404, wrong method 405). Live-server E2E on
+  :18086: 52/52 curl checks pass. Contract spot-check: all
+  90 OpenAPI paths compared against live routes; the 12
+  future-domain paths (analytics, audit, communication,
+  facilities, finance, hostel, hr, library, notifications,
+  support, transport, websocket) correctly 404. RLS: 26
+  policies on 26 tables exist (inert for the owner
+  connection, as known). No defects found in product code.
+  Flake FIXED in test helpers only (no production change):
+  per-package schema isolation following the assessment
+  precedent (identity_test, qa_gate_test, and the other
+  domain schemas) plus a migrate retry for the two packages
+  that must test the public schema itself; root cause was
+  shared-schema TRUNCATEs plus an unlocked migrator. U9
+  verified default parallel `go test ./...` 6/6 green
+  (was 0/3). Coordinator re-verified on a fresh
+  scratch_test_u9v: gofmt clean, vet pass, without DSN 56
+  pass / 70 skip / 0 fail, with DSN serial -p 1 126 pass /
+  0 fail / 0 skip, parallel 3/3 green. Notes carried
+  forward (not defects): attendance session creation
+  requires academics.timetable.manage, not just
+  attendance.mark; roster POST returns 201; report-cards
+  returns a 200 empty shell for unknown/cross-tenant
+  students (query is tenant-scoped, no leak); U5 proposal
+  (a) still open — duplicate faculty assignment POST is
+  409 academics.assignment_exists while the contract lists
+  no 409 (asserted in the isolation test; contract-revision
+  proposal, gate item).
 - 2026-12-06 ~10:35 IST: U4, U6, U7, U8 LANDED + integrated.
   U4 institution (`6e8a231`, 11 files, +3,816): tenants
   registry, tenant config + history, campuses, academic years,
@@ -320,20 +366,21 @@ Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
 
 ## Next actions
 
-1. Phase 2 wave 3: U9 QA + gate verification — end-to-end
-   school and college workflows via the live server,
-   tenant-isolation tests for all new paths, investigate the
-   parallel TRUNCATE/migration flake, report defects for fix
-   rounds. Then the Phase 2 gate report.
+1. Phase 2 gate decision (user): approve Phase 2 (academic
+   core) or redirect. Evidence is complete (see U9 entry
+   above). Open gate item: U5 proposal (a), 409
+   academics.assignment_exists on POST assignments — the
+   implementation returns it, the contract lists no 409; a
+   contract revision, not a code fix. If the user approves,
+   next is Phase 3 (communication/mobile) planning, not
+   started.
 2. Parked decisions, resolved for Phase 2: bootstrap-admin path
    is first-admin via the accepted-invitation flow (no seed
    backdoor, no default admin password; documented in
    docs/operations/BOOTSTRAP_ADMIN.md). Refresh token stays
    HttpOnly cookie per ADR-015; do not change LoginResponse
    unless it blocks academic core, then bring a
-   contract-revision proposal to the gate. Open gate item:
-   U5 proposal (a), 409 academics.assignment_exists on POST
-   assignments (contract lists no 409).
+   contract-revision proposal to the gate.
 3. Lead: push verified checkpoints periodically; never force-push.
 
 ## Agent owners (roster, spec addendum §1)

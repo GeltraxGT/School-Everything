@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
 )
@@ -27,7 +29,38 @@ func testDB(t *testing.T) *database.DB {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	db, err := database.NewFromDSN(ctx, dsn)
+	// Schema isolation (U9 flake fix): this package runs its test
+	// database in its own schema, following the assessment
+	// package's precedent. Other packages TRUNCATE the shared
+	// identity tables at every test setup, so sharing the public
+	// schema makes parallel `go test ./...` delete this package's
+	// seeded users and outbox rows mid-test. A dedicated schema
+	// removes the shared tables entirely: migrations, seeds,
+	// truncates, and outbox rows all live in identity_test, and nothing
+	// here touches public. The service itself is unchanged:
+	// unqualified table names resolve through the pool's
+	// search_path.
+	raw, err := pgxpool.New(ctx, dsn)
+	if err != nil {
+		{
+			t.Fatalf("connect to test PostgreSQL: %v", err)
+		}
+	}
+	if _, err := raw.Exec(ctx, "CREATE SCHEMA IF NOT EXISTS identity_test"); err != nil {
+		{
+			raw.Close()
+			t.Fatalf("create identity_test schema: %v", err)
+		}
+	}
+	raw.Close()
+	sep := "?"
+	if strings.Contains(dsn, "?") {
+		{
+			sep = "&"
+		}
+	}
+	scopedDSN := dsn + sep + "search_path=identity_test"
+	db, err := database.NewFromDSN(ctx, scopedDSN)
 	if err != nil {
 		t.Fatalf("connect to test PostgreSQL: %v", err)
 	}
