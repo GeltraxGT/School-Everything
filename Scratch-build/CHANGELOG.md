@@ -13,6 +13,16 @@
   notifications — 14 tables, 14 RLS policies, idempotency and
   dedup enforced in the database, token_hash only on devices.
   Full suite 141/141 on a fresh test database.
+- Phase 3 U4: communication domain — conversations (7 types),
+  membership, messages (replies/reactions/pins, edit/delete
+  audit history, read states, unread counts, search),
+  moderation/report/block, attachment metadata only with a
+  fake signed-URL adapter, persist-then-deliver via outbox,
+  idempotency replay, per-sender rate limit. Added the
+  `communication.message.moderated` event schema. Full suite
+  159/159 on the real test database. Known limit:
+  `communication.conversation.read` is in no identity role
+  preset yet (explicit assignment permission works).
 - Phase 3 U7: Flutter app foundation — auth state machine,
   secure refresh storage, biometric re-entry, FCM/local
   notifications wiring, deep links, offline outbox.

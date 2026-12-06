@@ -1,9 +1,9 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~11:45 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-06 ~12:15 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `b385c90b` (Phase 2 gate, 189 files).
-Local main: `0cde789` (Phase 2 gate docs). Tree clean.
+Remote main at last push: `db23f9b5` (Phase 3 U7 + PG re-provision, 357 files).
+Local main: `7ce52d3` (Phase 3 U4 landed, unpushed). Tree clean.
 
 ## Current phase
 
@@ -135,6 +135,37 @@ before new Phase 3 code.**
   77 skip / 0 fail. Coordinator verified in the worktree
   (pg_isready accepting, gofmt/vet clean, database + api
   packages pass). U4/U6 spawn next.
+- 2026-12-06 ~12:00 IST: U7 PUSHED + VERIFIED. Remote main
+  `db23f9b5` (357 files, no old-repos, mobile present).
+  Worktrees `work-scratch-pg3` and `work-scratch-flutter`
+  pruned. U4 communication + U6 notifications spawned in
+  parallel (worktrees `work-scratch-u4` / `work-scratch-u6`).
+- 2026-12-06 ~12:15 IST: U4 LANDED (communication domain).
+  Worker in isolated worktree `work-scratch-u4`, branch
+  `u4-communication`, merged ff to main as `7ce52d3` (10
+  files, +5,055). `internal/domains/communication/`:
+  conversations (all 7 types), membership, messages with
+  replies/reactions/pins, edit/delete with audit history,
+  read states + unread counts, GIN search, moderation
+  reports/restrictions, blocks, attachment metadata only
+  with `StorageAdapter` fake (`LocalAdapter`, 15-min URLs,
+  25 MiB, allowlist), persist-then-deliver via transactional
+  outbox (`TenantTxWithSetting`), idempotency UNIQUE with
+  replay returning 200 + original, per-sender rate limit
+  30/min (429 `communication.rate_limited`), non-members
+  404. Added the missing `communication.message.moderated`
+  event schema (DOMAIN_MAP §§3.11-3.12 reconciliation, one
+  of three; U6 owns the two notifications ones). Full suite
+  on the real test DB: **159 pass / 0 fail / 0 skip** (141
+  + 18 new); without DSN 71 pass / 88 skip / 0 fail.
+  Coordinator verified on main (gofmt clean, vet pass,
+  counts re-run). Known limit: `communication.conversation.read`
+  is in NO identity role preset — reads need an explicit
+  permission on the assignment; identity owner to add the
+  preset (worker did not edit `roles.go`). No `delivered`
+  transition yet — U5 gateway owns delivery confirmation.
+  U6 still running; U5 spawns after U6 lands (gateway needs
+  U4 messages + U6 device/revocation behaviour).
 
 ## Completed
 
