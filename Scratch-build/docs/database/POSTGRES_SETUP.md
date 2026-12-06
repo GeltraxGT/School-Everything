@@ -59,6 +59,25 @@ skip (the 111 database tests skip `BLOCKED`, never counted as
 passing). `gofmt -l .` clean, `go vet ./...` pass. Deviation
 from the documented procedure: none.
 
+**Re-provisioned again 2026-12-06 after a fourth VM
+replacement (~17:33 IST, uptime 8 min).** The replacement again
+wiped the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and the `scratch_test` role and
+database (test data only, nothing real lost). The eight `.deb`
+files at `~/pgsql-binaries/debs/` survived, as did Go 1.24.0
+at `~/go-dist/go` and the Flutter SDK at `~/flutter-sdk`.
+Re-ran `dpkg -i` on the eight files in the order listed below,
+`pg_ctlcluster 16 main start`, recreated the role and database
+with the commands above, and re-verified the full suite from
+main at `b15056f`: `go test -count=1 -p 1 -v ./...` with
+`TEST_DATABASE_URL` set gives **209 pass, 0 fail, 0 skip**;
+without `TEST_DATABASE_URL` it gives 91 pass, 0 fail, 118
+skip (the 118 database tests skip `BLOCKED`, never counted as
+passing). `gofmt -l .` clean, `go vet ./...` pass.
+`flutter analyze` in `apps/mobile` gives no issues;
+`flutter test` gives 106 pass, 2 skipped, 0 fail. Deviation
+from the documented procedure: none.
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in
