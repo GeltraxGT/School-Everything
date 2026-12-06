@@ -59,3 +59,9 @@
   6 tables as defense-in-depth (inert for the owner role today;
   see docs/database/RLS.md). 54/54 tests pass with a real
   database, 32 pass / 22 skip without.
+- Academics landed 2026-12-06 (`225df1c`): one structure model
+  for schools and higher education, subjects, faculty
+  assignments, rosters, tenant isolation (cross-tenant 404).
+  Server wiring shares one identity service with academics.
+  67/67 tests pass with a real database (sequential run;
+  parallel runs flake on cross-package TRUNCATE, see TRACK.md).

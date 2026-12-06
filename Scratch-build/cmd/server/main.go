@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/academics"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/httpserver"
@@ -52,7 +53,16 @@ func main() {
 	}
 
 	reg := &registry.Registry{}
-	reg.Register(identity.ModuleWithDB(db))
+	if db != nil {
+		// One shared identity service: it is both the identity
+		// module and the session authenticator for other domains.
+		identitySvc := identity.NewService(db)
+		reg.Register(identity.ModuleWithService(identitySvc))
+		reg.Register(academics.ModuleWithService(academics.NewService(db.Pool(), identitySvc)))
+	} else {
+		reg.Register(identity.Module())
+		reg.Register(academics.Module())
+	}
 
 	srv := &http.Server{
 		Addr:         addr,

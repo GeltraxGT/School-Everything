@@ -2,8 +2,9 @@
 
 Last updated: 2026-12-06 ~09:35 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `a3ade9aa` (U2 contracts landed).
-Local main: `d08c20c` (U3 platform merged; wave 2 spawning next).
+Remote main at last push: `31c96fd2` (U3 platform landed).
+Local main: `225df1c` + wiring (U5 academics merged; U4/U6/U7/U8
+still running).
 
 ## Current phase
 
@@ -36,9 +37,34 @@ Pilot U1 (PostgreSQL re-provision after VM replacement) LANDED
 
 - Phase 2, wave 1 DONE: U2 contracts Phase 2 LANDED (see below)
   and U3 platform LANDED 2026-12-06 ~09:50 IST (see below).
-  Wave 2 spawning next: institution, academics, people,
-  timetable + attendance, assessment, against the frozen
-  contracts (OpenAPI 0.2.0-phase2). Wave 3: QA + gate verification.
+  Wave 2 in flight: U4 institution, U5 academics LANDED (see
+  below), U6 people, U7 timetable + attendance, U8 assessment,
+  against the frozen contracts (OpenAPI 0.2.0-phase2). Wave 3:
+  QA + gate verification.
+- 2026-12-06 ~10:05 IST: U5 LANDED (academics). Worker in
+  isolated worktree `work-scratch-academics`, branch `academics`,
+  merged ff to main as `225df1c` (7 files, +2,490 lines).
+  One structure kind enum, subjects, faculty assignments,
+  rosters; cross-tenant reads/writes 404, never 403; roster
+  add idempotent; outbox events in the same transaction.
+  Coordinator verified: gofmt clean, go vet pass, without DB
+  38 pass / 29 skip / 0 fail, with real DB 67 pass / 0 fail /
+  0 skip (sequential -p 1; worker reported 66, coordinator
+  counted 67, both 0 fail). Coordinator wiring at integration:
+  cmd/server/main.go now shares one identity service between
+  the identity module and academics (ModuleWithService), and
+  live smoke on :18084 proves it: modules [identity,
+  academics], ready 200 db ready, unauthenticated academics
+  call 401 identity.unauthenticated (not 503). Flake
+  root-caused by U5: parallel go test with DSN fails on
+  different packages because identity and academics test
+  setups TRUNCATE users/outbox_events mid-flight; run the
+  with-DSN suite with -p 1 until test databases are
+  per-package. Two contract proposals from U5, not yet
+  decided: add 409 academics.assignment_exists to POST
+  assignments, and add academics.structure.read to the admin,
+  coordinator, teacher, and auditor presets (or confirm
+  manage-implies-read as the rule).
 - 2026-12-06 ~09:50 IST: U3 LANDED (platform: shared pool,
   outbox relay, RLS). Worker in isolated worktree
   `work-scratch-platform2`, branch `platform-shared-pool`,
