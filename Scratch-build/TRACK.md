@@ -151,6 +151,45 @@ selected design system) starts only after the user selects.**
   set (01/04/05); flutter analyze clean, flutter test
   25/25 on main after wiring. Worktree pruned after
   merge. Push batched below.
+- 2026-12-07 ~15:28 IST: D04/D05 PUSHED + VERIFIED.
+  Remote main `71595714` (633 tracked files, no
+  old-repos; D04/D05 web + Dart present on remote).
+  Local HEAD `c0d8e60` (wiring + TRACK record). 6 wave-2
+  workers still running (directions 02-03, 06-15).
+- 2026-12-07 ~15:35 IST: ALL 6 remaining wave-2 units
+  LANDED + VERIFIED + MERGED (directions 02-03, 06-07,
+  08-09, 10-11, 12-13, 14-15). Commits: D02/D03 (coordinator
+  commit, merge `054ecd4`), D06/D07 (merge `7b0c2b2`),
+  D08/D09 `2093fe7` (merge `39b1054`), D10/D11 (merge
+  `c55d9e6`), D12/D13 `1fe9f1c` (merge `e61d0a8`), D14/D15
+  `d376721` (merge `8ed95c0`). Coordinator spot-verified
+  EACH worktree before merging: flutter analyze clean,
+  flutter test 25/25 each; all 12 screenshots per unit
+  real PNGs at the required sizes; D01 goldens/Dart
+  untouched in every worktree; only owned paths changed.
+  **9th VM replacement hit mid-verification (~15:30
+  IST)** — the service restarted during 5 parallel
+  Flutter runs; coordinator re-provisioned PostgreSQL
+  per POSTGRES_SETUP.md (8 debs, cluster start, role+DB
+  recreated), then re-ran the 5 interrupted
+  verifications sequentially, all green. Test data only,
+  nothing real lost. Coordinator wiring on main:
+  `lib/main.dart` lists all 15 DONE (generic
+  FlowIndexScreen + each direction's exported dNNFlows;
+  d04/d05 lists live in main.dart as before), docs index
+  all DONE, index smoke test asserts all 15 DONE with a
+  tall test viewport (ListView lazily builds; counting
+  DONE needs every tile mounted). D01 tofu fix: the
+  bundled Roboto lacks ✓/✕/○/⟳/⊘/◐, so those symbol
+  prefixes were removed from `d01_swiss_grid.dart` and
+  the D01 goldens regenerated (fees/login/timetable);
+  D08/D09 and D14/D15 had already dropped the glyphs in
+  their own files. Flutter analyze clean, flutter test
+  **121/121 on main** (D01 8 + 14 directions x 8 + index
+  1). Caveats recorded by workers (not measured): D10
+  contrast ratios and D13 21:1/19.6:1 claims are stated
+  values, not instrumented measurements; D10 map is
+  schematic. Push batched below.
 
 ## Phase 5 plan (units)
 

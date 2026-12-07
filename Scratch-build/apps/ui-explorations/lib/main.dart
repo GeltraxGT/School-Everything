@@ -3,8 +3,20 @@
 // lib/directions/. Tap a direction to open its flows.
 import 'package:flutter/material.dart';
 import 'directions/d01_swiss_grid.dart';
+import 'directions/d02_editorial.dart';
+import 'directions/d03_brutalist.dart';
 import 'directions/d04_glass.dart';
 import 'directions/d05_warm.dart';
+import 'directions/d06_command.dart';
+import 'directions/d07_minimal.dart';
+import 'directions/d08_atlas.dart';
+import 'directions/d09_finance.dart';
+import 'directions/d10_wayfinding.dart';
+import 'directions/d11_cardless.dart';
+import 'directions/d12_bento.dart';
+import 'directions/d13_accessible.dart';
+import 'directions/d14_companion.dart';
+import 'directions/d15_premium.dart';
 
 void main() => runApp(const UiExplorationsApp());
 
@@ -44,6 +56,24 @@ class DirectionIndexScreen extends StatelessWidget {
           ),
           const Divider(),
           ListTile(
+            title: const Text('02 — Modern Academic Editorial'),
+            subtitle: const Text('Editorial hierarchy, generous whitespace, calm character.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '02 — Modern Academic Editorial', flows: d02Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('03 — Neo-Brutalist Campus'),
+            subtitle: const Text('Bold geometry, confident borders, expressive type.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '03 — Neo-Brutalist Campus', flows: d03Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
             title: const Text('04 — Soft Spatial / Glass'),
             subtitle: const Text('Layered surfaces, depth, translucent panels.'),
             trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
@@ -61,18 +91,95 @@ class DirectionIndexScreen extends StatelessWidget {
             ),
           ),
           const Divider(),
-          for (var i in const [2, 3])
-            ListTile(
-              title: Text('${i.toString().padLeft(2, '0')} — TODO'),
-              subtitle: const Text('Not built yet. Copy direction 01 as the template.'),
-              trailing: const Text('TODO', style: TextStyle(color: Color(0xFF555555))),
+          ListTile(
+            title: const Text('06 — Data Command Center'),
+            subtitle: const Text('Dense operational dashboards, live status, tables.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '06 — Data Command Center', flows: d06Flows)),
             ),
-          for (var i = 6; i <= 15; i++)
-            ListTile(
-              title: Text('${i.toString().padLeft(2, '0')} — TODO'),
-              subtitle: const Text('Not built yet. Copy direction 01 as the template.'),
-              trailing: const Text('TODO', style: TextStyle(color: Color(0xFF555555))),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('07 — Minimal Native Productivity'),
+            subtitle: const Text('Platform-aware patterns, fast tasks, low noise.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '07 — Minimal Native Productivity', flows: d07Flows)),
             ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('08 — Color-Coded Academic Atlas'),
+            subtitle: const Text('Visual identities for schools, subjects, states.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '08 — Color-Coded Academic Atlas', flows: d08Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('09 — Modern Financial Operations'),
+            subtitle: const Text('Money hierarchy, reconciliation, fees, audit.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '09 — Modern Financial Operations', flows: d09Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('10 — Campus Wayfinding System'),
+            subtitle: const Text('Maps, locations, hostel and campus navigation.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '10 — Campus Wayfinding System', flows: d10Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('11 — Cardless Information Architecture'),
+            subtitle: const Text('Grids, rows, dividers, tables, no cards.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '11 — Cardless Information Architecture', flows: d11Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('12 — Modular Bento Workspace'),
+            subtitle: const Text('Configurable role-based workspaces.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '12 — Modular Bento Workspace', flows: d12Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('13 — Accessible High-Contrast Utility'),
+            subtitle: const Text('Robust contrast, scalable type, visible focus.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '13 — Accessible High-Contrast Utility', flows: d13Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('14 — Playful Student Companion'),
+            subtitle: const Text('Expressive student experience, progress, notices.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '14 — Playful Student Companion', flows: d14Flows)),
+            ),
+          ),
+          const Divider(),
+          ListTile(
+            title: const Text('15 — Premium Institutional Suite'),
+            subtitle: const Text('Refined enterprise identity, polished tables.'),
+            trailing: const Text('DONE', style: TextStyle(color: Color(0xFF0A6B2E), fontWeight: FontWeight.w700)),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FlowIndexScreen(title: '15 — Premium Institutional Suite', flows: d15Flows)),
+            ),
+          ),
         ],
       ),
     );

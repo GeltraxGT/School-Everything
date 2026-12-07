@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 Data Command Center — Greenwood High</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-left"><span class="logo">▦ GHS<span> / COMMAND</span></span><span class="env">PROD · 2026–27 TERM 2</span></div>
+  <div class="topbar-mid" role="status" aria-label="Live status">
+    <span class="live"><i class="dot ok"></i>API 99.92%</span>
+    <span class="live"><i class="dot ok"></i>312 sessions</span>
+    <span class="live"><i class="dot warn"></i>2 routes delayed</span>
+    <span class="live"><i class="dot bad"></i>214 overdue</span>
+    <span class="live clock">MON 07 DEC 2026 · 09:00 IST</span>
+  </div>
+  <div class="topbar-right">
+    <button id="theme-toggle" type="button" aria-pressed="false">Dark mode: off</button>
+    <label class="motion-toggle"><input type="checkbox" id="motion-toggle"> Reduce motion</label>
+    <span class="user">Meera Krishnan · Admin</span>
+  </div>
+</header>
+<div class="shell">
+<nav class="rail" aria-label="Command sections">
+  <a href="#s-login">01 Login</a>
+  <a href="#s-overview">02 Overview</a>
+  <a href="#s-students">03 Students</a>
+  <a href="#s-attendance">04 Attendance</a>
+  <a href="#s-timetable">05 Timetable</a>
+  <a href="#s-fees">06 Fees</a>
+  <a href="#s-analytics">07 Analytics</a>
+  <a href="#s-audit">08 Audit / Health</a>
+  <a href="#s-states">09 States</a>
+  <p class="keys">Keys: <kbd>/</kbd> search · <kbd>g</kbd> <kbd>d</kbd> dashboard · <kbd>g</kbd> <kbd>f</kbd> fees · <kbd>?</kbd> shortcuts</p>
+</nav>
+<main>
+<section class="hero">
+  <div><p class="kicker">UI EXPLORATION 06 / 15 — DATA COMMAND CENTER</p>
+  <h1>Every signal,<br>one screen.</h1>
+  <p class="lede">Dense but readable operations. Live status first, tables second, decoration never. Keyboard-first desktop: every screen is reachable without the mouse.</p></div>
+  <div class="hero-stats">
+    <div><span>STUDENTS</span><b>1,248</b></div>
+    <div><span>PRESENT TODAY</span><b>1,162 · 93.1%</b></div>
+    <div><span>FEES COLLECTED</span><b>₹1,84,20,000</b></div>
+    <div><span>UPTIME 30D</span><b>99.92%</b></div>
+  </div>
+</section>
+
+<!-- 01 LOGIN -->
+<section class="screen" id="s-login" aria-labelledby="h-login">
+  <header class="screen-head"><span class="screen-no">01</span><h2 id="h-login">Login / Session entry</h2><span class="screen-note">Console sign-in · session monitored</span></header>
+  <div class="cols-3">
+    <div class="panel console">
+      <h3>CONSOLE SIGN-IN</h3>
+      <form action="#s-overview" method="get">
+        <label>WORK EMAIL<input type="email" value="meera.krishnan@greenwoodhigh.edu.in" required></label>
+        <label>PASSWORD<input type="password" value="correct-horse-battery" required></label>
+        <p class="mono">Last login 07 Dec 2026, 08:42 IST · Session valid until 15:00 IST</p>
+        <button class="btn-primary" type="submit">SIGN IN →</button>
+      </form>
+      <p class="form-links"><a href="#s-login">Forgot password</a> · <a href="#s-login">SSO</a> · <a href="#s-login">Hardware key</a></p>
+    </div>
+    <div class="panel">
+      <h3>SESSION TELEMETRY</h3>
+      <dl class="kv">
+        <div><dt>Active sessions</dt><dd><b>312</b></dd></div>
+        <div><dt>Failed logins (24 h)</dt><dd><b>17</b></dd></div>
+        <div><dt>Lockouts</dt><dd><b>0</b></dd></div>
+        <div><dt>Outbox</dt><dd><b>0 pending · 3 delivered</b></dd></div>
+      </dl>
+      <p class="state-success">✓ No lockouts. No anomalous logins in the last 24 hours.</p>
+    </div>
+    <div class="panel">
+      <h3>ALERT QUEUE</h3>
+      <ol class="alerts">
+        <li><span class="sev bad">P1</span> Class 9-C attendance 88.4% — 3 days below 90%</li>
+        <li><span class="sev warn">P2</span> Bus Route 7 delayed 15 min — 612 riders</li>
+        <li><span class="sev warn">P2</span> 214 fee accounts overdue — ₹31,80,000</li>
+        <li><span class="sev ok">P3</span> Backup 03:00 IST OK — 42 MB, 39 tables</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 02 OVERVIEW -->
+<section class="screen" id="s-overview" aria-labelledby="h-overview">
+  <header class="screen-head"><span class="screen-no">02</span><h2 id="h-overview">Admin overview — operations board</h2><span class="screen-note">Live · refreshed 09:00 IST</span></header>
+  <div class="stat-grid">
+    <div class="stat"><span class="stat-label">STUDENTS <i class="dot ok"></i></span><b>1,248</b><span>32 sections · Nursery–12 · CBSE</span></div>
+    <div class="stat"><span class="stat-label">PRESENT TODAY <i class="dot ok"></i></span><b>1,162</b><span>93.1% · target 95%</span></div>
+    <div class="stat"><span class="stat-label">FEES COLLECTED <i class="dot warn"></i></span><b>₹1,84,20,000</b><span>85.3% of ₹2,16,00,000 · target 90%</span></div>
+    <div class="stat"><span class="stat-label">OVERDUE <i class="dot bad"></i></span><b>214</b><span>₹31,80,000 outstanding</span></div>
+    <div class="stat"><span class="stat-label">STAFF ON SITE</span><b>86 + 12</b><span>86 teachers · 12 admin</span></div>
+    <div class="stat"><span class="stat-label">BUSES RUNNING</span><b>18</b><span>612 riders · 2 delayed (7, 11)</span></div>
+  </div>
+  <div class="cols-3">
+    <div class="panel"><h3>ATTENDANCE — WHOLE SCHOOL · 30 NOV–05 DEC</h3>
+      <ul class="bars">
+        <li><span>Mon</span><span class="bar"><i style="--w:91.7%"></i></span><b>91.7%</b></li>
+        <li><span>Tue</span><span class="bar"><i style="--w:95.8%"></i></span><b>95.8%</b></li>
+        <li><span>Wed</span><span class="bar"><i style="--w:87.5%"></i></span><b>87.5%</b></li>
+        <li><span>Thu</span><span class="bar"><i style="--w:95.8%"></i></span><b>95.8%</b></li>
+        <li><span>Fri</span><span class="bar"><i style="--w:91.7%"></i></span><b>91.7%</b></li>
+        <li><span>Sat</span><span class="bar"><i style="--w:100%"></i></span><b>100%</b></li>
+      </ul></div>
+    <div class="panel"><h3>8-A RIGHT NOW</h3>
+      <dl class="kv">
+        <div><dt>Present</dt><dd><b>21 / 24</b></dd></div>
+        <div><dt>Absent</dt><dd>Kabir Das, Dev Patel</dd></div>
+        <div><dt>Leave</dt><dd>Sana Sheikh (medical)</dd></div>
+        <div><dt>Next period</dt><dd>P4 Social Science · 10:30</dd></div>
+        <div><dt>Teacher</dt><dd>Anita Sharma · 6 periods Mon</dd></div>
+      </dl></div>
+    <div class="panel"><h3>THROUGHPUT — TODAY</h3>
+      <dl class="kv">
+        <div><dt>Receipts viewed</dt><dd>REC-2026-3310 · 09:02</dd></div>
+        <div><dt>Attendance marked</dt><dd>8-A · 08:57</dd></div>
+        <div><dt>Timetable change</dt><dd>8-B Science → Lab 1 · 08:41</dd></div>
+        <div><dt>Fee paid (Q3)</dt><dd>Rajesh Singh · 08:12</dd></div>
+      </dl></div>
+  </div>
+</section>
+
+<!-- 03 STUDENTS -->
+<section class="screen" id="s-students" aria-labelledby="h-students">
+  <header class="screen-head"><span class="screen-no">03</span><h2 id="h-students">Student directory / detail</h2><span class="screen-note">Class 8-A · 24 students · <kbd>/</kbd> to search</span></header>
+  <div class="toolbar">
+    <label>SEARCH <input type="search" value="Riya" aria-label="Search students"></label>
+    <span class="chip">Section: 8-A</span><span class="chip">Fee: all</span><span class="chip">Sort: Roll no. ↑</span>
+    <span class="chip">Columns: 6 visible</span><span class="mono">8 of 24 shown</span>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Adm. no. ↕</th><th>Name ↕</th><th>Roll</th><th>Guardian</th><th>Fee status ↕</th><th>Attendance ↕</th><th>Signal</th></tr></thead>
+    <tbody>
+      <tr class="selected"><td class="mono">GHS-2021-0114</td><td><b>Riya Singh</b></td><td>1</td><td>Rajesh Singh</td><td><span class="tag ok">● Paid in full</span></td><td>96.2%</td><td>—</td></tr>
+      <tr><td class="mono">GHS-2021-0115</td><td><b>Arjun Mehta</b></td><td>2</td><td>Kavita Mehta</td><td><span class="tag warn">● Partial · 1 due</span></td><td>91.8%</td><td>Fee</td></tr>
+      <tr><td class="mono">GHS-2021-0116</td><td><b>Priya Nair</b></td><td>3</td><td>Suresh Nair</td><td><span class="tag ok">● Paid in full</span></td><td>98.1%</td><td>—</td></tr>
+      <tr><td class="mono">GHS-2021-0117</td><td><b>Kabir Das</b></td><td>4</td><td>Anil Das</td><td><span class="tag bad">● Overdue · 2 due</span></td><td>84.6%</td><td>Fee · Att.</td></tr>
+      <tr><td class="mono">GHS-2021-0118</td><td><b>Sana Sheikh</b></td><td>5</td><td>Imran Sheikh</td><td><span class="tag ok">● Paid in full</span></td><td>93.5%</td><td>Leave</td></tr>
+      <tr><td class="mono">GHS-2021-0119</td><td><b>Vikram Rao</b></td><td>6</td><td>Lakshmi Rao</td><td><span class="tag warn">● Partial · 1 due</span></td><td>88.9%</td><td>Fee</td></tr>
+      <tr><td class="mono">GHS-2021-0120</td><td><b>Ananya Iyer</b></td><td>7</td><td>Mohan Iyer</td><td><span class="tag ok">● Paid in full</span></td><td>97.4%</td><td>—</td></tr>
+      <tr><td class="mono">GHS-2021-0121</td><td><b>Dev Patel</b></td><td>8</td><td>Neha Patel</td><td><span class="tag bad">● Overdue · 1 due</span></td><td>79.3%</td><td>Fee · Att.</td></tr>
+    </tbody>
+  </table>
+  <div class="cols-2">
+    <div class="panel"><h3>RIYA SINGH — GHS-2021-0114 · 8-A / ROLL 1</h3>
+      <dl class="kv">
+        <div><dt>DOB</dt><dd>12 Mar 2013</dd></div>
+        <div><dt>Guardian</dt><dd>Rajesh Singh · +91 98765 00001 · rajesh.singh@example.in</dd></div>
+        <div><dt>Address</dt><dd>42 Palm Court, Indiranagar, Bengaluru 560038</dd></div>
+        <div><dt>Transport</dt><dd>Bus Route 7 · Palm Court · pickup 07:35</dd></div>
+        <div><dt>Hostel</dt><dd>Day scholar — no allocation</dd></div>
+        <div><dt>Health note</dt><dd>Mild dust allergy · inhaler in school clinic</dd></div>
+      </dl></div>
+    <div class="panel"><h3>HALF YEARLY — TERM 1 · 520 / 600 · 86.7% · GRADE A · RANK 3 / 24</h3>
+      <ul class="bars">
+        <li><span>Mathematics</span><span class="bar"><i style="--w:92%"></i></span><b>92</b></li>
+        <li><span>Computer Science</span><span class="bar"><i style="--w:90%"></i></span><b>90</b></li>
+        <li><span>English</span><span class="bar"><i style="--w:88%"></i></span><b>88</b></li>
+        <li><span>Science</span><span class="bar"><i style="--w:85%"></i></span><b>85</b></li>
+        <li><span>Social Science</span><span class="bar"><i style="--w:84%"></i></span><b>84</b></li>
+        <li><span>Hindi</span><span class="bar"><i style="--w:81%"></i></span><b>81</b></li>
+      </ul></div>
+  </div>
+</section>
+
+<!-- 04 ATTENDANCE -->
+<section class="screen" id="s-attendance" aria-labelledby="h-attendance">
+  <header class="screen-head"><span class="screen-no">04</span><h2 id="h-attendance">Attendance — live board</h2><span class="screen-note">8-A · Mon 07 Dec 2026 · Marked by Anita Sharma · <kbd>m</kbd> mark all</span></header>
+  <div class="stat-grid">
+    <div class="stat"><span class="stat-label">PRESENT</span><b>21</b><span>of 24 · 87.5% today</span></div>
+    <div class="stat"><span class="stat-label">ABSENT</span><b>2</b><span>Kabir Das · Dev Patel</span></div>
+    <div class="stat"><span class="stat-label">LEAVE</span><b>1</b><span>Sana Sheikh · medical</span></div>
+    <div class="stat"><span class="stat-label">TERM 2 AVG</span><b>92.4%</b><span>class 8-A</span></div>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Period</th><th>Time</th><th>Present</th><th>Delta</th><th>Note</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td>08:00–08:45</td><td>21 / 24</td><td>—</td><td>—</td><td><span class="tag ok">● Marked</span></td></tr>
+      <tr><td>P2</td><td>08:45–09:30</td><td>21 / 24</td><td>—</td><td>—</td><td><span class="tag ok">● Marked</span></td></tr>
+      <tr class="syncing"><td>P3</td><td>09:30–10:15</td><td>20 / 24</td><td>−1</td><td>Vikram Rao left early (dental)</td><td><span class="tag warn">◌ Syncing…</span></td></tr>
+      <tr><td>P4</td><td>10:30–11:15</td><td>21 / 24</td><td>—</td><td>—</td><td><span class="tag ok">● Marked</span></td></tr>
+      <tr><td>P5</td><td>11:15–12:00</td><td>21 / 24</td><td>—</td><td>—</td><td><span class="tag ok">● Marked</span></td></tr>
+      <tr><td>P6</td><td>12:00–12:45</td><td>21 / 24</td><td>—</td><td>—</td><td><span class="tag ok">● Marked</span></td></tr>
+    </tbody>
+  </table>
+  <p class="state-loading" role="status">◌ Period 3 sync in progress — last confirmed copy shown; the row updates when the network returns.</p>
+</section>
+
+<!-- 05 TIMETABLE -->
+<section class="screen" id="s-timetable" aria-labelledby="h-timetable">
+  <header class="screen-head"><span class="screen-no">05</span><h2 id="h-timetable">Timetable — 8-A</h2><span class="screen-note">Mon 07 Dec 2026 · 08:00–15:00 · Break 10:15–10:30</span></header>
+  <table class="data-table">
+    <thead><tr><th>Period</th><th>Time</th><th>Subject</th><th>Teacher</th><th>Room</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr class="now"><td>1</td><td>08:00–08:45</td><td><b>Mathematics</b></td><td>Anita Sharma</td><td>8-A</td><td><span class="tag ok">● Now</span></td></tr>
+      <tr><td>2</td><td>08:45–09:30</td><td><b>English</b></td><td>David Thomas</td><td>8-A</td><td>—</td></tr>
+      <tr><td>3</td><td>09:30–10:15</td><td><b>Science</b></td><td>Farah Khan</td><td>Lab 2</td><td>—</td></tr>
+      <tr class="break"><td>—</td><td>10:15–10:30</td><td>Break</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>4</td><td>10:30–11:15</td><td><b>Social Science</b></td><td>Rekha Menon</td><td>8-A</td><td>Next</td></tr>
+      <tr><td>5</td><td>11:15–12:00</td><td><b>Hindi</b></td><td>Sunita Verma</td><td>8-A</td><td>—</td></tr>
+      <tr><td>6</td><td>12:00–12:45</td><td><b>Computer Science</b></td><td>Arvind Nair</td><td>Comp Lab 1</td><td>—</td></tr>
+      <tr class="break"><td>—</td><td>12:45–13:30</td><td>Lunch</td><td>—</td><td>—</td><td>—</td></tr>
+      <tr><td>7</td><td>13:30–14:15</td><td><b>Physical Education</b></td><td>Ravi Kumar</td><td>Field</td><td>—</td></tr>
+      <tr><td>8</td><td>14:15–15:00</td><td><b>Art</b></td><td>Meena Joshi</td><td>Art Room</td><td>—</td></tr>
+    </tbody>
+  </table>
+  <p class="state-empty">○ Class 9-C has no timetable published for next week yet. Empty is correct data here, not a missing page.</p>
+</section>
+
+<!-- 06 FEES -->
+<section class="screen" id="s-fees" aria-labelledby="h-fees">
+  <header class="screen-head"><span class="screen-no">06</span><h2 id="h-fees">Fees / Payment status — Riya Singh</h2><span class="screen-note">2026–27 · Annual total ₹70,500 · Tuition 48,000 · Transport 12,000 · Lab 6,000 · Activity 4,500</span></header>
+  <div class="stat-grid">
+    <div class="stat"><span class="stat-label">PAID SO FAR</span><b>₹52,875</b><span>3 of 4 instalments</span></div>
+    <div class="stat"><span class="stat-label">BALANCE DUE</span><b>₹17,625</b><span>Q4 · due 10 Jan 2027</span></div>
+    <div class="stat"><span class="stat-label">STATUS</span><b>On track</b><span>no overdue instalment</span></div>
+    <div class="stat"><span class="stat-label">SCHOOL COLLECTION</span><b>85.3%</b><span>₹1,84,20,000 of ₹2,16,00,000</span></div>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Instalment</th><th>Amount</th><th>Due</th><th>Paid on</th><th>Method</th><th>Receipt</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Q1</td><td>₹17,625</td><td>10 Apr 2026</td><td>05 Apr 2026</td><td>UPI</td><td class="mono">REC-2026-1042</td><td><span class="tag ok">● Paid</span></td></tr>
+      <tr><td>Q2</td><td>₹17,625</td><td>10 Jul 2026</td><td>08 Jul 2026</td><td>UPI</td><td class="mono">REC-2026-2088</td><td><span class="tag ok">● Paid</span></td></tr>
+      <tr><td>Q3</td><td>₹17,625</td><td>10 Oct 2026</td><td>06 Oct 2026</td><td>Card</td><td class="mono">REC-2026-3310</td><td><span class="tag ok">● Paid</span></td></tr>
+      <tr class="due"><td>Q4</td><td>₹17,625</td><td>10 Jan 2027</td><td>—</td><td>—</td><td>—</td><td><span class="tag warn">● Due 10 Jan 2027</span></td></tr>
+    </tbody>
+  </table>
+  <p class="state-success">✓ Q3 payment confirmed 06 Oct 2026 — receipt REC-2026-3310 issued.</p>
+  <p class="state-error">✕ 05 Dec: one payment attempt failed (gateway timeout). No money debited, no receipt issued. Retry succeeded.</p>
+</section>
+
+<!-- 07 ANALYTICS -->
+<section class="screen" id="s-analytics" aria-labelledby="h-analytics">
+  <header class="screen-head"><span class="screen-no">07</span><h2 id="h-analytics">Analytics / Reporting</h2><span class="screen-note">Term 2 · whole school · Half Yearly published 05 Dec 2026</span></header>
+  <div class="stat-grid">
+    <div class="stat"><span class="stat-label">ATTENDANCE AVG</span><b>93.1%</b><span>target 95% · lowest 9-C 88.4%</span></div>
+    <div class="stat"><span class="stat-label">FEE COLLECTION</span><b>85.3%</b><span>target 90% · overdue ₹31,80,000</span></div>
+    <div class="stat"><span class="stat-label">HALF YEARLY AVG</span><b>78.6%</b><span>top class 10-A · 84.2%</span></div>
+    <div class="stat"><span class="stat-label">ADMISSIONS</span><b>28</b><span>admitted of 41 · 96 enquiries</span></div>
+  </div>
+  <div class="cols-3">
+    <div class="panel"><h3>ATTENDANCE BY CLASS — LOWEST 5</h3>
+      <ul class="bars">
+        <li><span>9-C</span><span class="bar"><i style="--w:88.4%"></i></span><b>88.4%</b></li>
+        <li><span>9-A</span><span class="bar"><i style="--w:90.2%"></i></span><b>90.2%</b></li>
+        <li><span>8-B</span><span class="bar"><i style="--w:91.0%"></i></span><b>91.0%</b></li>
+        <li><span>10-C</span><span class="bar"><i style="--w:91.6%"></i></span><b>91.6%</b></li>
+        <li><span>8-A</span><span class="bar"><i style="--w:92.4%"></i></span><b>92.4%</b></li>
+      </ul></div>
+    <div class="panel"><h3>OPERATIONS</h3>
+      <dl class="kv">
+        <div><dt>Transport</dt><dd>18 buses · 612 riders · 2 delayed (7, 11)</dd></div>
+        <div><dt>Library</dt><dd>4,210 issued · 38 overdue</dd></div>
+        <div><dt>Admissions</dt><dd>96 enquiries · 41 applications · 28 admitted</dd></div>
+      </dl></div>
+    <div class="panel"><h3>REPORTS</h3>
+      <ol class="alerts">
+        <li><span class="sev ok">CSV</span> Term 2 attendance report — ready · 07 Dec</li>
+        <li><span class="sev ok">CSV</span> Fee collection report — ready · 07 Dec</li>
+        <li><span class="sev ok">PDF</span> Half Yearly results — published 05 Dec · 1,248 students</li>
+      </ol></div>
+  </div>
+</section>
+
+<!-- 08 AUDIT -->
+<section class="screen" id="s-audit" aria-labelledby="h-audit">
+  <header class="screen-head"><span class="screen-no">08</span><h2 id="h-audit">Audit / System health</h2><span class="screen-note">Snapshot 07 Dec 2026 · 09:00 IST · <kbd>h</kbd> health</span></header>
+  <div class="stat-grid">
+    <div class="stat"><span class="stat-label">API UPTIME 30D</span><b>99.92%</b><span>last incident 18 Nov · 11 min · gateway restart</span></div>
+    <div class="stat"><span class="stat-label">ACTIVE SESSIONS</span><b>312</b><span>failed logins 24 h: 17 · lockouts 0</span></div>
+    <div class="stat"><span class="stat-label">OUTBOX</span><b>0 pending</b><span>3 delivered in the last hour</span></div>
+    <div class="stat"><span class="stat-label">LAST BACKUP</span><b>03:00</b><span>07 Dec 2026 · 42 MB · 39 tables</span></div>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>Channel</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">09:02</td><td>Meera Krishnan</td><td>Viewed fee receipt REC-2026-3310</td><td>Web</td></tr>
+      <tr><td class="mono">08:57</td><td>Anita Sharma</td><td>Marked attendance, class 8-A</td><td>Web</td></tr>
+      <tr><td class="mono">08:41</td><td>Rekha Menon</td><td>Timetable change: 8-B Science moved to Lab 1</td><td>Web</td></tr>
+      <tr><td class="mono">08:12</td><td>Rajesh Singh (parent)</td><td>Paid Q3 instalment, receipt REC-2026-3310</td><td>App</td></tr>
+    </tbody>
+  </table>
+  <p class="state-denied">⊘ Permission denied example: a parent account opening this audit log sees this message instead of the table. Admin role required.</p>
+</section>
+
+<!-- 09 STATES -->
+<section class="screen" id="s-states" aria-labelledby="h-states">
+  <header class="screen-head"><span class="screen-no">09</span><h2 id="h-states">States catalogue</h2><span class="screen-note">Every state, in one place</span></header>
+  <div class="cols-3">
+    <div class="panel"><h3>EMPTY</h3><p>Class 9-C has no timetable published for next week yet. No library fines for Riya Singh (0 overdue books).</p></div>
+    <div class="panel"><h3>LOADING</h3><p class="state-loading" role="status">◌ Attendance sync in progress after period 3 was marked. Last confirmed copy shown.</p></div>
+    <div class="panel"><h3>ERROR</h3><p class="state-error">✕ Fee payment failed 05 Dec (gateway timeout). No money debited, no receipt issued. Retry succeeded.</p></div>
+    <div class="panel"><h3>PERMISSION DENIED</h3><p class="state-denied">⊘ A parent account cannot open the admin audit log. Admin role required.</p></div>
+    <div class="panel"><h3>OFFLINE</h3><p class="state-offline">◐ No network on the school bus. Cached timetable and attendance visible; fee payment disabled until reconnect.</p></div>
+    <div class="panel"><h3>SUCCESS</h3><p class="state-success">✓ Q3 fee payment confirmed. Receipt REC-2026-3310 issued 06 Oct 2026.</p></div>
+  </div>
+  <p class="states-note">Accessibility: monospace tabular figures throughout; status is text plus dot, never colour alone; focus is a 2px outline; reduced motion stops the sync spinner and all transitions; breakpoints 1440 / 820 / 390. Keyboard: / searches, g d / g f jump, ? lists shortcuts.</p>
+</section>
+</main>
+</div>
+<footer class="colophon"><p>Direction 06 — Data Command Center. Data: <code>../_shared/SAMPLE_DATA.md</code> (Greenwood High, Riya Singh 8-A). No external fonts, no CDN, no network at view time. System font stack only.</p></footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  var toggle = document.getElementById('theme-toggle');
+  var motion = document.getElementById('motion-toggle');
+  toggle.addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') !== 'dark';
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    toggle.setAttribute('aria-pressed', String(dark));
+    toggle.textContent = 'Dark mode: ' + (dark ? 'on' : 'off');
+  });
+  motion.addEventListener('change', function () {
+    root.classList.toggle('reduce-motion', motion.checked);
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+      var q = document.querySelector('input[type="search"]');
+      if (q) { e.preventDefault(); q.focus(); q.select(); }
+    }
+  });
+})();
+</script>
+</body>
+</html>

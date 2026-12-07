@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 Color-Coded Academic Atlas — Greenwood High</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-rule"><span>GREENWOOD HIGH SCHOOL</span><span>UI EXPLORATION 08 / 15</span><span>2026–27 · TERM 2</span></div>
+  <div class="masthead-main">
+    <h1>Color-Coded<br>Academic Atlas</h1>
+    <p class="lede">Every entity owns a colour. Schools, departments, courses,
+      grades, terms, and student states are recognisable at a glance, before
+      a single word is read.</p>
+    <div class="masthead-controls">
+      <button id="theme-toggle" type="button" aria-pressed="false">Dark mode: off</button>
+      <label class="motion-toggle"><input type="checkbox" id="motion-toggle"> Reduce motion</label>
+    </div>
+  </div>
+  <nav class="atlas-key" aria-label="Colour key">
+    <span class="key-title">Atlas key</span>
+    <span class="chip c-maths">Mathematics</span>
+    <span class="chip c-english">English</span>
+    <span class="chip c-science">Science</span>
+    <span class="chip c-social">Social Science</span>
+    <span class="chip c-hindi">Hindi</span>
+    <span class="chip c-cs">Computer Science</span>
+    <span class="chip c-pe">Physical Education</span>
+    <span class="chip c-art">Art</span>
+    <span class="chip c-term1">Term 1</span>
+    <span class="chip c-term2">Term 2</span>
+    <span class="chip c-paid">Paid</span>
+    <span class="chip c-partial">Partial</span>
+    <span class="chip c-overdue">Overdue</span>
+  </nav>
+  <nav class="screen-nav" aria-label="Screens">
+    <a href="#s-login">01 Login</a>
+    <a href="#s-overview">02 Admin overview</a>
+    <a href="#s-students">03 Students</a>
+    <a href="#s-attendance">04 Attendance</a>
+    <a href="#s-timetable">05 Timetable</a>
+    <a href="#s-fees">06 Fees</a>
+    <a href="#s-analytics">07 Analytics</a>
+    <a href="#s-audit">08 Audit / Health</a>
+    <a href="#s-states">09 States</a>
+  </nav>
+</header>
+
+<main>
+<!-- 01 LOGIN -->
+<section class="screen" id="s-login" aria-labelledby="h-login">
+  <header class="screen-head"><span class="screen-no">01</span><h2 id="h-login">Login / Session entry</h2><span class="screen-note">Admin sign-in · Greenwood High</span></header>
+  <div class="login-grid">
+    <div class="login-brand">
+      <p class="brand-mark"><span class="dot dot-green"></span><span class="dot dot-violet"></span><span class="dot dot-teal"></span> GHS</p>
+      <p class="brand-name">Greenwood High School<br><span>Main Campus · Bengaluru</span></p>
+      <p class="brand-line">Academic year 2026–27 · <span class="chip c-term2">Term 2</span></p>
+      <p class="brand-line">Every colour in this prototype means one thing. The key above the
+        navigation is the legend for the whole school.</p>
+    </div>
+    <form class="login-form" action="#s-overview" method="get">
+      <label>Work email
+        <input type="email" value="meera.krishnan@greenwoodhigh.edu.in" required>
+      </label>
+      <label>Password
+        <input type="password" value="correct-horse-battery" required>
+      </label>
+      <p class="form-meta">Signed in as Meera Krishnan, Institution Admin.<br>Last login 07 Dec 2026, 08:42 IST.</p>
+      <button class="btn-primary" type="submit">Sign in →</button>
+      <p class="form-links"><a href="#s-login">Forgot password</a> · <a href="#s-login">Single sign-on</a></p>
+    </form>
+    <div class="login-side">
+      <h3>Session</h3>
+      <dl class="kv">
+        <div><dt>Active sessions</dt><dd>312</dd></div>
+        <div><dt>Failed logins (24 h)</dt><dd><span class="chip c-overdue">17</span></dd></div>
+        <div><dt>Lockouts</dt><dd><span class="chip c-paid">0</span></dd></div>
+      </dl>
+      <p class="state-success">✓ Session valid until 15:00 IST. No action needed.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 02 ADMIN OVERVIEW -->
+<section class="screen" id="s-overview" aria-labelledby="h-overview">
+  <header class="screen-head"><span class="screen-no">02</span><h2 id="h-overview">Admin overview</h2><span class="screen-note">Monday 07 Dec 2026 · 09:00 IST</span></header>
+  <div class="stat-row">
+    <div class="stat stat-students"><span class="stat-label">Students</span><span class="stat-value">1,248</span><span class="stat-sub">32 sections · Nursery–12</span></div>
+    <div class="stat stat-attend"><span class="stat-label">Present today</span><span class="stat-value">1,162</span><span class="stat-sub">93.1% · target 95%</span></div>
+    <div class="stat stat-fees"><span class="stat-label">Fees collected (Term 2)</span><span class="stat-value">₹1,84,20,000</span><span class="stat-sub">85.3% of ₹2,16,00,000 billed</span></div>
+    <div class="stat stat-overdue"><span class="stat-label">Overdue accounts</span><span class="stat-value">214</span><span class="stat-sub">₹31,80,000 outstanding</span></div>
+  </div>
+  <div class="overview-grid">
+    <div class="panel">
+      <h3>Attendance this week — colour is the verdict</h3>
+      <ul class="bar-list">
+        <li><span>Mon 30 Nov</span><span class="bar"><i class="fill-amber" style="--w:91.7%"></i></span><b>91.7%</b></li>
+        <li><span>Tue 01 Dec</span><span class="bar"><i class="fill-green" style="--w:95.8%"></i></span><b>95.8%</b></li>
+        <li><span>Wed 02 Dec</span><span class="bar"><i class="fill-red" style="--w:87.5%"></i></span><b>87.5%</b></li>
+        <li><span>Thu 03 Dec</span><span class="bar"><i class="fill-green" style="--w:95.8%"></i></span><b>95.8%</b></li>
+        <li><span>Fri 04 Dec</span><span class="bar"><i class="fill-amber" style="--w:91.7%"></i></span><b>91.7%</b></li>
+        <li><span>Sat 05 Dec</span><span class="bar"><i class="fill-green" style="--w:100%"></i></span><b>100%</b></li>
+      </ul>
+      <p class="legend-note">Green ≥ 95% · Amber 90–95% · Red &lt; 90%. The bar colour, not the number, is the first thing read.</p>
+    </div>
+    <div class="panel">
+      <h3>Needs attention</h3>
+      <ol class="attention">
+        <li><span class="chip c-overdue">Class 9-C</span> — attendance 88.4%, lowest in school. <span>3 days below 90%</span></li>
+        <li><span class="chip c-partial">Bus Route 7</span> — delayed 15 min today. <span>612 riders affected</span></li>
+        <li><span class="chip c-overdue">214 fee accounts overdue</span> — ₹31,80,000. <span>Reminders due 08 Dec</span></li>
+        <li><span class="chip c-term2">Class 9-C timetable</span> — next week not yet published. <span>Empty state</span></li>
+      </ol>
+    </div>
+    <div class="panel">
+      <h3>Today — 8-A snapshot</h3>
+      <dl class="kv">
+        <div><dt>Present</dt><dd><span class="dot dot-green"></span> 21 / 24</dd></div>
+        <div><dt>Absent</dt><dd><span class="dot dot-red"></span> Kabir Das, Dev Patel</dd></div>
+        <div><dt>Leave</dt><dd><span class="dot dot-amber"></span> Sana Sheikh (medical)</dd></div>
+        <div><dt>Next period</dt><dd><span class="chip c-social">P4 Social Science</span> · 10:30</dd></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<!-- 03 STUDENTS -->
+<section class="screen" id="s-students" aria-labelledby="h-students">
+  <header class="screen-head"><span class="screen-no">03</span><h2 id="h-students">Student directory / detail</h2><span class="screen-note">Class 8-A · 24 students · Teacher Anita Sharma</span></header>
+  <div class="directory-tools">
+    <label>Search <input type="search" value="Riya" aria-label="Search students"></label>
+    <span class="filter">Section: 8-A</span><span class="filter">Fee: all</span><span class="filter">Sort: Roll no.</span>
+    <span class="filter">State: <span class="dot dot-green"></span> present <span class="dot dot-red"></span> absent <span class="dot dot-amber"></span> leave</span>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>State</th><th>Adm. no.</th><th>Name</th><th>Roll</th><th>Guardian</th><th>Fee status</th><th>Attendance</th></tr></thead>
+    <tbody>
+      <tr class="selected"><td><span class="dot dot-green" title="Present"></span></td><td>GHS-2021-0114</td><td>Riya Singh</td><td>1</td><td>Rajesh Singh</td><td><span class="chip c-paid">Paid in full</span></td><td>96.2%</td></tr>
+      <tr><td><span class="dot dot-green" title="Present"></span></td><td>GHS-2021-0115</td><td>Arjun Mehta</td><td>2</td><td>Kavita Mehta</td><td><span class="chip c-partial">Partial · 1 due</span></td><td>91.8%</td></tr>
+      <tr><td><span class="dot dot-green" title="Present"></span></td><td>GHS-2021-0116</td><td>Priya Nair</td><td>3</td><td>Suresh Nair</td><td><span class="chip c-paid">Paid in full</span></td><td>98.1%</td></tr>
+      <tr><td><span class="dot dot-red" title="Absent"></span></td><td>GHS-2021-0117</td><td>Kabir Das</td><td>4</td><td>Anil Das</td><td><span class="chip c-overdue">Overdue · 2 due</span></td><td>84.6%</td></tr>
+      <tr><td><span class="dot dot-amber" title="On leave"></span></td><td>GHS-2021-0118</td><td>Sana Sheikh</td><td>5</td><td>Imran Sheikh</td><td><span class="chip c-paid">Paid in full</span></td><td>93.5%</td></tr>
+      <tr><td><span class="dot dot-green" title="Present"></span></td><td>GHS-2021-0119</td><td>Vikram Rao</td><td>6</td><td>Lakshmi Rao</td><td><span class="chip c-partial">Partial · 1 due</span></td><td>88.9%</td></tr>
+      <tr><td><span class="dot dot-green" title="Present"></span></td><td>GHS-2021-0120</td><td>Ananya Iyer</td><td>7</td><td>Mohan Iyer</td><td><span class="chip c-paid">Paid in full</span></td><td>97.4%</td></tr>
+      <tr><td><span class="dot dot-red" title="Absent"></span></td><td>GHS-2021-0121</td><td>Dev Patel</td><td>8</td><td>Neha Patel</td><td><span class="chip c-overdue">Overdue · 1 due</span></td><td>79.3%</td></tr>
+    </tbody>
+  </table>
+  <p class="table-foot">Showing 8 of 24 students in 8-A. <a href="#s-students">View all 24 →</a></p>
+  <div class="detail-grid">
+    <div class="panel">
+      <h3>Riya Singh — GHS-2021-0114 <span class="chip c-paid">Paid in full</span></h3>
+      <dl class="kv">
+        <div><dt>Class / Roll</dt><dd>8-A / 1</dd></div>
+        <div><dt>Date of birth</dt><dd>12 Mar 2013</dd></div>
+        <div><dt>Guardian</dt><dd>Rajesh Singh · +91 98765 00001</dd></div>
+        <div><dt>Address</dt><dd>42 Palm Court, Indiranagar, Bengaluru 560038</dd></div>
+        <div><dt>Transport</dt><dd>Bus Route 7 · stop Palm Court · pickup 07:35</dd></div>
+        <div><dt>Hostel</dt><dd>Day scholar — no allocation</dd></div>
+        <div><dt>Health note</dt><dd>Mild dust allergy · inhaler in school clinic</dd></div>
+      </dl>
+    </div>
+    <div class="panel">
+      <h3>Half Yearly results — <span class="chip c-term1">Term 1</span></h3>
+      <ul class="bar-list">
+        <li><span class="chip c-maths">Mathematics</span><span class="bar"><i class="fill-maths" style="--w:92%"></i></span><b>92</b></li>
+        <li><span class="chip c-cs">Computer Science</span><span class="bar"><i class="fill-cs" style="--w:90%"></i></span><b>90</b></li>
+        <li><span class="chip c-english">English</span><span class="bar"><i class="fill-english" style="--w:88%"></i></span><b>88</b></li>
+        <li><span class="chip c-science">Science</span><span class="bar"><i class="fill-science" style="--w:85%"></i></span><b>85</b></li>
+        <li><span class="chip c-social">Social Science</span><span class="bar"><i class="fill-social" style="--w:84%"></i></span><b>84</b></li>
+        <li><span class="chip c-hindi">Hindi</span><span class="bar"><i class="fill-hindi" style="--w:81%"></i></span><b>81</b></li>
+      </ul>
+      <p class="result-total">Total 520 / 600 · 86.7% · <span class="chip c-grade-a">Grade A</span> · Rank 3 of 24</p>
+    </div>
+  </div>
+</section>
+
+<!-- 04 ATTENDANCE -->
+<section class="screen" id="s-attendance" aria-labelledby="h-attendance">
+  <header class="screen-head"><span class="screen-no">04</span><h2 id="h-attendance">Attendance</h2><span class="screen-note">Class 8-A · Monday 07 Dec 2026 · Marked by Anita Sharma</span></header>
+  <div class="stat-row">
+    <div class="stat stat-attend"><span class="stat-label">Present</span><span class="stat-value">21</span><span class="stat-sub">of 24</span></div>
+    <div class="stat stat-overdue"><span class="stat-label">Absent</span><span class="stat-value">2</span><span class="stat-sub">Kabir Das · Dev Patel</span></div>
+    <div class="stat stat-partial"><span class="stat-label">Leave</span><span class="stat-value">1</span><span class="stat-sub">Sana Sheikh · medical</span></div>
+    <div class="stat"><span class="stat-label">Term 2 average</span><span class="stat-value">92.4%</span><span class="stat-sub">class 8-A</span></div>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Period</th><th>Subject</th><th>Time</th><th>Present</th><th>Note</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>P1</td><td><span class="chip c-maths">Mathematics</span></td><td>08:00–08:45</td><td>21 / 24</td><td>—</td><td><span class="dot dot-green"></span> Marked</td></tr>
+      <tr><td>P2</td><td><span class="chip c-english">English</span></td><td>08:45–09:30</td><td>21 / 24</td><td>—</td><td><span class="dot dot-green"></span> Marked</td></tr>
+      <tr><td>P3</td><td><span class="chip c-science">Science</span></td><td>09:30–10:15</td><td>20 / 24</td><td>Vikram Rao left early (dental)</td><td><span class="dot dot-amber"></span> Syncing…</td></tr>
+      <tr><td>P4</td><td><span class="chip c-social">Social Science</span></td><td>10:30–11:15</td><td>21 / 24</td><td>—</td><td><span class="dot dot-green"></span> Marked</td></tr>
+      <tr><td>P5</td><td><span class="chip c-hindi">Hindi</span></td><td>11:15–12:00</td><td>21 / 24</td><td>—</td><td><span class="dot dot-green"></span> Marked</td></tr>
+      <tr><td>P6</td><td><span class="chip c-cs">Computer Science</span></td><td>12:00–12:45</td><td>21 / 24</td><td>—</td><td><span class="dot dot-green"></span> Marked</td></tr>
+    </tbody>
+  </table>
+  <div class="panel heat-panel">
+    <h3>Week heatmap — 30 Nov to 05 Dec (Term 2)</h3>
+    <div class="heatmap" role="img" aria-label="Attendance heatmap: Monday 91.7 percent, Tuesday 95.8, Wednesday 87.5, Thursday 95.8, Friday 91.7, Saturday 100 percent">
+      <span class="heat heat-amber">Mon<br><b>91.7%</b></span>
+      <span class="heat heat-green">Tue<br><b>95.8%</b></span>
+      <span class="heat heat-red">Wed<br><b>87.5%</b></span>
+      <span class="heat heat-green">Thu<br><b>95.8%</b></span>
+      <span class="heat heat-amber">Fri<br><b>91.7%</b></span>
+      <span class="heat heat-green">Sat<br><b>100%</b></span>
+    </div>
+    <p class="legend-note">Heat colour follows the same thresholds as the bars above: green ≥ 95%, amber 90–95%, red &lt; 90%.</p>
+  </div>
+  <p class="state-loading" role="status">⟳ Period 3 sync in progress — attendance will confirm when the network returns.</p>
+</section>
+
+<!-- 05 TIMETABLE -->
+<section class="screen" id="s-timetable" aria-labelledby="h-timetable">
+  <header class="screen-head"><span class="screen-no">05</span><h2 id="h-timetable">Timetable</h2><span class="screen-note">Class 8-A · Monday 07 Dec 2026 · 08:00–15:00</span></header>
+  <div class="timetable-grid">
+    <div class="tt-row tt-maths tt-now"><span class="tt-period">P1</span><span class="tt-time">08:00–08:45</span><b>Mathematics</b><span>Anita Sharma</span><span>8-A</span><span class="tt-now-tag">NOW</span></div>
+    <div class="tt-row tt-english"><span class="tt-period">P2</span><span class="tt-time">08:45–09:30</span><b>English</b><span>David Thomas</span><span>8-A</span><span></span></div>
+    <div class="tt-row tt-science"><span class="tt-period">P3</span><span class="tt-time">09:30–10:15</span><b>Science</b><span>Farah Khan</span><span>Lab 2</span><span></span></div>
+    <div class="tt-row tt-break"><span class="tt-period">—</span><span class="tt-time">10:15–10:30</span><b>Break</b><span>—</span><span>—</span><span></span></div>
+    <div class="tt-row tt-social"><span class="tt-period">P4</span><span class="tt-time">10:30–11:15</span><b>Social Science</b><span>Rekha Menon</span><span>8-A</span><span></span></div>
+    <div class="tt-row tt-hindi"><span class="tt-period">P5</span><span class="tt-time">11:15–12:00</span><b>Hindi</b><span>Sunita Verma</span><span>8-A</span><span></span></div>
+    <div class="tt-row tt-cs"><span class="tt-period">P6</span><span class="tt-time">12:00–12:45</span><b>Computer Science</b><span>Arvind Nair</span><span>Comp Lab 1</span><span></span></div>
+    <div class="tt-row tt-break"><span class="tt-period">—</span><span class="tt-time">12:45–13:30</span><b>Lunch</b><span>—</span><span>—</span><span></span></div>
+    <div class="tt-row tt-pe"><span class="tt-period">P7</span><span class="tt-time">13:30–14:15</span><b>Physical Education</b><span>Ravi Kumar</span><span>Field</span><span></span></div>
+    <div class="tt-row tt-art"><span class="tt-period">P8</span><span class="tt-time">14:15–15:00</span><b>Art</b><span>Meena Joshi</span><span>Art Room</span><span></span></div>
+  </div>
+  <p class="legend-note">Each subject keeps its colour everywhere in the school: timetable, results bars, chat, and the mobile app. The left edge of a row is the subject.</p>
+  <p class="state-empty">○ Class 9-C has no timetable published for next week yet. Nothing to show here is correct data, not a missing page.</p>
+</section>
+
+<!-- 06 FEES -->
+<section class="screen" id="s-fees" aria-labelledby="h-fees">
+  <header class="screen-head"><span class="screen-no">06</span><h2 id="h-fees">Fees / Payment status</h2><span class="screen-note">Riya Singh · Academic year 2026–27 · Annual total ₹70,500</span></header>
+  <div class="stat-row">
+    <div class="stat stat-fees"><span class="stat-label">Paid so far</span><span class="stat-value">₹52,875</span><span class="stat-sub">3 of 4 instalments</span></div>
+    <div class="stat stat-partial"><span class="stat-label">Balance due</span><span class="stat-value">₹17,625</span><span class="stat-sub">Q4 · due 10 Jan 2027</span></div>
+    <div class="stat"><span class="stat-label">Status</span><span class="stat-value">On track</span><span class="stat-sub">no overdue instalment</span></div>
+    <div class="stat stat-fees"><span class="stat-label">School collection</span><span class="stat-value">85.3%</span><span class="stat-sub">₹1,84,20,000 of ₹2,16,00,000</span></div>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Instalment</th><th>Amount</th><th>Due</th><th>Paid on</th><th>Method</th><th>Receipt</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Q1</td><td>₹17,625</td><td>10 Apr 2026</td><td>05 Apr 2026</td><td>UPI</td><td>REC-2026-1042</td><td><span class="chip c-paid">Paid</span></td></tr>
+      <tr><td>Q2</td><td>₹17,625</td><td>10 Jul 2026</td><td>08 Jul 2026</td><td>UPI</td><td>REC-2026-2088</td><td><span class="chip c-paid">Paid</span></td></tr>
+      <tr><td>Q3</td><td>₹17,625</td><td>10 Oct 2026</td><td>06 Oct 2026</td><td>Card</td><td>REC-2026-3310</td><td><span class="chip c-paid">Paid</span></td></tr>
+      <tr><td>Q4</td><td>₹17,625</td><td>10 Jan 2027</td><td>—</td><td>—</td><td>—</td><td><span class="chip c-partial">Due 10 Jan 2027</span></td></tr>
+    </tbody>
+  </table>
+  <p class="legend-note">Fee breakdown — Tuition ₹48,000 · Transport ₹12,000 · Lab ₹6,000 · Activity ₹4,500. Colour carries the state; the same three chips appear in the directory, the parent app, and every reminder.</p>
+  <p class="state-success">✓ Q3 payment confirmed 06 Oct 2026 — receipt REC-2026-3310 issued. A payment attempt on 05 Dec failed once (gateway timeout, money not debited); the retry succeeded.</p>
+  <p class="state-error">✕ Example error state: if a payment fails, no receipt is issued and the balance stays unchanged until a successful retry.</p>
+</section>
+
+<!-- 07 ANALYTICS -->
+<section class="screen" id="s-analytics" aria-labelledby="h-analytics">
+  <header class="screen-head"><span class="screen-no">07</span><h2 id="h-analytics">Analytics / Reporting</h2><span class="screen-note">Term 2 · whole school · Half Yearly published 05 Dec 2026</span></header>
+  <div class="stat-row">
+    <div class="stat stat-attend"><span class="stat-label">Attendance avg</span><span class="stat-value">93.1%</span><span class="stat-sub">target 95% · lowest 9-C 88.4%</span></div>
+    <div class="stat stat-fees"><span class="stat-label">Fee collection</span><span class="stat-value">85.3%</span><span class="stat-sub">target 90% · overdue ₹31,80,000</span></div>
+    <div class="stat"><span class="stat-label">Half Yearly avg</span><span class="stat-value">78.6%</span><span class="stat-sub">top class 10-A · 84.2%</span></div>
+    <div class="stat"><span class="stat-label">Admissions</span><span class="stat-value">28</span><span class="stat-sub">admitted of 41 applications · 96 enquiries</span></div>
+  </div>
+  <div class="overview-grid">
+    <div class="panel">
+      <h3>Attendance by class (lowest 5)</h3>
+      <ul class="bar-list">
+        <li><span>9-C</span><span class="bar"><i class="fill-red" style="--w:88.4%"></i></span><b>88.4%</b></li>
+        <li><span>9-A</span><span class="bar"><i class="fill-amber" style="--w:90.2%"></i></span><b>90.2%</b></li>
+        <li><span>8-B</span><span class="bar"><i class="fill-amber" style="--w:91.0%"></i></span><b>91.0%</b></li>
+        <li><span>10-C</span><span class="bar"><i class="fill-amber" style="--w:91.6%"></i></span><b>91.6%</b></li>
+        <li><span>8-A</span><span class="bar"><i class="fill-amber" style="--w:92.4%"></i></span><b>92.4%</b></li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3>Operations</h3>
+      <dl class="kv">
+        <div><dt>Transport</dt><dd>18 buses · 612 riders · <span class="chip c-partial">2 routes delayed (7, 11)</span></dd></div>
+        <div><dt>Library</dt><dd>4,210 issued this term · 38 overdue</dd></div>
+        <div><dt>Admissions</dt><dd><span class="chip c-term2">Term 2</span> · 96 enquiries · 41 applications · 28 admitted</dd></div>
+      </dl>
+    </div>
+    <div class="panel">
+      <h3>Reports</h3>
+      <ol class="attention">
+        <li><b>Term 2 attendance report</b> — ready. <span>CSV · 07 Dec 2026</span></li>
+        <li><b>Fee collection report</b> — ready. <span>CSV · 07 Dec 2026</span></li>
+        <li><b>Half Yearly results</b> — published 05 Dec. <span>PDF · 1,248 students</span></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- 08 AUDIT / HEALTH -->
+<section class="screen" id="s-audit" aria-labelledby="h-audit">
+  <header class="screen-head"><span class="screen-no">08</span><h2 id="h-audit">Audit / System health</h2><span class="screen-note">Snapshot 07 Dec 2026 · 09:00 IST</span></header>
+  <div class="stat-row">
+    <div class="stat"><span class="stat-label">API uptime (30 days)</span><span class="stat-value">99.92%</span><span class="stat-sub">last incident 18 Nov · 11 min</span></div>
+    <div class="stat"><span class="stat-label">Active sessions</span><span class="stat-value">312</span><span class="stat-sub">failed logins 24 h: 17</span></div>
+    <div class="stat"><span class="stat-label">Outbox</span><span class="stat-value">0 pending</span><span class="stat-sub">3 delivered in the last hour</span></div>
+    <div class="stat"><span class="stat-label">Last backup</span><span class="stat-value">03:00</span><span class="stat-sub">07 Dec 2026 · 42 MB · 39 tables</span></div>
+  </div>
+  <table class="data-table">
+    <thead><tr><th>Time</th><th>Actor</th><th>Event</th><th>Type</th></tr></thead>
+    <tbody>
+      <tr><td>09:02</td><td>Meera Krishnan</td><td>Viewed fee receipt REC-2026-3310</td><td><span class="chip c-fees">Finance</span></td></tr>
+      <tr><td>08:57</td><td>Anita Sharma</td><td>Marked attendance, class 8-A</td><td><span class="chip c-attend">Attendance</span></td></tr>
+      <tr><td>08:41</td><td>Rekha Menon</td><td>Timetable change: 8-B Science moved to Lab 1</td><td><span class="chip c-science">Academic</span></td></tr>
+      <tr><td>08:12</td><td>Rajesh Singh (parent)</td><td>Paid Q3 instalment, receipt REC-2026-3310</td><td><span class="chip c-fees">Finance</span></td></tr>
+    </tbody>
+  </table>
+  <p class="legend-note">Audit event types carry the same colours as their home screens: finance green, attendance teal, academic violet. Scanning the log by colour is faster than reading every row.</p>
+  <p class="state-denied">⊘ Permission denied example: a parent account opening this audit log sees this message instead of the table above. Admin role required.</p>
+</section>
+
+<!-- 09 STATES -->
+<section class="screen" id="s-states" aria-labelledby="h-states">
+  <header class="screen-head"><span class="screen-no">09</span><h2 id="h-states">States catalogue</h2><span class="screen-note">Every state a direction must show, in one place</span></header>
+  <div class="states-grid">
+    <div class="panel state-card"><h3>Empty</h3><p>Class 9-C has no timetable published for next week yet. No library fines for Riya Singh (0 overdue books).</p></div>
+    <div class="panel state-card"><h3>Loading</h3><p class="state-loading" role="status">⟳ Attendance sync in progress after period 3 was marked. Data shown is the last confirmed copy.</p></div>
+    <div class="panel state-card"><h3>Error</h3><p class="state-error">✕ Fee payment failed 05 Dec (gateway timeout). No money debited, no receipt issued. Retry succeeded.</p></div>
+    <div class="panel state-card"><h3>Permission denied</h3><p class="state-denied">⊘ A parent account cannot open the admin audit log. Admin role required.</p></div>
+    <div class="panel state-card"><h3>Offline</h3><p class="state-offline">◐ No network on the school bus. Cached timetable and attendance are visible; fee payment is disabled until reconnect.</p></div>
+    <div class="panel state-card"><h3>Success</h3><p class="state-success">✓ Q3 fee payment confirmed. Receipt REC-2026-3310 issued 06 Oct 2026.</p></div>
+  </div>
+  <p class="states-note">Accessibility: colour is never the only signal. Every chip and dot is paired with text (Paid, Overdue, Present, Absent), bars carry numbers, and the heatmap has a text equivalent. All text meets 4.5:1 contrast in both themes. Focus is a 2px solid outline. Reduced motion disables the loading spinner and all transitions. Breakpoints: 1440 desktop, 820 tablet, 390 mobile.</p>
+</section>
+</main>
+
+<footer class="colophon">
+  <p>Direction 08 — Color-Coded Academic Atlas. Data: <code>../_shared/SAMPLE_DATA.md</code> (Greenwood High, Riya Singh 8-A). No external fonts, no CDN, no network at view time. System font stack only.</p>
+</footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  var toggle = document.getElementById('theme-toggle');
+  var motion = document.getElementById('motion-toggle');
+  toggle.addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') !== 'dark';
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    toggle.setAttribute('aria-pressed', String(dark));
+    toggle.textContent = 'Dark mode: ' + (dark ? 'on' : 'off');
+  });
+  motion.addEventListener('change', function () {
+    root.classList.toggle('reduce-motion', motion.checked);
+  });
+})();
+</script>
+</body>
+</html>

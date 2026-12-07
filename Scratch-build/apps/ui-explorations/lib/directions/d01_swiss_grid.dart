@@ -143,7 +143,7 @@ class D01LoginScreen extends StatelessWidget {
           style: OutlinedButton.styleFrom(shape: const RoundedRectangleBorder(), padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16)),
         ),
         const SizedBox(height: 12),
-        const Text('✓ Last sign-in 07 Dec 2026, 08:42 IST. Session valid until 15:00 IST.', style: TextStyle(color: _ok)),
+        const Text('Last sign-in 07 Dec 2026, 08:42 IST. Session valid until 15:00 IST.', style: TextStyle(color: _ok)),
       ]),
     );
   }
@@ -222,7 +222,7 @@ class D01TimetableScreen extends StatelessWidget {
         const SizedBox(height: 12),
         const Text('Break 10:15–10:30 · Lunch 12:45–13:30 · School day 08:00–15:00.', style: TextStyle(color: _soft)),
         const SizedBox(height: 12),
-        const Text('○ Class 9-C has no timetable published for next week yet.', style: TextStyle(color: _soft)),
+        const Text('Class 9-C has no timetable published for next week yet.', style: TextStyle(color: _soft)),
       ]),
     );
   }
@@ -250,7 +250,7 @@ class D01AttendanceScreen extends StatelessWidget {
         const RuleRow(label: 'Fri 04 Dec', value: '91.7%'),
         const RuleRow(label: 'Sat 05 Dec', value: '100% (half day)'),
         const SizedBox(height: 12),
-        const Text('⟳ Period 3 sync in progress — last confirmed copy shown.', style: TextStyle(color: _soft)),
+        const Text('Period 3 sync in progress — last confirmed copy shown.', style: TextStyle(color: _soft)),
       ]),
     );
   }
@@ -273,7 +273,7 @@ class D01ResultsScreen extends StatelessWidget {
         const Divider(thickness: 3, color: _ink),
         ...SampleData.results.map((r) => RuleRow(label: r.$1, value: '${r.$2} / 100')),
         const SizedBox(height: 12),
-        const Text('○ No library fines for Riya Singh — 0 overdue books.', style: TextStyle(color: _soft)),
+        const Text('No library fines for Riya Singh — 0 overdue books.', style: TextStyle(color: _soft)),
       ]),
     );
   }
@@ -299,9 +299,9 @@ class D01FeesScreen extends StatelessWidget {
         const RuleRow(label: 'Q3 · 06 Oct 2026', value: '₹17,625 paid · Card · REC-2026-3310'),
         const RuleRow(label: 'Q4 · due 10 Jan 2027', value: '₹17,625 unpaid', valueColor: _warn),
         const SizedBox(height: 12),
-        const Text('✓ Q3 payment confirmed — receipt REC-2026-3310 issued.', style: TextStyle(color: _ok)),
+        const Text('Q3 payment confirmed — receipt REC-2026-3310 issued.', style: TextStyle(color: _ok)),
         const SizedBox(height: 4),
-        const Text('✕ A payment attempt on 05 Dec failed (gateway timeout). No money debited; the retry succeeded.', style: TextStyle(color: _accent)),
+        const Text('A payment attempt on 05 Dec failed (gateway timeout). No money debited; the retry succeeded.', style: TextStyle(color: _accent)),
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,
@@ -359,9 +359,9 @@ class D01ChatScreen extends StatelessWidget {
         const SizedBox(height: 12),
         const Divider(),
         const SizedBox(height: 8),
-        const Text('○ 1 unread message from the school office, 07 Dec 07:50: “PTM on 12 Dec 2026, 10:00–13:00, Class 8-A.”', style: TextStyle(color: _soft)),
+        const Text('1 unread message from the school office, 07 Dec 07:50: “PTM on 12 Dec 2026, 10:00–13:00, Class 8-A.”', style: TextStyle(color: _soft)),
         const SizedBox(height: 12),
-        const Text('◐ Offline: messages queue and send when the network returns.', style: TextStyle(color: _warn)),
+        const Text('Offline: messages queue and send when the network returns.', style: TextStyle(color: _warn)),
       ]),
     );
   }
@@ -405,7 +405,7 @@ class D01ProfileScreen extends StatelessWidget {
         const RuleRow(label: 'Notifications', value: 'Attendance, fees, results'),
         const RuleRow(label: 'Language', value: 'English'),
         const SizedBox(height: 12),
-        const Text('⊘ A parent account cannot open the admin audit log. Admin role required.', style: TextStyle(color: _accent)),
+        const Text('A parent account cannot open the admin audit log. Admin role required.', style: TextStyle(color: _accent)),
         const SizedBox(height: 16),
         SizedBox(
           width: double.infinity,

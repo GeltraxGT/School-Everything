@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 Minimal Native Productivity — Greenwood High</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-inner">
+    <span class="wordmark">Greenwood High</span>
+    <span class="masthead-meta">2026–27 · Term 2</span>
+    <div class="masthead-controls">
+      <button id="theme-toggle" type="button" aria-pressed="false">Dark</button>
+      <label class="motion-toggle"><input type="checkbox" id="motion-toggle"> Reduce motion</label>
+    </div>
+  </div>
+  <div class="hero">
+    <h1>Less to look at.<br>Less to do.</h1>
+    <p class="lede">One task per screen, one primary action, nothing competing for attention. Platform patterns a parent already knows: large type, thumb-sized targets, gentle motion.</p>
+    <p class="kicker">UI EXPLORATION 07 / 15 — MINIMAL NATIVE PRODUCTIVITY</p>
+  </div>
+  <nav class="screen-nav" aria-label="Screens">
+    <a href="#s-login">Login</a><a href="#s-overview">Overview</a><a href="#s-students">Students</a><a href="#s-attendance">Attendance</a><a href="#s-timetable">Timetable</a><a href="#s-fees">Fees</a><a href="#s-analytics">Analytics</a><a href="#s-audit">Health</a><a href="#s-states">States</a>
+  </nav>
+</header>
+
+<main>
+<!-- 01 LOGIN -->
+<section class="screen" id="s-login" aria-labelledby="h-login">
+  <p class="eyebrow">01 · Sign in</p>
+  <h2 id="h-login">Welcome back</h2>
+  <p class="sub">Signed in as Meera Krishnan, Institution Admin. Last login 07 Dec 2026, 08:42 IST.</p>
+  <form class="card form-card" action="#s-overview" method="get">
+    <label>Email<input type="email" value="meera.krishnan@greenwoodhigh.edu.in" required></label>
+    <label>Password<input type="password" value="correct-horse-battery" required></label>
+    <button class="btn-primary" type="submit">Sign in</button>
+    <p class="form-links"><a href="#s-login">Forgot password?</a></p>
+  </form>
+  <div class="card quiet">
+    <p class="quiet-title">Session</p>
+    <p>312 people signed in right now. 17 failed sign-ins in the last day, none locked out. Your session is valid until 15:00 IST.</p>
+    <p class="state-success">✓ Nothing needs your attention here.</p>
+  </div>
+</section>
+
+<!-- 02 OVERVIEW -->
+<section class="screen" id="s-overview" aria-labelledby="h-overview">
+  <p class="eyebrow">02 · Today</p>
+  <h2 id="h-overview">Monday, 07 Dec 2026</h2>
+  <p class="sub">Three things need you. Everything else is fine.</p>
+  <div class="need-list">
+    <div class="need"><b>Class 9-C attendance is 88.4%</b><span>Lowest in school, 3 days below 90%.</span></div>
+    <div class="need"><b>Bus Route 7 is 15 minutes late</b><span>612 riders. Route 11 is delayed too.</span></div>
+    <div class="need"><b>214 fee accounts are overdue</b><span>₹31,80,000 outstanding. Reminders due 08 Dec.</span></div>
+  </div>
+  <div class="stat-stack">
+    <div class="stat"><span>Students</span><b>1,248</b><span class="dim">32 sections · Nursery–12</span></div>
+    <div class="stat"><span>Present today</span><b>1,162</b><span class="dim">93.1% · target 95%</span></div>
+    <div class="stat"><span>Fees collected</span><b>₹1,84,20,000</b><span class="dim">85.3% of ₹2,16,00,000</span></div>
+  </div>
+  <div class="card">
+    <p class="quiet-title">Class 8-A today</p>
+    <p>21 of 24 present. Kabir Das and Dev Patel are absent. Sana Sheikh is on medical leave. Next: Social Science at 10:30.</p>
+  </div>
+  <div class="card">
+    <p class="quiet-title">This week — whole school</p>
+    <ul class="week">
+      <li><span>Mon 30 Nov</span><b>91.7%</b></li>
+      <li><span>Tue 01 Dec</span><b>95.8%</b></li>
+      <li><span>Wed 02 Dec</span><b>87.5%</b></li>
+      <li><span>Thu 03 Dec</span><b>95.8%</b></li>
+      <li><span>Fri 04 Dec</span><b>91.7%</b></li>
+      <li><span>Sat 05 Dec</span><b>100%</b></li>
+    </ul>
+  </div>
+</section>
+
+<!-- 03 STUDENTS -->
+<section class="screen" id="s-students" aria-labelledby="h-students">
+  <p class="eyebrow">03 · Students</p>
+  <h2 id="h-students">Class 8-A</h2>
+  <p class="sub">24 students · Teacher Anita Sharma · Showing 8</p>
+  <div class="search-row"><input type="search" value="Riya" aria-label="Search students" placeholder="Search students"></div>
+  <div class="segmented" role="group" aria-label="Fee filter"><button type="button" class="on">All</button><button type="button">Paid</button><button type="button">Due</button></div>
+  <ul class="student-list">
+    <li class="selected"><div><b>Riya Singh</b><span>Roll 1 · GHS-2021-0114 · Rajesh Singh</span></div><span class="pill ok">Paid · 96.2%</span></li>
+    <li><div><b>Arjun Mehta</b><span>Roll 2 · GHS-2021-0115 · Kavita Mehta</span></div><span class="pill warn">1 due · 91.8%</span></li>
+    <li><div><b>Priya Nair</b><span>Roll 3 · GHS-2021-0116 · Suresh Nair</span></div><span class="pill ok">Paid · 98.1%</span></li>
+    <li><div><b>Kabir Das</b><span>Roll 4 · GHS-2021-0117 · Anil Das</span></div><span class="pill bad">2 due · 84.6%</span></li>
+    <li><div><b>Sana Sheikh</b><span>Roll 5 · GHS-2021-0118 · Imran Sheikh</span></div><span class="pill ok">Paid · 93.5%</span></li>
+    <li><div><b>Vikram Rao</b><span>Roll 6 · GHS-2021-0119 · Lakshmi Rao</span></div><span class="pill warn">1 due · 88.9%</span></li>
+    <li><div><b>Ananya Iyer</b><span>Roll 7 · GHS-2021-0120 · Mohan Iyer</span></div><span class="pill ok">Paid · 97.4%</span></li>
+    <li><div><b>Dev Patel</b><span>Roll 8 · GHS-2021-0121 · Neha Patel</span></div><span class="pill bad">1 due · 79.3%</span></li>
+  </ul>
+  <div class="card detail">
+    <p class="quiet-title">Riya Singh</p>
+    <p class="big">GHS-2021-0114 · Roll 1 · Born 12 Mar 2013</p>
+    <dl class="kv">
+      <div><dt>Guardian</dt><dd>Rajesh Singh · +91 98765 00001</dd></div>
+      <div><dt>Home</dt><dd>42 Palm Court, Indiranagar, Bengaluru 560038</dd></div>
+      <div><dt>Bus</dt><dd>Route 7 · Palm Court · pickup 07:35</dd></div>
+      <div><dt>Hostel</dt><dd>Day scholar — no allocation</dd></div>
+      <div><dt>Health</dt><dd>Mild dust allergy · inhaler in school clinic</dd></div>
+    </dl>
+    <p class="big">Half Yearly: 520 / 600 · 86.7% · Grade A · Rank 3 of 24</p>
+    <p class="dim">Mathematics 92 · Computer Science 90 · English 88 · Science 85 · Social Science 84 · Hindi 81</p>
+  </div>
+</section>
+
+<!-- 04 ATTENDANCE -->
+<section class="screen" id="s-attendance" aria-labelledby="h-attendance">
+  <p class="eyebrow">04 · Attendance</p>
+  <h2 id="h-attendance">Class 8-A, today</h2>
+  <p class="sub">Marked by Anita Sharma · Monday 07 Dec 2026</p>
+  <p class="big-number">21<span> / 24 present</span></p>
+  <p class="dim">2 absent — Kabir Das, Dev Patel. 1 on leave — Sana Sheikh, medical. Term 2 average 92.4%.</p>
+  <ul class="period-list">
+    <li><span>P1 · 08:00–08:45</span><b>21 / 24 · Marked</b></li>
+    <li><span>P2 · 08:45–09:30</span><b>21 / 24 · Marked</b></li>
+    <li class="syncing"><span>P3 · 09:30–10:15</span><b>20 / 24 · Syncing…</b></li>
+    <li><span>P4 · 10:30–11:15</span><b>21 / 24 · Marked</b></li>
+    <li><span>P5 · 11:15–12:00</span><b>21 / 24 · Marked</b></li>
+    <li><span>P6 · 12:00–12:45</span><b>21 / 24 · Marked</b></li>
+  </ul>
+  <p class="state-loading" role="status">Syncing period 3 — Vikram Rao left early for a dental appointment. The last confirmed copy is shown.</p>
+  <button class="btn-primary" type="button">Mark all present</button>
+</section>
+
+<!-- 05 TIMETABLE -->
+<section class="screen" id="s-timetable" aria-labelledby="h-timetable">
+  <p class="eyebrow">05 · Timetable</p>
+  <h2 id="h-timetable">Monday, 07 Dec</h2>
+  <p class="sub">Class 8-A · School day 08:00–15:00 · Break 10:15–10:30</p>
+  <ul class="tt-list">
+    <li class="now"><span class="time">08:00</span><div><b>Mathematics</b><span>Anita Sharma · Room 8-A</span></div><span class="pill ok">Now</span></li>
+    <li><span class="time">08:45</span><div><b>English</b><span>David Thomas · Room 8-A</span></div></li>
+    <li><span class="time">09:30</span><div><b>Science</b><span>Farah Khan · Lab 2</span></div></li>
+    <li class="break"><span class="time">10:15</span><div><b>Break</b><span>15 minutes</span></div></li>
+    <li><span class="time">10:30</span><div><b>Social Science</b><span>Rekha Menon · Room 8-A</span></div><span class="pill">Next</span></li>
+    <li><span class="time">11:15</span><div><b>Hindi</b><span>Sunita Verma · Room 8-A</span></div></li>
+    <li><span class="time">12:00</span><div><b>Computer Science</b><span>Arvind Nair · Comp Lab 1</span></div></li>
+    <li class="break"><span class="time">12:45</span><div><b>Lunch</b><span>45 minutes</span></div></li>
+    <li><span class="time">13:30</span><div><b>Physical Education</b><span>Ravi Kumar · Field</span></div></li>
+    <li><span class="time">14:15</span><div><b>Art</b><span>Meena Joshi · Art Room</span></div></li>
+  </ul>
+  <p class="state-empty">○ Class 9-C has no timetable published for next week yet. Nothing is missing — it simply is not published.</p>
+</section>
+
+<!-- 06 FEES -->
+<section class="screen" id="s-fees" aria-labelledby="h-fees">
+  <p class="eyebrow">06 · Fees</p>
+  <h2 id="h-fees">Riya Singh — fees</h2>
+  <p class="sub">Academic year 2026–27 · Annual total ₹70,500</p>
+  <p class="big-number">₹17,625<span> due 10 Jan 2027</span></p>
+  <p class="dim">₹52,875 paid so far · 3 of 4 instalments · On track, nothing overdue.</p>
+  <ul class="fee-list">
+    <li><span>Q1 · paid 05 Apr 2026</span><b>₹17,625 · UPI · REC-2026-1042</b></li>
+    <li><span>Q2 · paid 08 Jul 2026</span><b>₹17,625 · UPI · REC-2026-2088</b></li>
+    <li><span>Q3 · paid 06 Oct 2026</span><b>₹17,625 · Card · REC-2026-3310</b></li>
+    <li class="due"><span>Q4 · due 10 Jan 2027</span><b>₹17,625 · Not paid yet</b></li>
+  </ul>
+  <p class="dim">Tuition ₹48,000 · Transport ₹12,000 · Lab ₹6,000 · Activity ₹4,500. School-wide: ₹1,84,20,000 of ₹2,16,00,000 collected (85.3%).</p>
+  <button class="btn-primary" type="button">Pay Q4 · ₹17,625</button>
+  <p class="state-success">✓ Q3 confirmed 06 Oct 2026 — receipt REC-2026-3310.</p>
+  <p class="state-error">✕ One payment attempt failed on 05 Dec (gateway timeout). No money was taken and no receipt was issued. The retry worked.</p>
+</section>
+
+<!-- 07 ANALYTICS -->
+<section class="screen" id="s-analytics" aria-labelledby="h-analytics">
+  <p class="eyebrow">07 · Analytics</p>
+  <h2 id="h-analytics">How Term 2 is going</h2>
+  <p class="sub">Whole school · Half Yearly published 05 Dec 2026</p>
+  <div class="stat-stack">
+    <div class="stat"><span>Attendance</span><b>93.1%</b><span class="dim">Target 95% · lowest 9-C at 88.4%</span></div>
+    <div class="stat"><span>Fee collection</span><b>85.3%</b><span class="dim">Target 90% · ₹31,80,000 overdue</span></div>
+    <div class="stat"><span>Half Yearly average</span><b>78.6%</b><span class="dim">Top class 10-A at 84.2%</span></div>
+  </div>
+  <div class="card">
+    <p class="quiet-title">Admissions</p>
+    <p>96 enquiries, 41 applications, 28 admitted this term.</p>
+  </div>
+  <div class="card">
+    <p class="quiet-title">Operations</p>
+    <p>18 buses, 612 riders, 2 routes delayed (7 and 11). Library: 4,210 books issued, 38 overdue.</p>
+  </div>
+  <div class="card">
+    <p class="quiet-title">Reports, ready to download</p>
+    <p>Term 2 attendance (CSV) · Fee collection (CSV) · Half Yearly results (PDF, 1,248 students).</p>
+  </div>
+</section>
+
+<!-- 08 AUDIT -->
+<section class="screen" id="s-audit" aria-labelledby="h-audit">
+  <p class="eyebrow">08 · System health</p>
+  <h2 id="h-audit">Everything is running</h2>
+  <p class="sub">Snapshot 07 Dec 2026, 09:00 IST</p>
+  <div class="stat-stack">
+    <div class="stat"><span>Uptime, 30 days</span><b>99.92%</b><span class="dim">Last incident 18 Nov · 11 min</span></div>
+    <div class="stat"><span>People signed in</span><b>312</b><span class="dim">17 failed sign-ins, none locked out</span></div>
+    <div class="stat"><span>Last backup</span><b>03:00</b><span class="dim">07 Dec · 42 MB · 39 tables</span></div>
+  </div>
+  <div class="card">
+    <p class="quiet-title">Latest activity</p>
+    <ul class="plain-list">
+      <li>09:02 — Meera Krishnan viewed receipt REC-2026-3310</li>
+      <li>08:57 — Anita Sharma marked 8-A attendance</li>
+      <li>08:41 — Rekha Menon moved 8-B Science to Lab 1</li>
+      <li>08:12 — Rajesh Singh paid the Q3 instalment</li>
+    </ul>
+    <p class="dim">Outbox: 0 pending, 3 delivered in the last hour.</p>
+  </div>
+  <p class="state-denied">⊘ A parent account cannot see this page. It needs the admin role.</p>
+</section>
+
+<!-- 09 STATES -->
+<section class="screen" id="s-states" aria-labelledby="h-states">
+  <p class="eyebrow">09 · States</p>
+  <h2 id="h-states">When things are not normal</h2>
+  <p class="sub">Every state, in plain words.</p>
+  <div class="state-cards">
+    <div class="card"><p class="quiet-title">Empty</p><p>Class 9-C has no timetable for next week yet. Riya has no library fines — 0 overdue books.</p></div>
+    <div class="card"><p class="quiet-title">Loading</p><p class="state-loading" role="status">Syncing attendance after period 3. The last confirmed copy is shown.</p></div>
+    <div class="card"><p class="quiet-title">Error</p><p class="state-error">✕ The 05 Dec payment failed (gateway timeout). No money was taken. The retry worked.</p></div>
+    <div class="card"><p class="quiet-title">Permission denied</p><p class="state-denied">⊘ A parent account cannot open the admin audit log.</p></div>
+    <div class="card"><p class="quiet-title">Offline</p><p class="state-offline">◐ No network on the school bus. The cached timetable works; payment waits until you reconnect.</p></div>
+    <div class="card"><p class="quiet-title">Success</p><p class="state-success">✓ Q3 paid. Receipt REC-2026-3310, 06 Oct 2026.</p></div>
+  </div>
+  <p class="states-note">Accessibility: 17px body text, 48px touch targets, one primary action per screen, focus is a clear blue ring, reduced motion removes the sync animation and all transitions. Breakpoints: 1440 / 820 / 390.</p>
+</section>
+</main>
+<footer class="colophon"><p>Direction 07 — Minimal Native Productivity. Data: <code>../_shared/SAMPLE_DATA.md</code> (Greenwood High, Riya Singh 8-A). No external fonts, no CDN, no network at view time. System font stack only.</p></footer>
+<script>
+(function () {
+  var root = document.documentElement;
+  var toggle = document.getElementById('theme-toggle');
+  var motion = document.getElementById('motion-toggle');
+  toggle.addEventListener('click', function () {
+    var dark = root.getAttribute('data-theme') !== 'dark';
+    root.setAttribute('data-theme', dark ? 'dark' : 'light');
+    toggle.setAttribute('aria-pressed', String(dark));
+    toggle.textContent = dark ? 'Light' : 'Dark';
+  });
+  motion.addEventListener('change', function () {
+    root.classList.toggle('reduce-motion', motion.checked);
+  });
+})();
+</script>
+</body>
+</html>
