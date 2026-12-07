@@ -372,6 +372,26 @@ selected design system) starts only after the user selects.**
   currently unreachable (lost its old staff Analytics tab).
   Merged as `48d7870`, worktree pruned. U4 components still
   running.
+- 2026-12-07 ~21:08 IST: U4 COMPONENTS LANDED + VERIFIED +
+  MERGED. Worker commit `8f8640f` (27 files, +3,167:
+  component library, theme wiring, role Home bento for all
+  5 roles, 12 goldens light/dark/high-contrast). Landing
+  needed a merge resolution (main.dart rewritten by both U3
+  and U4): resolver worker combined both sides in commit
+  `5038294` (MaterialApp.router kept + theme wiring kept,
+  SkeletonBento startup, no third design). Coordinator
+  verified on main: flutter analyze clean, flutter test
+  **210 pass / 4 skipped** (149 baseline + 22 router +
+  39 U4); main.dart greps confirm both sides present.
+  KNOWN INTEGRATION GAP for U5: U4 tile destinations and
+  the U3 route table do not fully agree (tiles fire
+  `/staff/attendance/mark`, `/hostel/occupancy`,
+  `/campus/transport/live`, `/learning/results/half-yearly`,
+  `/messages/threads/…`; router defines
+  `/classes/:id/attendance`, `/hostel/rooms`,
+  `/campus/transport/trips/:id`, `/learning/results/:id`,
+  `/messages/:threadId`). U5 reconciles both into one
+  table. U5 feature wiring + U6 web app spawn next.
 
 ## Phase 5 plan (units)
 

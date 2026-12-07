@@ -16,8 +16,10 @@ import 'core/notifications/notification_service.dart';
 import 'core/realtime/chat_socket.dart';
 import 'core/storage/outbox.dart';
 import 'core/storage/secure_credential_store.dart';
+import 'core/components/components.dart';
 import 'features/chat/conversations_repository.dart';
 import 'features/notifications/inbox_repository.dart';
+import 'theme/theme_mode.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -97,6 +99,12 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
   AppRole? _routerRole;
   bool _started = false;
   String? _pendingDeepLink;
+
+  /// Theme mode (light, dark, high contrast) from the generated
+  /// tokens. The controller lives here so the settings surface can
+  /// switch modes; the theme itself is rebuilt from the tokens on
+  /// every change.
+  final ThemeModeController themeMode = ThemeModeController();
 
   @override
   void initState() {
@@ -197,39 +205,49 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     widget.connectivity.dispose();
     _socket.dispose();
+    themeMode.dispose();
     _notifications.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_started) {
-      return const MaterialApp(
-        home: Scaffold(body: Center(child: CircularProgressIndicator())),
-      );
-    }
-    // The router is rebuilt only when the effective role changes:
-    // a role switch needs the new role's tab branches, but any
-    // other rebuild must not reset the tab back stacks.
-    final role = widget.scope.effectiveRole(widget.auth.me);
-    if (_router == null || _routerRole != role) {
-      _router = buildAppRouter(_deps, role: role);
-      _routerRole = role;
-      final pending = _pendingDeepLink;
-      if (pending != null) {
-        _pendingDeepLink = null;
-        WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _router?.go(pending),
+    // Theme mode rebuilds the whole app shell: switching light /
+    // dark / high contrast only swaps the generated ThemeData, and
+    // the router (with its tab back stacks) is untouched. The
+    // router owns auth gating and HomeShell; main.dart only wires
+    // the theme and the startup skeleton around it.
+    return ListenableBuilder(
+      listenable: themeMode,
+      builder: (context, _) {
+        if (!_started) {
+          return MaterialApp(
+            title: 'School Platform',
+            theme: schoolThemeDataFor(themeMode.mode),
+            home: const Scaffold(body: SafeArea(child: SkeletonBento())),
+          );
+        }
+        // The router is rebuilt only when the effective role changes:
+        // a role switch needs the new role's tab branches, but any
+        // other rebuild must not reset the tab back stacks.
+        final role = widget.scope.effectiveRole(widget.auth.me);
+        if (_router == null || _routerRole != role) {
+          _router = buildAppRouter(_deps, role: role);
+          _routerRole = role;
+          final pending = _pendingDeepLink;
+          if (pending != null) {
+            _pendingDeepLink = null;
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _router?.go(pending),
+            );
+          }
+        }
+        return MaterialApp.router(
+          title: 'School Platform',
+          theme: schoolThemeDataFor(themeMode.mode),
+          routerConfig: _router!,
         );
-      }
-    }
-    return MaterialApp.router(
-      title: 'School Platform',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-        useMaterial3: true,
-      ),
-      routerConfig: _router!,
+      },
     );
   }
 }
