@@ -331,6 +331,24 @@ selected design system) starts only after the user selects.**
   had moved with the part-2 plan commit `fe57911`, so no
   fast-forward). Worktree pruned. Push batched below; U2
   tokens + U3 Flutter shell spawn next.
+- 2026-12-07 ~20:50 IST: U2 TOKENS LANDED + VERIFIED +
+  MERGED + PUSHED. Worker commit `628a243` (7 new files,
+  +1,138: `packages/design-tokens/` — tokens.json for
+  light/dark/high-contrast, generate.py + check.py, generated
+  Dart ThemeData + CSS variables + Tailwind v4 @theme,
+  README). Hybrid values sourced from D02/D09/D12 (+D08
+  subjects, D13 high-contrast); brand green D09 `#0b6b3a`
+  doubles as success. Coordinator verified on main:
+  check.py PASS (worst ratios light 5.21:1, dark 5.68:1,
+  high-contrast 6.26:1 — all above 4.5:1); generator run
+  twice, zero diff; generated Dart compiles + tests pass in
+  a scratch package (the 2 analyze findings were the
+  coordinator's own scratch test file, not the generated
+  code). Merged fast-forward `628a243`, worktree pruned.
+  Remote main `8d802f7b` verified (U1 push). U3 shell still
+  running; U4 components + bento spawns next (tiles take
+  navigation callbacks from the shell, so it does not need
+  go_router to land first).
 
 ## Phase 5 plan (units)
 

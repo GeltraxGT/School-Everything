@@ -1,0 +1,221 @@
+/* GENERATED FILE. Do not edit by hand. */
+/* Source: tokens.json. Regenerate: python3 scripts/generate.py */
+
+/* Light mode is the default. Dark and high-contrast follow. */
+:root {
+  --color-brandOnPrimary: #ffffff;
+  --color-brandPrimary: #0b6b3a;
+  --color-brandPrimaryContainer: #e7ede6;
+  --color-statusDanger: #b3261e;
+  --color-statusInfo: #2f5d8a;
+  --color-statusSuccess: #0b6b3a;
+  --color-statusWarning: #8a5a00;
+  --color-subjectsArt: #8e2470;
+  --color-subjectsCs: #1565c0;
+  --color-subjectsEnglish: #0e7c86;
+  --color-subjectsHindi: #b51f5c;
+  --color-subjectsMaths: #5b4dbc;
+  --color-subjectsPe: #c2500a;
+  --color-subjectsScience: #2e7d32;
+  --color-subjectsSocial: #9a6b0f;
+  --color-surfaceBg: #fbf8f1;
+  --color-surfaceBorder: #ddd3c0;
+  --color-surfaceDivider: #e8e0cf;
+  --color-surfaceSurface: #fffdf8;
+  --color-surfaceSurfaceRaised: #ffffff;
+  --color-textTextMuted: #6f6858;
+  --color-textTextPrimary: #211c15;
+  --color-textTextSecondary: #5c5546;
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-xxl: 32px;
+  --spacing-xxxl: 48px;
+  --radius-control: 8px;
+  --radius-tile: 14px;
+  --radius-sheet: 20px;
+  --elevation-row: 0;
+  --elevation-tile: 1;
+  --elevation-sheet: 3;
+  --shadow: 0 1px 2px rgba(28, 26, 23, 0.08), 0 4px 14px rgba(28, 26, 23, 0.06);
+  --motion-press: 150ms;
+  --motion-push: 250ms;
+  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --touch-min-target: 44px;
+  --font-display: Georgia, 'Times New Roman', Times, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --text-display-size: 34px;
+  --text-display-line-height: 1.15;
+  --text-display-weight: 700;
+  --text-title-size: 22px;
+  --text-title-line-height: 1.15;
+  --text-title-weight: 700;
+  --text-headline-size: 17px;
+  --text-headline-line-height: 1.4;
+  --text-headline-weight: 700;
+  --text-body-size: 15px;
+  --text-body-line-height: 1.5;
+  --text-body-weight: 400;
+  --text-label-size: 13px;
+  --text-label-line-height: 1.4;
+  --text-label-weight: 600;
+  --text-caption-size: 12px;
+  --text-caption-line-height: 1.4;
+  --text-caption-weight: 400;
+}
+
+[data-theme="dark"] {
+  --color-brandOnPrimary: #0d1f13;
+  --color-brandPrimary: #4cc27e;
+  --color-brandPrimaryContainer: #223528;
+  --color-statusDanger: #ff7a6e;
+  --color-statusInfo: #8fb8dd;
+  --color-statusSuccess: #4cc27e;
+  --color-statusWarning: #f2b13c;
+  --color-subjectsArt: #e08ac2;
+  --color-subjectsCs: #7fb3f0;
+  --color-subjectsEnglish: #5ec8d2;
+  --color-subjectsHindi: #ef7fae;
+  --color-subjectsMaths: #a99bf0;
+  --color-subjectsPe: #f09a5c;
+  --color-subjectsScience: #6fc77e;
+  --color-subjectsSocial: #e0b34e;
+  --color-surfaceBg: #181510;
+  --color-surfaceBorder: #453d2f;
+  --color-surfaceDivider: #3a332a;
+  --color-surfaceSurface: #221e17;
+  --color-surfaceSurfaceRaised: #2a251c;
+  --color-textTextMuted: #a89d87;
+  --color-textTextPrimary: #f3ecdd;
+  --color-textTextSecondary: #c3b8a2;
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-xxl: 32px;
+  --spacing-xxxl: 48px;
+  --radius-control: 8px;
+  --radius-tile: 14px;
+  --radius-sheet: 20px;
+  --elevation-row: 0;
+  --elevation-tile: 1;
+  --elevation-sheet: 3;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.3);
+  --motion-press: 150ms;
+  --motion-push: 250ms;
+  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+  --focus-width: 3px;
+  --focus-offset: 2px;
+  --touch-min-target: 44px;
+  --font-display: Georgia, 'Times New Roman', Times, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --text-display-size: 34px;
+  --text-display-line-height: 1.15;
+  --text-display-weight: 700;
+  --text-title-size: 22px;
+  --text-title-line-height: 1.15;
+  --text-title-weight: 700;
+  --text-headline-size: 17px;
+  --text-headline-line-height: 1.4;
+  --text-headline-weight: 700;
+  --text-body-size: 15px;
+  --text-body-line-height: 1.5;
+  --text-body-weight: 400;
+  --text-label-size: 13px;
+  --text-label-line-height: 1.4;
+  --text-label-weight: 600;
+  --text-caption-size: 12px;
+  --text-caption-line-height: 1.4;
+  --text-caption-weight: 400;
+}
+
+[data-theme="high-contrast"] {
+  --color-brandOnPrimary: #ffffff;
+  --color-brandPrimary: #0033cc;
+  --color-brandPrimaryContainer: #ffdd00;
+  --color-statusDanger: #a80000;
+  --color-statusInfo: #0033cc;
+  --color-statusSuccess: #005c1f;
+  --color-statusWarning: #6b3d00;
+  --color-subjectsArt: #8e2470;
+  --color-subjectsCs: #1565c0;
+  --color-subjectsEnglish: #0e7c86;
+  --color-subjectsHindi: #b51f5c;
+  --color-subjectsMaths: #5b4dbc;
+  --color-subjectsPe: #c2500a;
+  --color-subjectsScience: #2e7d32;
+  --color-subjectsSocial: #9a6b0f;
+  --color-surfaceBg: #ffffff;
+  --color-surfaceBorder: #000000;
+  --color-surfaceDivider: #595959;
+  --color-surfaceSurface: #ffffff;
+  --color-surfaceSurfaceRaised: #f2f2f2;
+  --color-textTextMuted: #595959;
+  --color-textTextPrimary: #000000;
+  --color-textTextSecondary: #1a1a1a;
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 12px;
+  --spacing-lg: 16px;
+  --spacing-xl: 24px;
+  --spacing-xxl: 32px;
+  --spacing-xxxl: 48px;
+  --radius-control: 8px;
+  --radius-tile: 14px;
+  --radius-sheet: 20px;
+  --elevation-row: 0;
+  --elevation-tile: 1;
+  --elevation-sheet: 3;
+  --shadow: none;
+  --motion-press: 150ms;
+  --motion-push: 250ms;
+  --motion-easing: cubic-bezier(0.2, 0, 0, 1);
+  --focus-width: 3px;
+  --focus-offset: 3px;
+  --touch-min-target: 48px;
+  --font-display: Georgia, 'Times New Roman', Times, serif;
+  --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --text-display-size: 34px;
+  --text-display-line-height: 1.15;
+  --text-display-weight: 700;
+  --text-title-size: 22px;
+  --text-title-line-height: 1.15;
+  --text-title-weight: 700;
+  --text-headline-size: 17px;
+  --text-headline-line-height: 1.4;
+  --text-headline-weight: 700;
+  --text-body-size: 15px;
+  --text-body-line-height: 1.5;
+  --text-body-weight: 400;
+  --text-label-size: 13px;
+  --text-label-line-height: 1.4;
+  --text-label-weight: 600;
+  --text-caption-size: 12px;
+  --text-caption-line-height: 1.4;
+  --text-caption-weight: 400;
+}
+
+/* All figures use tabular numerals so money columns align. */
+.tabular, [data-figures] { font-variant-numeric: tabular-nums; }
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-brand-primary);
+  outline-offset: var(--focus-offset);
+}
+
+/* Reduce motion: honour the OS setting, no exceptions. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
