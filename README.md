@@ -87,6 +87,8 @@ Build spec:
 
 ## The 15 design directions — how to view them
 
+> **Archived 2026-12-07:** the 15 directions are superseded by the single connected product (tokens in `Scratch-build/packages/design-tokens/`, Flutter `apps/mobile`, web `apps/web`) and kept for reference only — no new work. See the [archive note](https://github.com/GeltraxGT/School-Everything/blob/main/Scratch-build/apps/ui-explorations/README.md).
+
 Phase 6 built 15 complete design directions for the platform. Each one
 has a **web prototype** (8 screens + 6 states, light/dark, responsive
 at 1440/820/390, reduced motion) and a **Flutter representation**

@@ -509,6 +509,61 @@ selected design system) starts only after the user selects.**
   tests/README.md). A VM replacement hit mid-U7 (11th);
   worker re-provisioned PostgreSQL + scratch_web itself.
   U8 archive + QA gate spawns next.
+- 2026-12-07 ~22:30 IST: U8 ARCHIVE + QA GATE LANDED +
+  VERIFIED + MERGED (remote SHA recorded on push below).
+  Worker commit `04891a1` (5 files, +909: archive note at
+  the top of apps/ui-explorations/README.md + one archive
+  line in the main README 15-directions section, nothing
+  moved/edited/deleted under apps/ui-explorations/ or
+  docs/ui-explorations/; new Flutter gate tests
+  test/phase6_gate_test.dart, Playwright gate spec
+  tests/phase6-gate.spec.ts, docs/qa/PHASE6_GATE.md).
+  Coordinator verified on main: gofmt clean, vet pass,
+  Go **364/0/0 under TZ=Asia/Kolkata AND TZ=UTC**,
+  141/0/223 without TEST_DATABASE_URL; Flutter mobile
+  analyze clean, test **250 pass / 5 skipped** (231 + 19
+  gate, 1 gate skipped); Flutter explorations analyze
+  clean, test **121/121**; tokens check.py PASS (worst
+  5.21:1 light, 5.68:1 dark, 6.26:1 high-contrast); web
+  build green; Playwright **52 passed, 1 skipped
+  (2.4m)** headless shell 1248; live smoke on a built
+  binary from the module root (:18099 /health/ready 200,
+  18 modules, /health/live 200) + authenticated E2E via
+  curl on :8080 (login as admin@smoke.test → /auth/me →
+  finance invoices list incl. INV-000002 overdue;
+  unauth finance 401, WS unauth 401). Merged
+  fast-forward `04891a1`, worktree pruned.
+  **PHASE 6 PART 2 GATE VERDICT: NOT MET — PARTIAL.**
+  §9 items: (1) one-tap tiles + back to Home PARTIAL —
+  all 7 parent tiles reach detail in 1 tap, but back pops
+  to the tab root, not Home, AND the bus tile detail has
+  NO back at all (top-level route outside the shell,
+  router.pop() throws GoError); (2) no mock labels MET;
+  (3) ≤5 tabs MET (exactly 5 per role); (4) web SideNav
+  only permitted items MET; (5) parent scope PARTIAL —
+  UI-level only, backend own-scope narrowing is still
+  the Phase 5 known limit; (6) no duplicated value MET
+  on Home; (7) invoice deep link OPEN — web half MET
+  (direct /finance/invoices/:id renders the same detail),
+  mobile half OPEN (DeepLink.parse has no finance case,
+  falls back to /home), web /fees/invoices/:id redirect
+  drops the id, no real-device check, and the literal
+  INV-2026-0114 has no live record (seed data carries
+  INV-000001/INV-000002); (8) contrast MET at token
+  level only, no per-screen instrumented measurement;
+  (9) dynamic type 200% MET on Home only; (10) states
+  PARTIAL — shared ScreenStates + invoice error state
+  proven, not exhaustively per screen, and the teacher
+  dashboard is a generic 403 error state with no KPI row
+  (gap 10). All 10 units U1–U8 + U5b are landed and
+  pushed. Open follow-ups for the user to direct: shell
+  back behavior (trip-detail back + direct return to
+  Home), mobile deep-link parser finance case, web
+  /fees/invoices/:id redirect, teacher dashboard KPI row,
+  the 9 U6 backend gaps (incl. /institution/config open
+  to all authenticated users), missing endpoints (live
+  trip/position, rooms list, report-card by id, class
+  size, subject names).
 
 ## Phase 5 plan (units)
 
