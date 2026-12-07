@@ -216,7 +216,7 @@ void main() {
       expect(find.text('Chemistry Basics'), findsNothing);
     });
 
-    testWidgets('fines tab states payment is not available', (tester) async {
+    testWidgets('fines tab points payment at the Fees tab', (tester) async {
       final fake = FakeHttpClient(libraryLoad(fines: [fineJson()]));
       await tester.pumpWidget(
         wrap(LibraryPage(apiClient: apiWithFake(fake))),
@@ -225,7 +225,7 @@ void main() {
       await tester.tap(find.text('Fines'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Fine payment is not available yet.'),
+        find.textContaining('paid from the Fees tab'),
         findsOneWidget,
       );
       expect(find.text('INR 150.00'), findsOneWidget);

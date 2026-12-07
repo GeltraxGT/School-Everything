@@ -17,9 +17,9 @@ import 'campus_widgets.dart';
 /// query on the catalogue, so the page filters the fetched page by
 /// title, author, and ISBN. Loans are the issue record: an active
 /// loan is an issued book, and return/renew act on it. Fines show
-/// the real amount and status, with a plain statement that payment
-/// is not available yet (finance is a Phase 5 stub), and no pay
-/// action anywhere.
+/// the real amount and status; a fine charged onto an invoice is
+/// paid from the Fees tab (openapi v0.5.0-phase5), and no pay
+/// action lives on this page.
 class LibraryPage extends StatefulWidget {
   const LibraryPage({super.key, required this.apiClient});
 
@@ -527,9 +527,9 @@ class _LibraryPageState extends State<LibraryPage>
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                'Fine payment is not available yet. Fines are listed '
-                'here, but paying them needs the finance endpoints, '
-                'which land in Phase 5. No payment action is offered.',
+                'A fine charged onto an invoice is paid from the '
+                'Fees tab, against that invoice. No payment action '
+                'is offered here.',
               ),
             ),
           ),

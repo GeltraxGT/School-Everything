@@ -20,10 +20,11 @@ import '../../core/network/api_client.dart';
 /// fabricated data. The repository rethrows [ApiError] unchanged so
 /// pages can render the server's reason.
 ///
-/// Fees and fines: library fines are listed and shown, but there is
-/// no payment endpoint in the contract. Finance is a Phase 5 stub
-/// (GET /api/v1/finance/invoices answers 501
-/// platform.not_implemented). No pay action exists anywhere here.
+/// Fees and fines: library fines are listed and shown, and a fine
+/// charged onto an invoice appears as an invoice line with
+/// `source_type` library_fine (openapi v0.5.0-phase5). Payment
+/// itself lives in the finance flows: record a payment against
+/// the invoice from the Fees tab.
 class CampusRepository {
   CampusRepository({required ApiClient apiClient}) : _api = apiClient;
 
@@ -390,9 +391,9 @@ class CampusRepository {
     return _single(response.body, LibraryReservation.fromJson);
   }
 
-  /// Fines are read-only in the app: the amount is shown, and
-  /// payment is not available until the finance domain lands
-  /// (Phase 5). No pay call exists.
+/// Fines are read-only in the library page: the amount is shown,
+/// and payment is recorded against the linked invoice from the
+/// Fees tab (openapi v0.5.0-phase5). No pay call exists here.
   Future<List<LibraryFine>> fetchFines() async {
     final response = await _api.get(
       '/api/v1/library/fines',

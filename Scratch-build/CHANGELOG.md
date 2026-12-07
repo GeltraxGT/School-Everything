@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- Phase 5 U4: finance domain — all 51 contract operations
+  (fee heads/plans/schedules, invoices, concessions/
+  scholarships, payments/receipts, refunds/waivers,
+  ledger, balances, overdue, reconciliation). Money is
+  int64 minor units in the service; idempotency via
+  stored-row replay with a SHA-256 fingerprint (200 replay,
+  409 on a different request, 400 on a missing key).
+  Library fine linkage and hostel charge as an invoice
+  line. Fake payment adapter only; no gateway credentials.
+  Finance package 16/16 on a fresh test database. Known
+  limits: no parent/student own-scope narrowing beyond
+  tenant + permission; several writes have no outbox event
+  (no schema exists); unmatched gateway payments have no
+  external feed.
+- Phase 5 wave-2 integration: finance, analytics, and
+  loganalyzer wired into `cmd/server/main.go`; all 19
+  Phase 5 permissions added to the identity role presets
+  per PRODUCT_SCOPE §4.3. Full suite **355/355** on a
+  fresh test database (141 pass / 214 skip without DSN).
+  Live smoke: `/health/ready` 200, 18 modules, and
+  `GET /api/v1/finance/invoices` now answers 401
+  unauthenticated instead of 404 — the finance stub drift
+  is resolved.
+- Phase 5 U5: analytics domain — all 22 contract operations
+  (5 dashboard summaries, report definitions/runs, scheduled
+  reports, CSV exports, infra metrics). Dashboards aggregate
+  source tables tenant-scoped at read time and reconcile
+  exactly with seeded records in tests (enrollment,
+  attendance, academic, finance, hostel). Runs/exports are
+  synchronous in-request; export CSV bytes live in service
+  memory (restart makes a download 404, the contract
+  stale-link outcome). No PDF path. Analytics package 15/15
+  on a fresh test database. Known limits: no reporting views
+  yet; role presets do not grant the new analytics
+  permissions (coordinator integration); metrics CPU reads
+  /proc and returns 0 where it is unavailable.
 - Phase 3 U1: POST faculty assignments documents 409
   `academics.assignment_exists` in OpenAPI (was the Phase 2 open
   item); new contract test. Baseline re-verified 127/127 on a

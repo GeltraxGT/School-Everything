@@ -114,14 +114,60 @@ void main() {
   });
 
   group('FeesPage', () {
-    testWidgets('states exactly why fees are not wired', (tester) async {
-      await tester.pumpWidget(wrap(const FeesPage()));
-      expect(find.text('Fees are not available yet'), findsOneWidget);
-      expect(
-        find.textContaining('GET /api/v1/finance/invoices'),
-        findsOneWidget,
+    testWidgets('shows the wired invoice list, not the old stub', (tester) async {
+      final fake = FakeHttpClient([
+        jsonResponse(
+          pageOf([
+            {
+              'id': 'student-1',
+              'first_name': 'Riya',
+              'last_name': 'Singh',
+              'enrollment_status': 'active',
+            },
+          ]),
+          200,
+        ),
+        jsonResponse({
+          'student_id': 'student-1',
+          'currency': 'INR',
+          'total_outstanding': 6000,
+          'overdue_amount': 0,
+          'invoice_count': 1,
+          'updated_at': '2026-12-06T10:00:00Z',
+        }, 200),
+        jsonResponse(
+          pageOf([
+            {
+              'id': 'inv-1',
+              'student_id': 'student-1',
+              'invoice_number': 'INV-001',
+              'status': 'issued',
+              'total_amount': 10000,
+              'paid_amount': 4000,
+              'outstanding_amount': 6000,
+              'currency': 'INR',
+              'due_date': '2026-12-20',
+              'lines': [],
+              'tenant_id': 'tenant-1',
+              'created_at': '2026-12-06T10:00:00Z',
+              'updated_at': '2026-12-06T10:00:00Z',
+            },
+          ]),
+          200,
+        ),
+        jsonResponse(pageOf([]), 200),
+        jsonResponse(pageOf([]), 200),
+        jsonResponse(pageOf([]), 200),
+        jsonResponse(pageOf([]), 200),
+        jsonResponse(pageOf([]), 200),
+      ]);
+      await tester.pumpWidget(
+        wrap(FeesPage(apiClient: apiWithFake(fake))),
       );
-      expect(find.textContaining('501'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.text('Invoice INV-001'), findsOneWidget);
+      expect(find.textContaining('INR 6,000.00'), findsWidgets);
+      expect(find.text('Fees are not available yet'), findsNothing);
     });
   });
 

@@ -7,11 +7,11 @@
 // endpoints return `{data, pagination}` and the repositories unwrap
 // the `data` array.
 //
-// Finance honesty: library fines carry an amount and a status, but
-// there is no payment endpoint in the contract (finance is a Phase
-// 5 stub: GET /api/v1/finance/invoices answers 501
-// platform.not_implemented). The app shows the fine and says plainly
-// that payment is not available yet. It never invents a payment flow.
+// Finance honesty: library fines carry an amount and a status.
+// A fine charged onto an invoice appears as an invoice line
+// with source_type library_fine (openapi v0.5.0-phase5); the
+// payment itself is recorded against the invoice from the Fees
+// tab. This file never offers a pay action.
 
 /// A hostel application. Approval does not allocate a bed;
 /// allocation is a separate step (contract description).

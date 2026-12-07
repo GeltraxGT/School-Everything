@@ -13,6 +13,7 @@ import '../../core/storage/outbox.dart';
 import '../academics/attendance_page.dart';
 import '../campus/campus_page.dart';
 import 'dashboard_page.dart';
+import '../finance/analytics_dashboard_page.dart';
 import '../academics/fees_page.dart';
 import '../academics/results_page.dart';
 import '../academics/timetable_page.dart';
@@ -98,7 +99,7 @@ class _HomeShellState extends State<HomeShell> {
   List<_Tab> get _tabs =>
       _audience == HomeAudience.staff ? _staffTabs() : _familyTabs();
 
-  int get _tabCount => _audience == HomeAudience.staff ? 7 : 8;
+  int get _tabCount => _audience == HomeAudience.staff ? 8 : 8;
 
   @override
   void didUpdateWidget(HomeShell oldWidget) {
@@ -180,7 +181,7 @@ class _HomeShellState extends State<HomeShell> {
         _Tab(
           label: 'Fees',
           icon: Icons.receipt_long_outlined,
-          page: const FeesPage(),
+          page: FeesPage(apiClient: widget.apiClient),
         ),
         _Tab(
           label: 'Campus',
@@ -249,6 +250,11 @@ class _HomeShellState extends State<HomeShell> {
             apiClient: widget.apiClient,
             biometric: widget.biometric,
           ),
+        ),
+        _Tab(
+          label: 'Analytics',
+          icon: Icons.insights_outlined,
+          page: AnalyticsDashboardPage(apiClient: widget.apiClient),
         ),
         _Tab(
           label: 'Campus',

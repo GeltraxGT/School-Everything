@@ -123,6 +123,29 @@ consecutive green run (17 packages ok, 0 fail); without
 pass, 4 skipped, 0 fail**. Deviation from the documented
 procedure: none.
 
+**Re-provisioned again 2026-12-07 after a seventh VM
+replacement (uptime ~15 min).** The replacement again wiped
+the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and the `scratch_test` role and
+all test databases (test data only, nothing real lost). The
+eight `.deb` files at `~/pgsql-binaries/debs/` survived, as
+did Go 1.24.0 at `~/go-dist/go` and the Flutter SDK at
+`~/flutter-sdk`. The re-provision happened mid-task inside
+the Phase 5 U3 data-platform worker (its scope was migrations
+only, so it did not edit this file): it re-ran `dpkg -i` on
+the eight files in the order listed below, `pg_ctlcluster 16
+main start`, recreated the role and database with the
+commands above, and re-ran the full suite on its fresh
+database `scratch_test_p5u3`: `go test -count=1 -p 1 -v ./...`
+with `TEST_DATABASE_URL` set gives **306 pass, 1 fail,
+0 skip** — the single failure was the stale
+`TestPhase4LibraryFineInvoiceStaysNull` no-finance-table
+assertion, retired by the coordinator in `f3b4961`, after
+which the suite is **307 pass, 0 fail, 0 skip** on a fresh
+database. Deviation from the documented procedure: none.
+The coordinator recorded this paragraph after the merge; the
+worker's own re-verification stands.
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in

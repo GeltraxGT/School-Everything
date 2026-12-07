@@ -138,6 +138,168 @@ DB, Flutter 130 pass / 4 skipped, live smoke :18097 ready 200,
   the first push attempt was killed by SIGTERM at ~250s before
   completing; the re-run landed cleanly. U3 data platform
   spawned next.
+- 2026-12-07 ~11:50 IST: U3 LANDED (data platform Phase 5).
+  Worker in isolated worktree `work-scratch-data5`, branch
+  `data-phase5`, commit `c0be977` (7 new files, +1,614).
+  Migrations 0017 finance (15 tables), 0018 analytics
+  (4 tables), 0019 audit (5 tables); 24 tables, 24 RLS
+  policies. Money is integer minor units + currency; the
+  idempotency partial unique index covers invoice create,
+  payment record, refund request; `library_fines.
+  finance_invoice_id` is a composite FK; hostel charges have
+  no separate record (invoice line is the linkage); audit,
+  ledger, and app-log rows are append-only by trigger.
+  A 7th VM replacement wiped the cluster mid-unit; the worker
+  re-provisioned PostgreSQL itself, and the coordinator added
+  the 7th-replacement paragraph to POSTGRES_SETUP.md after the
+  merge.
+  Coordinator integration in `f3b4961`: retired the stale
+  `TestPhase4LibraryFineInvoiceStaysNull` no-finance-table
+  half (Phase 5 finance exists by design; the pre-link NULL
+  half stays). Verified on a FRESH DB `scratch_test_p5int2`:
+  **307 pass / 0 fail / 0 skip** (297 + 10 new); gofmt clean,
+  vet pass. Known limits: `library_fines.amount` stays
+  numeric(12,2) from Phase 4; sums/caps are service rules,
+  not DB constraints.
+- 2026-12-07 ~12:00 IST: U3 PUSHED + VERIFIED. Remote main
+  `94110c53` (522 files, no old-repos, migration 0017
+  present). Worktree `work-scratch-data5` pruned. Wave 2
+  spawned: U4 finance, U5 analytics, U6 log analyzer,
+  U7 Flutter.
+- 2026-12-07 ~12:15 IST: U6 LANDED (audit/log-analyzer
+  domain). Worker in isolated worktree `work-scratch-logs`,
+  branch `loganalyzer-domain`, commit `2ca13d2` (7 new files,
+  +2,872). All 15 contract operations; append-only triggers
+  proven by test; redaction proven with seeded secrets
+  (`sk-live-SECRET-VALUE-123`, `password=hunter2-secret-value`
+  absent from both CSVs); correlation trace across logs +
+  audit events; no public log-ingestion write endpoint.
+  Coordinator spot-verified the loganalyzer package green on
+  a fresh DB `scratch_test_p5u6v` and re-ran the two
+  parallel-run timeouts the worker reported
+  (`TestInboxListGetMarkReadAndCounts`,
+  `TestFacilitiesRooms`) in isolation — both pass, so the
+  cause is parallel-run lock contention, not a defect.
+  Flagged for coordinator integration: identity role presets
+  do not yet contain `audit.log.read`, `audit.log.manage`,
+  `audit.export.manage` (explicit membership permissions only).
+  Merged to main as `a648742`; push batched with the next
+  wave-2 landing. U4, U5, U7 still running.
+- 2026-12-07 ~12:20 IST: U7 LANDED (Flutter fees +
+  analytics). Worker in isolated worktree
+  `work-scratch-flutter5`, branch `flutter-finance`, commit
+  `5c91c95` (15 files, +3,000/-58). FeesPage with student
+  picker, balance card, four tabs (invoices, receipts, fee
+  structure, payments); invoice + receipt detail pages;
+  analytics dashboard with five independently loading cards;
+  record-payment with Idempotency-Key reused on retry; money
+  as integer minor units (`Money` type, single float-to-int
+  conversion at the parse boundary). Coordinator re-ran
+  `flutter analyze` (no issues) and `flutter test` in the
+  worktree: **149 pass / 4 skipped, 0 fail** (130 + 19 new).
+  Live check did not run (no backend up in the worktree);
+  coordinator smoke-tests at integration. Merged to main as
+  `1240acd`; push batched with the next wave-2 landing. U4,
+  U5 still running.
+- 2026-12-07 ~12:21 IST: U5 LANDED (analytics domain).
+  Worker in isolated worktree `work-scratch-analytics`,
+  branch `analytics-domain`, commit `13ff844` (8 new files,
+  +3,549). All 22 contract operations: 5 dashboard summaries,
+  report definitions/runs, scheduled reports, CSV exports,
+  infra metrics. Dashboards aggregate the underlying source
+  tables tenant-scoped at read time (no reporting views exist
+  in migration 0018 — a reporting-view layer is a coordinator
+  follow-up); reconciliation proven in tests with exact seeded
+  numbers (enrollment 3/2/1/1, attendance rate 0.5, academic
+  pass rate 0.5 / average 60 with the absent mark excluded,
+  finance invoiced 1500.00 / collected 600.00 / outstanding
+  900.00 / overdue 500.00 / rate 0.4, hostel occupancy 0.5).
+  Runs and exports execute synchronously in the request (no
+  background worker this phase); export CSV bytes live in
+  service memory keyed by export id, so a process restart
+  makes a download return 404 (the contract stale-link
+  outcome). No PDF path. Coordinator spot-verified the
+  analytics package green on a fresh DB `scratch_test_p5u5v`:
+  **15 pass / 0 fail** (7 unit, 8 real-DB); gofmt clean, vet
+  pass. The worker's full-suite run showed 321 pass / 1 fail
+  (`TestWSReadEventBroadcast`, websocket timing flake that
+  passes in isolation; no websocket file touched — not caused
+  by this change). Flagged for coordinator integration:
+  identity role presets do not yet grant the new Phase 5
+  analytics permissions (`analytics.dashboard.read`,
+  `analytics.report.manage`, `analytics.metrics.read`);
+  explicit membership permissions only. Merged to main as
+  `06db8ab`; push batched with the next wave-2 landing.
+  Worktree `work-scratch-analytics` pruned. U4 still running.
+- 2026-12-07 ~12:22 IST: U4 LANDED (finance domain).
+  Worker in isolated worktree `work-scratch-finance`,
+  branch `finance-domain`, commit `d02faa9` (10 new files,
+  +6,320). All 51 contract operations: fee heads/plans/
+  schedules, invoices (incl. void, reminders, instalments),
+  concessions/scholarships, payments/receipts, refunds/
+  waivers with approve/reject, ledger, balances, overdue,
+  reconciliation. Money is int64 minor units + currency in
+  the service, decimal major units only at the HTTP boundary.
+  Invoice/receipt numbers are monotonic per tenant under a
+  transaction advisory lock. Idempotency: stored-row replay
+  with a SHA-256 fingerprint — replay returns 200 with the
+  original, a different request returns 409
+  `finance.idempotency_key_conflict`, a missing key returns
+  400. Library fine linkage via `finance_invoice_id` on the
+  fine; hostel charge as an invoice line (`source_type`
+  `hostel_charge`, `source_id` of the allocation). Fake
+  payment adapter only; no gateway credentials, keys, or
+  card data anywhere. Coordinator spot-verified the finance
+  package green on a fresh DB `scratch_test_p5u4v`: **16
+  pass / 0 fail** (11 flow + 5 unit); gofmt clean, vet pass.
+  One flaky assertion in the worker's first full run
+  (invoice lines with equal timestamps order by UUID; the
+  test assumed insertion order) was root-caused and fixed
+  in the test by looking lines up by `source_type`;
+  finance re-ran 16/16. Known limits: parent/student
+  own-scope narrowing is not implemented beyond tenant +
+  permission (no user-to-student linkage in this slice);
+  concession/scholarship creation, invoice void, refund/
+  waiver requests and rejections, and reminders write no
+  outbox event (no event schema exists for them); unmatched
+  gateway payments in reconciliation are gateway-method
+  payments recorded with no gateway reference (no external
+  feed). Merged to main as `3464cb8`; worktree
+  `work-scratch-finance` pruned. Wave 2 complete: all four
+  units landed.
+- 2026-12-07 ~12:30 IST: Wave-2 INTEGRATION (coordinator).
+  Wired finance, analytics, and loganalyzer into
+  `cmd/server/main.go` (both the with-DB branch via
+  `ModuleWithService(NewService(db, identitySvc))` and the
+  no-DB branch via `Module()`), following the hostel
+  pattern; finance uses the fake payment adapter. Added all
+  19 Phase 5 permissions to the identity role presets per
+  PRODUCT_SCOPE §4.3 (the 13 new ones plus the 6 that
+  already existed in the scope table: institution
+  administrator gains fee.read, invoice.manage, payment.
+  read, ledger.read, concession.manage, reminder.manage,
+  dashboard.read, report.manage, metrics.read, log.read,
+  log.manage, export.manage; accountant gains the full
+  finance set; parent/student gain invoice.read,
+  payment.read, concession.read; teacher gains payment.
+  record; auditor gains fee.read, ledger.read, dashboard.
+  read, log.read, export.manage; owner/principal/director
+  gain dashboard.read; IT/ops admin gains metrics.read and
+  log.manage; academic coordinator gains dashboard.read and
+  report.manage). Verified on a FRESH DB
+  `scratch_test_p5int3`: **355 pass / 0 fail / 0 skip**
+  (307 + U4 16 + U5 15 + U6 17); without DSN 141 pass /
+  214 skip / 0 fail; gofmt clean, vet pass, build pass.
+  Live smoke on a built binary (:18101, fresh DB
+  `scratch_test_p5smoke`): `/health/ready` 200 db ready,
+  18 modules incl. finance, analytics, audit;
+  `GET /api/v1/finance/invoices` unauthenticated now
+  answers **401, not 404 — the Phase 3/4 finance stub
+  drift is RESOLVED**; analytics dashboard/metrics,
+  finance fee-heads, and audit/logs all answer 401
+  unauthenticated (routes live, auth-gated). The
+  authenticated fee-to-payment curl flow is left to U8
+  (QA gate E2E).
 
 ## Phase 4 plan (units)
 

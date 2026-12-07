@@ -20,14 +20,17 @@ import (
 
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/academics"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/admissions"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/analytics"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/assessment"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/attendance"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/communication"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/facilities"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/finance"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/hostel"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/institution"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/library"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/loganalyzer"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/notifications"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/students"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/timetable"
@@ -84,6 +87,12 @@ func main() {
 		reg.Register(library.ModuleWithService(library.NewService(db, identitySvc)))
 		reg.Register(transport.ModuleWithService(transport.NewService(db, identitySvc)))
 		reg.Register(facilities.ModuleWithService(facilities.NewService(db, identitySvc)))
+		// Phase 5: finance (fake payment adapter only — no real
+		// gateway credentials), analytics, and the audit/log
+		// analyzer product domain.
+		reg.Register(finance.ModuleWithService(finance.NewService(db, identitySvc)))
+		reg.Register(analytics.ModuleWithService(analytics.NewService(db, identitySvc)))
+		reg.Register(loganalyzer.ModuleWithService(loganalyzer.NewService(db, identitySvc)))
 		commSvc := communication.NewService(db, identitySvc)
 		reg.Register(communication.ModuleWithService(commSvc))
 		notifSvc := notifications.NewService(db, identitySvc)
@@ -106,6 +115,9 @@ func main() {
 		reg.Register(library.Module())
 		reg.Register(transport.Module())
 		reg.Register(facilities.Module())
+		reg.Register(finance.Module())
+		reg.Register(analytics.Module())
+		reg.Register(loganalyzer.Module())
 		reg.Register(communication.Module())
 		reg.Register(notifications.Module())
 		reg.Register(websocket.Module())

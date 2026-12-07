@@ -6,6 +6,7 @@ import 'package:school_platform/core/errors/api_error.dart';
 import 'package:school_platform/core/network/api_client.dart';
 import 'package:school_platform/core/storage/secure_credential_store.dart';
 import 'package:school_platform/features/campus/campus_repository.dart';
+import 'package:school_platform/features/finance/finance_repository.dart';
 
 /// Live check for the Phase 4 campus surface against a locally
 /// built Go server. Skipped unless the environment asks for it, so
@@ -41,6 +42,7 @@ void main() {
     expect(baseUrl, isNotEmpty, reason: 'LIVE_BASE_URL is required.');
     final api = ApiClient(baseUrl: Uri.parse(baseUrl));
     final repo = CampusRepository(apiClient: api);
+    final finance = FinanceRepository(apiClient: api);
     final calls = <String, Future<List<dynamic>> Function()>{
       'hostel applications': () => repo.fetchApplications(),
       'hostel allocations': () => repo.fetchAllocations(),
@@ -52,6 +54,9 @@ void main() {
       'transport routes': () => repo.fetchRoutes(),
       'facility bookings': () => repo.fetchBookings(),
       'facility maintenance': () => repo.fetchMaintenance(),
+      'finance invoices': () => finance.fetchInvoices(),
+      'finance receipts': () => finance.fetchReceipts(),
+      'finance fee heads': () => finance.fetchFeeHeads(),
     };
     for (final entry in calls.entries) {
       try {
@@ -120,29 +125,40 @@ void main() {
     await probe('facility bookings', () => repo.fetchBookings());
     await probe('facility maintenance', () => repo.fetchMaintenance());
 
+    final finance = FinanceRepository(apiClient: api);
+    await probe('finance invoices', () => finance.fetchInvoices());
+    await probe('finance receipts', () => finance.fetchReceipts());
+    await probe('finance fee heads', () => finance.fetchFeeHeads());
+    await probe('finance fee plans', () => finance.fetchFeePlans());
+    await probe('finance payments', () => finance.fetchPayments());
+
     // The report is the evidence: the test log names every
     // endpoint and the live answer it gave.
     for (final entry in outcomes.entries) {
       // ignore: avoid_print
       print('LIVE ${entry.key}: ${entry.value}');
     }
-    expect(outcomes, hasLength(15));
+    expect(outcomes, hasLength(20));
 
-    // Finance stays a stub: the contract promises 501, and the
-    // live server is known to answer 404 instead (Phase 5 drift).
-    // Either way it is not a working endpoint, and the app shows
-    // no payment flow. The check records the live answer.
+    // Finance is wired in Phase 5 (openapi v0.5.0-phase5): the
+    // invoices endpoint is a real operation, so an authenticated
+    // call answers 200 or a 403 reason, never 501. No write is
+    // attempted here: writes are covered by the fake-client
+    // repository tests, and a live write would mutate the shared
+    // test database.
     try {
-      await api.get('/api/v1/finance/invoices');
-      fail('Finance invoices must not answer 200 before Phase 5.');
+      final invoices = await finance.fetchInvoices();
+      // ignore: avoid_print
+      print('LIVE finance invoices: 200 with ${invoices.length} item(s)');
     } on ApiError catch (e) {
       expect(
         e.statusCode,
-        anyOf(501, 404),
-        reason: 'Finance invoices must answer 501 (or the known 404 drift).',
+        403,
+        reason: 'Finance invoices must answer 200 or 403, got ${e.statusCode}.',
       );
+      expect(e.message, isNotEmpty);
       // ignore: avoid_print
-      print('LIVE finance invoices: ${e.statusCode} ${e.message}');
+      print('LIVE finance invoices: 403 ${e.message}');
     }
 
     await auth.logout();
