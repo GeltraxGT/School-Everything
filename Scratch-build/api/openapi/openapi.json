@@ -22837,7 +22837,7 @@
               "application/json": {
                 "example": {
                   "error": {
-                    "code": "hostel.bed_already_allocated",
+                    "code": "hostel.bed_unavailable",
                     "message": "The bed is already allocated to an active resident.",
                     "module": "hostel"
                   }
@@ -23276,7 +23276,7 @@
               "application/json": {
                 "example": {
                   "error": {
-                    "code": "hostel.bed_already_allocated",
+                    "code": "hostel.bed_unavailable",
                     "message": "The destination bed is already allocated to an active resident.",
                     "module": "hostel"
                   }

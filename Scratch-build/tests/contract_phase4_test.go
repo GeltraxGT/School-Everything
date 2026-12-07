@@ -398,8 +398,8 @@ func TestPhase4ConflictsDocumented(t *testing.T) {
 		method, path, code string
 	}{
 		{"post", "/api/v1/hostel/applications", "hostel.application_exists"},
-		{"post", "/api/v1/hostel/allocations", "hostel.bed_already_allocated"},
-		{"post", "/api/v1/hostel/allocations/{allocationId}/transfer", "hostel.bed_already_allocated"},
+		{"post", "/api/v1/hostel/allocations", "hostel.bed_unavailable"},
+		{"post", "/api/v1/hostel/allocations/{allocationId}/transfer", "hostel.bed_unavailable"},
 		{"post", "/api/v1/hostel/allocations/{allocationId}/check-in", "hostel.already_checked_in"},
 		{"post", "/api/v1/hostel/out-passes", "hostel.outpass_overlaps"},
 		{"post", "/api/v1/library/loans", "library.copy_not_available"},
