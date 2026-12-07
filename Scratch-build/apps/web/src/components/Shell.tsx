@@ -243,6 +243,7 @@ export function Shell() {
             </span>
             <button
               type="button"
+              data-testid="sign-out"
               onClick={() => void logout().then(() => navigate('/login'))}
               style={{ background: 'none', border: '1px solid var(--color-surfaceBorder)', borderRadius: 'var(--radius-control)', padding: 'var(--spacing-xs) var(--spacing-sm)', cursor: 'pointer', color: 'inherit' }}
             >

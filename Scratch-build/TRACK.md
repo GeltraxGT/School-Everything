@@ -474,6 +474,41 @@ selected design system) starts only after the user selects.**
   (no live-trip/position endpoint); a tile is omitted,
   never faked, when its read fails. U7 Playwright +
   NAV_MAP still running; U8 spawns after U7 lands.
+- 2026-12-07 ~22:05 IST: U7 PLAYWRIGHT + NAV_MAP
+  LANDED + VERIFIED + MERGED (remote SHA recorded on
+  push below). Worker commit `77a09f7` (16 files, +988:
+  43 Playwright tests in apps/web/tests/ — auth 6,
+  principal 8, accountant 5, teacher 6, warden 6, parent
+  6, invoice drawer 6 — plus playwright.config.ts,
+  seed-smoke-data.mjs, tests/README.md, docs/NAV_MAP.md
+  with every route from both tables exactly once, roles
+  and entry points; one data-testid added, `sign-out` on
+  the Shell Sign out button; @playwright/test 1.63.0
+  pinned, cached headless shell 1248 via executablePath —
+  `npx playwright install chromium` download failed and
+  its approval timed out, NOT retried). Coordinator
+  verified on main: gofmt clean, vet pass, `npm run
+  build` green (chunk-size warning, no code splitting
+  yet), `npx playwright test` **43 passed, 0 failed
+  (2.0m)** headless shell 1248 against the live Go
+  backend on :8080 (18 modules) + scratch_web — note:
+  main's node_modules lacked @playwright/test, so
+  `npm ci` was needed before the run. Merged as
+  `795d7d1`, worktree pruned. NEW FINDING gap 10:
+  teacher dashboard shows a generic 403 error state
+  with no KPI row (error text does not name the missing
+  permission). Other worker-recorded findings: web
+  `/fees/invoices/:id` redirect drops the id;
+  ListOverdue transitions past-due invoices to `overdue`
+  as a side effect of the GET (overdue filter empty on a
+  fresh DB until that endpoint runs); seed helpers hard-
+  code student/invoice ids that must be updated after a
+  re-seed; U6 smoke-user passwords were not recorded, so
+  the worker reset all six to the test-only value
+  `smoke-test-only` (local test DB only, documented in
+  tests/README.md). A VM replacement hit mid-U7 (11th);
+  worker re-provisioned PostgreSQL + scratch_web itself.
+  U8 archive + QA gate spawns next.
 
 ## Phase 5 plan (units)
 
