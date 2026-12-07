@@ -15,6 +15,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -100,6 +102,30 @@ func ParseConfig(cfg Config) (*pgxpool.Config, error) {
 	poolCfg.MaxConnIdleTime = cfg.MaxConnIdleTime
 	poolCfg.HealthCheckPeriod = cfg.HealthCheckPeriod
 	poolCfg.ConnConfig.ConnectTimeout = cfg.ConnectTimeout
+	// Timestamps are UTC everywhere, regardless of the timezone the
+	// host process or the PostgreSQL cluster was started with. Two
+	// parts, both needed. First, the session timezone is UTC, so
+	// server-side time functions and text-format timestamps render
+	// in UTC. Second, pgx decodes timestamptz into time.Local by
+	// default (its TimestamptzCodec ScanLocation is nil, and the
+	// binary decode builds the value with time.Unix), so under a
+	// non-UTC process timezone every scanned timestamp came back
+	// with a local offset and the API returned e.g. 14:30+05:30
+	// for an instant stored as 09:00Z. Each pgx connection gets
+	// its own type map, so the scan location is set per
+	// connection in AfterConnect rather than once on the config.
+	if poolCfg.ConnConfig.RuntimeParams == nil {
+		poolCfg.ConnConfig.RuntimeParams = map[string]string{}
+	}
+	poolCfg.ConnConfig.RuntimeParams["timezone"] = "UTC"
+	poolCfg.AfterConnect = func(ctx context.Context, conn *pgx.Conn) error {
+		if typ, ok := conn.TypeMap().TypeForOID(pgtype.TimestamptzOID); ok {
+			if codec, ok := typ.Codec.(*pgtype.TimestamptzCodec); ok {
+				codec.ScanLocation = time.UTC
+			}
+		}
+		return nil
+	}
 	return poolCfg, nil
 }
 

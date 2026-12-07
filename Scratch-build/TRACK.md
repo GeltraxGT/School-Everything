@@ -360,6 +360,13 @@ DB, Flutter 130 pass / 4 skipped, live smoke :18097 ready 200,
   unauthenticated; server stopped afterwards. **Phase 5
   GATE: MET.** All 9 units landed; no VM replacement
   during the final stretch (the 7th was mid-U3).
+- 2026-12-07 ~13:00 IST: U8 + gate docs PUSHED +
+  VERIFIED. Remote main
+  `8b829c7384a2a948886b3a2caaa60bf186e0f15c` (560 files
+  in tree, 0 paths under `all old-repos/`; PHASE5_GATE.md
+  and qa_gate_phase5_test.go present on remote). This
+  TRACK entry itself is local-only, batched with the next
+  push.
 
 ## Phase 4 plan (units)
 
