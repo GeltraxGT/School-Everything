@@ -190,6 +190,11 @@ selected design system) starts only after the user selects.**
   contrast ratios and D13 21:1/19.6:1 claims are stated
   values, not instrumented measurements; D10 map is
   schematic. Push batched below.
+- 2026-12-07 ~15:48 IST: Wave 2 + wiring PUSHED +
+  VERIFIED. Remote main `f827e539` (813 tracked files,
+  no old-repos; all 15 web indexes present, main.dart
+  wired). Local HEAD `cac296c`. All 6 wave-2 worktrees
+  pruned. Selection-pack worker spawned next.
 
 ## Phase 5 plan (units)
 
