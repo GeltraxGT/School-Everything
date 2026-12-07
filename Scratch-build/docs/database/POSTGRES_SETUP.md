@@ -146,6 +146,28 @@ database. Deviation from the documented procedure: none.
 The coordinator recorded this paragraph after the merge; the
 worker's own re-verification stands.
 
+**Re-provisioned again 2026-12-07 after a tenth VM
+replacement (~20:31 IST, uptime ~1h14m).** The replacement again
+wiped the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and the `scratch_test` role and
+database (test data only, nothing real lost). The eight `.deb`
+files at `~/pgsql-binaries/debs/` survived, as did Go 1.24.0 at
+`~/go-dist/go` and the Flutter SDK at `~/flutter-sdk`. Re-ran
+`dpkg -i` on the eight files in the order listed below,
+`pg_ctlcluster 16 main start`, recreated the role and database
+with the commands above, and re-verified the full Phase 5
+baseline from main at `48eb87a` in worktree
+`~/workspace/work-scratch-pg10` (branch `pg-reprovision10`):
+`go test -count=1 -p 1 -v ./...` with `TEST_DATABASE_URL` set
+gives **364 pass, 0 fail, 0 skip** under `TZ=Asia/Kolkata` and
+again **364 pass, 0 fail, 0 skip** under `TZ=UTC` (20 packages
+ok in each run). `flutter analyze` in `apps/mobile` gives no
+issues; `flutter test` gives **149 pass, 4 skipped, 0 fail**.
+`flutter analyze` in `apps/ui-explorations` gives no issues;
+`flutter test` gives **121 pass, 0 skipped, 0 fail**. The
+known `TestWSReadEventBroadcast` flake did not appear in
+either Go run. Deviation from the documented procedure: none.
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in

@@ -95,6 +95,86 @@ selected design system) starts only after the user selects.**
   `internal/platform/database/database.go` unless a unit
   genuinely needs to (it should not).
 
+## Phase 6 part 2 plan (units) — "One Connected Product UI"
+
+- USER'S PICK (2026-12-07 ~20:30 IST, supersedes "keep all 15,
+  decide later"): ONE design system, not fifteen. Hybrid —
+  structure D12 Modular Bento (role-based home of tiles, each
+  tile navigates to its module), numbers/money D09 Financial
+  (clear money hierarchy, tabular figures, due/overdue states),
+  tone/typography D02 Editorial (calm, generous whitespace,
+  strong headline numerals). To use a different direction,
+  swap the tokens in §2 only; layout, navigation and behaviour
+  stay the same. Full brief: the user's pasted spec (mobile
+  app + web dashboard, both on the Go backend).
+- U1 PILOT: re-provision PostgreSQL (10th VM replacement wiped
+  it) + re-verify baselines (Go 364/364 under BOTH
+  TZ=Asia/Kolkata and TZ=UTC, Flutter mobile 149/4,
+  explorations 121/121) before any new part-2 code.
+- U2 TOKENS (pilot for the design system, unblocks both
+  surfaces): `packages/design-tokens/tokens.json` (D12+D09+D02
+  hybrid) + generator producing the Dart ThemeData extension
+  and the CSS variables / Tailwind theme from that file.
+  Never hard-code a colour, size or radius in a screen.
+- U3 FLUTTER SHELL: go_router route table (go_router is NOT
+  yet a dependency — add it) + StatefulShellRoute, role-based
+  tabs AT MOST 5 per role (Parent/Student, Teacher, Warden,
+  Transport/Driver per brief §4.2), entry flow (Splash →
+  Tenant select → Login → Biometric opt-in → Role picker →
+  Child picker → Home; lock screen on resume returns to the
+  exact screen left), child/role switcher in the top bar,
+  replaces the `indexWhere(label == …)` lookups in
+  `apps/mobile/lib/features/home/home_shell.dart`.
+- U4 FLUTTER COMPONENTS + HOME BENTO: shared component
+  library per brief §3 (same names/props as web: AppShell,
+  TopBar, TabBar, RoleSwitcher, ChildSwitcher, StatTile,
+  BentoGrid, ListRow with FLEXIBLE value column, StatusPill,
+  MoneyAmount, SubjectChip, EmptyState, ErrorState,
+  Skeleton, Sheet/Dialog, SearchField, FilterBar, Toast,
+  OfflineBanner, Avatar) + Home bento grid where every tile
+  opens its module already filtered to the tile's item;
+  detail titles name the item (e.g. "Invoice INV-2026-0114",
+  never a mock label); required states per brief §7.
+- U5 FLUTTER FEATURE WIRING: Learning / Fees / Messages / Me
+  flows wired to the real API (fee-to-payment incl. invoice
+  detail → pay → receipt, chat threads, alerts); role
+  scoping — a parent session never renders school-wide or
+  other-class figures (fixes the §0 problem 3 leak); no
+  duplicated values on one screen; no mock labels.
+- U6 WEB APP: `apps/web` (React + TypeScript + Vite, React
+  Router, TanStack Query against the Go API, shadcn/ui
+  primitives themed from §2 tokens, Recharts): TopBar
+  (search ⌘K · campus switcher · role switcher ·
+  notifications · avatar), grouped SideNav filtered by role
+  permission (items hidden, not greyed out; server still
+  enforces), role dashboards with KPI drill-downs (every KPI
+  opens its filtered table; rows open the detail drawer;
+  profile links go both ways), responsive (icons <1280px,
+  drawer <768px).
+- U7 WEB TESTS + NAV MAP: Playwright tests that click every
+  KPI and assert the filtered destination + `docs/NAV_MAP.md`
+  (one table: every route, screen behind it, roles allowed,
+  entry points — tile, row, push, deep link).
+- U8 ARCHIVE + QA GATE: archive-mark `apps/ui-explorations`
+  (README note in the app + main README note; stop building
+  new work on it; DO NOT DELETE — deletion needs the user's
+  explicit word) + QA gate tests + `docs/qa/PHASE6_GATE.md`.
+  Gate = brief §9 acceptance checklist, each item checked by
+  the coordinator's own verification, not worker claims.
+- Parked hardening from part 1 (fold in where they fit):
+  distinct already-decided error codes for refund/waiver
+  double-decide, reporting-view layer for analytics,
+  background worker for report runs/exports, parent/student
+  own-scope narrowing, background job marking unreturned
+  out-passes overdue, other Phase 4/5 known limits.
+- Rolling window max 7 direct children. One owner per
+  file/path; isolated worktrees under
+  `~/workspace/work-scratch-<unit>`. TRACK.md and
+  CHANGELOG.md are coordinator-owned; workers never edit
+  them. Verify each unit on its own fresh DB where Go code
+  changes (UI-only units: Flutter analyze + test, web build
+  + Playwright green). TMPDIR=~/tmp-build if /tmp fills.
+
 ## Phase 6 progress
 
 - 2026-12-07 ~14:40 IST: Phase 6 coordinator spawned.
@@ -219,6 +299,38 @@ selected design system) starts only after the user selects.**
   Worktree pruned. **HARD STOP reached: no design-system
   build-out until the user selects a direction. Part 2
   (hardening + selected design system) is not planned.**
+- 2026-12-07 ~20:30 IST: User pasted the "One Connected
+  Product UI" brief — THIS IS the direction decision,
+  superseding "keep all 15, decide later". Hybrid pick:
+  D12 structure + D09 numbers/money + D02 tone. One design
+  system, one navigable product on two surfaces (Flutter
+  `apps/mobile` + React web dashboard `apps/web`), both on
+  the Go backend. Tokens in `packages/design-tokens/`; shared
+  components; go_router shell with ≤5 role-based tabs; every
+  tile/row navigates; web SideNav grouped by domain,
+  role-filtered, KPI drill-downs; same nouns/URLs both
+  surfaces; NAV_MAP.md; acceptance checklist is the gate.
+  Archive (NOT delete) `apps/ui-explorations` once the
+  chosen tokens ship. Phase 6 part 2 coordinator spawned
+  ~20:31 IST. Baseline at start: local main `48eb87a`,
+  remote main `18baa646` (incremental push script), Go
+  364/364 both TZs, mobile 149/4, explorations 121/121.
+  10th VM replacement wiped PostgreSQL again (~19:18 IST);
+  U1 pilot (re-provision + baseline re-verify) spawned
+  first, worktree `work-scratch-pg10`, branch
+  `pg-reprovision10`.
+- 2026-12-07 ~20:45 IST: U1 PILOT LANDED + VERIFIED +
+  MERGED. Worker commit `12d9a4f` (1 file, +22 lines,
+  POSTGRES_SETUP.md 10th re-provision note only). Baselines
+  reproduced exactly: Go 364/0/0 under BOTH TZ=Asia/Kolkata
+  and TZ=UTC; Flutter mobile analyze clean, test 149/4;
+  explorations analyze clean, test 121/121. WS flake did not
+  appear. Coordinator verified on main after merge
+  (gofmt clean, vet pass, Go 364/0/0 IST, mobile analyze
+  clean + 149/4). Merged as `3f565bf` (merge commit — main
+  had moved with the part-2 plan commit `fe57911`, so no
+  fast-forward). Worktree pruned. Push batched below; U2
+  tokens + U3 Flutter shell spawn next.
 
 ## Phase 5 plan (units)
 
