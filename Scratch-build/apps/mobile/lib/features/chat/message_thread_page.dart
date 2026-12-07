@@ -26,14 +26,26 @@ class MessageThreadPage extends StatefulWidget {
     required this.apiClient,
     required this.outbox,
     required this.currentUserId,
-    required this.conversation,
+    this.conversation,
+    this.conversationId,
     this.socket,
-  });
+  }) : assert(
+         conversation != null || conversationId != null,
+         'MessageThreadPage needs a conversation or a conversationId',
+       );
 
   final ApiClient apiClient;
   final Outbox outbox;
   final String currentUserId;
-  final ConversationSummary conversation;
+
+  /// The conversation when the caller already has it (for
+  /// example from the conversations list).
+  final ConversationSummary? conversation;
+
+  /// The conversation to fetch (`GET /communication/conversations/{id}`)
+  /// when the route only carries the id. The title then names the
+  /// conversation instead of the id.
+  final String? conversationId;
   final ChatSocket? socket;
 
   @override
@@ -41,28 +53,76 @@ class MessageThreadPage extends StatefulWidget {
 }
 
 class _MessageThreadPageState extends State<MessageThreadPage> {
-  late final ChatController _controller;
+  ChatController? _controller;
   final _composer = TextEditingController();
   ChatMessage? _replyTo;
   bool _sending = false;
+  ConversationSummary? _conversation;
+  ApiError? _conversationError;
+  bool _conversationLoading = false;
+
+  ChatController get _chat => _controller!;
 
   @override
   void initState() {
     super.initState();
+    if (widget.conversation != null) {
+      _conversation = widget.conversation;
+      _startController(_conversation!);
+    } else {
+      _fetchConversation();
+    }
+  }
+
+  Future<void> _fetchConversation() async {
+    setState(() => _conversationLoading = true);
+    try {
+      final conversation = await ConversationsRepository(
+        apiClient: widget.apiClient,
+      ).fetchConversation(widget.conversationId!);
+      if (!mounted) return;
+      setState(() {
+        _conversation = conversation;
+        _conversationLoading = false;
+      });
+      _startController(conversation);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _conversationError = e is ApiError
+            ? e
+            : e is TransportException
+                ? ApiError(
+                    code: 'platform.offline',
+                    module: 'platform',
+                    message: e.message,
+                  )
+                : ApiError(
+                    code: 'platform.error',
+                    module: 'platform',
+                    message: '$e',
+                  );
+        _conversationLoading = false;
+      });
+    }
+  }
+
+  void _startController(ConversationSummary conversation) {
     _controller = ChatController(
       repository: ConversationsRepository(apiClient: widget.apiClient),
       outbox: widget.outbox,
-      conversationId: widget.conversation.id,
+      conversationId: conversation.id,
       currentUserId: widget.currentUserId,
       socket: widget.socket,
     );
-    _controller.start();
+    _controller!.start();
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _composer.dispose();
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
@@ -71,7 +131,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
     if (text.trim().isEmpty || _sending) return;
     setState(() => _sending = true);
     try {
-      await _controller.send(text, replyToMessageId: _replyTo?.id);
+      await _chat.send(text, replyToMessageId: _replyTo?.id);
       _composer.clear();
       setState(() => _replyTo = null);
     } on ApiError catch (e) {
@@ -103,7 +163,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                       onPressed: () async {
                         Navigator.of(context).pop();
                         try {
-                          await _controller.toggleReaction(message, emoji);
+                          await _chat.toggleReaction(message, emoji);
                         } on ApiError catch (e) {
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
@@ -135,7 +195,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
               onTap: () async {
                 Navigator.of(context).pop();
                 try {
-                  await _controller.togglePin(message);
+                  await _chat.togglePin(message);
                 } on ApiError catch (e) {
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -161,7 +221,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                 onTap: () async {
                   Navigator.of(context).pop();
                   try {
-                    await _controller.deleteMessage(message);
+                    await _chat.deleteMessage(message);
                   } on ApiError catch (e) {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
@@ -178,7 +238,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                 onTap: () async {
                   Navigator.of(context).pop();
                   try {
-                    await _controller.reportMessage(message, 'other');
+                    await _chat.reportMessage(message, 'other');
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
@@ -229,7 +289,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
     );
     if (next == null || next.trim().isEmpty || next == message.body) return;
     try {
-      await _controller.editMessage(message, next.trim());
+      await _chat.editMessage(message, next.trim());
     } on ApiError catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -241,17 +301,42 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_conversationLoading) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Conversation')),
+        body: const _ThreadSkeleton(),
+      );
+    }
+    if (_conversationError != null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Conversation')),
+        body: SectionPlaceholder(
+          title: 'Could not load conversation',
+          body: _conversationError!.message,
+          state: _conversationError!.code == 'platform.offline'
+              ? SectionState.offline
+              : SectionState.error,
+          onRetry: _fetchConversation,
+        ),
+      );
+    }
+    if (_controller == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Conversation')),
+        body: const _ThreadSkeleton(),
+      );
+    }
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.conversation.displayTitle()),
+        title: Text(_conversation?.displayTitle() ?? 'Conversation'),
         actions: [
           ListenableBuilder(
-            listenable: _controller,
+            listenable: _chat,
             builder: (context, _) => Padding(
               padding: const EdgeInsets.only(right: 12),
               child: Chip(
                 label: Text(
-                  _controller.socketLive ? 'Live' : 'Reconnecting',
+                  _chat.socketLive ? 'Live' : 'Reconnecting',
                 ),
                 visualDensity: VisualDensity.compact,
               ),
@@ -260,24 +345,24 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
         ],
       ),
       body: ListenableBuilder(
-        listenable: _controller,
+        listenable: _chat,
         builder: (context, _) {
-          if (_controller.loading) {
-            return const Center(child: CircularProgressIndicator());
+          if (_chat.loading) {
+            return const _ThreadSkeleton();
           }
-          if (_controller.error != null && _controller.messages.isEmpty) {
+          if (_chat.error != null && _chat.messages.isEmpty) {
             return SectionPlaceholder(
               title: 'Could not load messages',
-              body: _controller.error!.message,
-              state: _controller.error!.code == 'platform.offline'
+              body: _chat.error!.message,
+              state: _chat.error!.code == 'platform.offline'
                   ? SectionState.offline
                   : SectionState.error,
-              onRetry: _controller.load,
+              onRetry: _chat.load,
             );
           }
           return Column(
             children: [
-              if (_controller.pending.isNotEmpty)
+              if (_chat.pending.isNotEmpty)
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -286,13 +371,13 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                   ),
                   color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   child: Text(
-                    '${_controller.pending.length} message(s) waiting to send — they will send when you reconnect.',
+                    '${_chat.pending.length} message(s) waiting to send — they will send when you reconnect.',
                     textAlign: TextAlign.center,
                   ),
                 ),
               Expanded(
-                child: _controller.messages.isEmpty &&
-                        _controller.pending.isEmpty
+                child: _chat.messages.isEmpty &&
+                        _chat.pending.isEmpty
                     ? const SectionPlaceholder(
                         title: 'No messages yet',
                         body: 'Say hello — the first message starts the conversation.',
@@ -300,19 +385,19 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
-                        itemCount: _controller.messages.length +
-                            _controller.pending.length,
+                        itemCount: _chat.messages.length +
+                            _chat.pending.length,
                         itemBuilder: (context, index) {
-                          if (index < _controller.messages.length) {
-                            return _messageRow(_controller.messages[index]);
+                          if (index < _chat.messages.length) {
+                            return _messageRow(_chat.messages[index]);
                           }
-                          final pending = _controller
-                              .pending[index - _controller.messages.length];
+                          final pending = _chat
+                              .pending[index - _chat.messages.length];
                           return _pendingRow(pending);
                         },
                       ),
               ),
-              if (_controller.typingUserIds.isNotEmpty)
+              if (_chat.typingUserIds.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -321,9 +406,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      _controller.typingUserIds.length == 1
+                      _chat.typingUserIds.length == 1
                           ? 'Someone is typing…'
-                          : '${_controller.typingUserIds.length} people are typing…',
+                          : '${_chat.typingUserIds.length} people are typing…',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
@@ -366,7 +451,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                           ),
                           maxLines: 4,
                           minLines: 1,
-                          onChanged: (_) => _controller.sendTyping(),
+                          onChanged: (_) => _chat.sendTyping(),
                           onSubmitted: (_) => _send(),
                         ),
                       ),
@@ -399,7 +484,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
     final mine = message.senderUserId == widget.currentUserId;
     final reply = message.replyToMessageId == null
         ? null
-        : _controller.messages
+        : _chat.messages
             .where((m) => m.id == message.replyToMessageId)
             .firstOrNull;
     return GestureDetector(
@@ -503,7 +588,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                 if (pending.failed) ...[
                   const SizedBox(width: 8),
                   TextButton(
-                    onPressed: () => _controller.retryPending(pending),
+                    onPressed: () => _chat.retryPending(pending),
                     child: const Text('Retry'),
                   ),
                 ],
@@ -520,5 +605,46 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
     final hour = local.hour.toString().padLeft(2, '0');
     final minute = local.minute.toString().padLeft(2, '0');
     return '$hour:$minute';
+  }
+}
+
+
+/// Skeleton for a thread while the conversation itself loads:
+/// blocks shaped like message rows, never a bare spinner.
+class _ThreadSkeleton extends StatelessWidget {
+  const _ThreadSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: const [
+        _SkeletonBubble(right: false),
+        _SkeletonBubble(right: true),
+        _SkeletonBubble(right: false),
+      ],
+    );
+  }
+}
+
+class _SkeletonBubble extends StatelessWidget {
+  const _SkeletonBubble({required this.right});
+
+  final bool right;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: right ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        width: 220,
+        height: 48,
+        margin: const EdgeInsets.symmetric(vertical: 6),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+    );
   }
 }

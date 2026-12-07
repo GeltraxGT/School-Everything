@@ -1,0 +1,83 @@
+import 'package:flutter/material.dart';
+
+import '../../core/components/components.dart';
+import '../../core/errors/api_error.dart';
+
+/// Shared loading / error / empty states for the wired feature
+/// pages (brief section 7). Loading is a skeleton, never a bare
+/// spinner. Errors name the failure, show the correlation ID for
+/// support, and offer a retry. A 403 is a permission state, never
+/// a generic error and never an empty list.
+class ScreenStates {
+  const ScreenStates._();
+
+  static Widget loading({int rows = 4}) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (var i = 0; i < rows; i++) ...[
+          const Skeleton(height: 72),
+          const SizedBox(height: 12),
+        ],
+      ],
+    );
+  }
+
+  static Widget error(ApiError error, {required VoidCallback onRetry}) {
+    if (error.isForbidden || error.statusCode == 403) {
+      return PermissionDeniedState(
+        title: 'Not available for your role',
+        body: error.message,
+      );
+    }
+    if (error.code == 'platform.offline') {
+      return Column(
+        children: [
+          const OfflineBanner(),
+          Expanded(
+            child: ErrorState(
+              title: 'You are offline',
+              message: error.message,
+              correlationId: error.correlationId,
+              onRetry: onRetry,
+            ),
+          ),
+        ],
+      );
+    }
+    return ErrorState(
+      title: 'Could not load this page',
+      message: error.message,
+      correlationId: error.correlationId,
+      onRetry: onRetry,
+    );
+  }
+
+  static Widget empty({
+    required String title,
+    required String body,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) {
+    return EmptyState(
+      title: title,
+      body: body,
+      actionLabel: actionLabel,
+      onAction: onAction,
+    );
+  }
+}
+
+/// Converts a load failure into the [ApiError] the states above
+/// render. Transport failures become the offline error.
+ApiError toApiError(Object e) {
+  if (e is ApiError) return e;
+  if (e is TransportException) {
+    return ApiError(
+      code: 'platform.offline',
+      module: 'platform',
+      message: e.message,
+    );
+  }
+  return ApiError(code: 'platform.error', module: 'platform', message: '$e');
+}

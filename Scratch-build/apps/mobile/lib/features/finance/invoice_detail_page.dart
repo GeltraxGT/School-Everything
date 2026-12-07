@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
 import '../campus/campus_widgets.dart';
+import '../home/screen_states.dart';
 import '../home/section_placeholder.dart';
 import 'finance_repository.dart';
 
@@ -239,7 +241,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
     return Scaffold(
       appBar: AppBar(title: Text('Invoice ${_invoice.invoiceNumber}')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? ScreenStates.loading()
           : _error != null
               ? SectionPlaceholder(
                   title: 'Could not load invoice',
@@ -320,14 +322,31 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                             ),
                           ),
                       const SizedBox(height: 16),
-                      if (_invoice.isPayable)
+                      if (_invoice.isPayable) ...[
                         FilledButton.icon(
+                          onPressed: () => context.go(
+                            '/fees/invoices/${_invoice.id}/pay',
+                          ),
+                          icon: const Icon(Icons.payments_outlined),
+                          label: const Text('Pay this invoice'),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
                           onPressed: _submitting
                               ? null
                               : _showRecordPaymentDialog,
-                          icon: const Icon(Icons.payments_outlined),
+                          icon: const Icon(Icons.receipt_long_outlined),
                           label: const Text('Record a payment'),
-                        )
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: () => context.go(
+                            '/fees/invoices/${_invoice.id}/receipt',
+                          ),
+                          icon: const Icon(Icons.receipt_outlined),
+                          label: const Text('View receipts'),
+                        ),
+                      ]
                       else
                         Text(
                           'This invoice is ${_invoice.status} and cannot '

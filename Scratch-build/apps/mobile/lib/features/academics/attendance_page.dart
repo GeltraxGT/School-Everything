@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../home/screen_states.dart';
 import '../home/section_placeholder.dart';
 import 'academic_repository.dart';
 import 'student_picker.dart';
@@ -113,7 +114,7 @@ class _AttendancePageState extends State<AttendancePage> {
   @override
   Widget build(BuildContext context) {
     if (_loading && _summary == null) {
-      return const Center(child: CircularProgressIndicator());
+      return ScreenStates.loading();
     }
     if (_error != null && _students.isEmpty) {
       return SectionPlaceholder(

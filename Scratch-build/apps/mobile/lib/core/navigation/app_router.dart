@@ -5,7 +5,6 @@ import '../auth/auth_repository.dart';
 import '../auth/auth_state.dart';
 import '../auth/biometric_unlock.dart';
 import '../models/finance_models.dart';
-import '../models/models.dart';
 import '../network/api_client.dart';
 import '../network/connectivity_monitor.dart';
 import '../notifications/deep_links.dart';
@@ -14,20 +13,33 @@ import '../realtime/chat_socket.dart';
 import '../storage/outbox.dart';
 import '../storage/secure_credential_store.dart';
 import '../../features/academics/attendance_page.dart';
+import '../../features/academics/child_picker_page.dart';
 import '../../features/academics/fees_page.dart';
+import '../../features/academics/result_detail_page.dart';
 import '../../features/academics/results_page.dart';
+import '../../features/academics/student_detail_page.dart';
 import '../../features/academics/timetable_page.dart';
 import '../../features/auth/lock_screen.dart';
 import '../../features/auth/login_page.dart';
+import '../../features/auth/role_picker_page.dart';
 import '../../features/auth/tenant_select_page.dart';
 import '../../features/campus/campus_page.dart';
 import '../../features/campus/facilities_page.dart';
 import '../../features/campus/hostel_page.dart';
+import '../../features/campus/incidents_page.dart';
 import '../../features/campus/library_page.dart';
+import '../../features/campus/out_pass_page.dart';
+import '../../features/campus/roll_call_page.dart';
+import '../../features/campus/rooms_page.dart';
+import '../../features/campus/route_detail_page.dart';
 import '../../features/campus/transport_page.dart';
+import '../../features/campus/trip_detail_page.dart';
 import '../../features/chat/conversations_page.dart';
 import '../../features/chat/message_thread_page.dart';
+import '../../features/finance/analytics_dashboard_page.dart';
 import '../../features/finance/invoice_detail_page.dart';
+import '../../features/finance/invoice_receipt_page.dart';
+import '../../features/finance/pay_page.dart';
 import '../../features/finance/receipt_detail_page.dart';
 import '../../features/home/dashboard_page.dart';
 import '../../features/home/home_shell.dart';
@@ -35,7 +47,9 @@ import '../../features/notifications/inbox_page.dart';
 import '../../features/settings/profile_page.dart';
 import '../../features/staff/approvals_page.dart';
 import '../../features/staff/attendance_marking_page.dart';
+import '../../features/staff/marks_entry_page.dart';
 import '../../features/staff/staff_dashboard_page.dart';
+import '../../theme/theme_mode.dart';
 import 'app_role.dart';
 import 'navigation_scope.dart';
 
@@ -53,6 +67,7 @@ class AppRouterDeps {
     required this.socket,
     required this.scope,
     this.notificationService,
+    this.themeModeController,
   });
 
   final AuthController auth;
@@ -65,6 +80,11 @@ class AppRouterDeps {
   final ChatSocket socket;
   final NavigationScope scope;
   final NotificationService? notificationService;
+
+  /// The app-wide theme controller. Null until main passes the
+  /// SchoolApp controller in: ProfilePage only renders the theme
+  /// selector when this is present.
+  final ThemeModeController? themeModeController;
 }
 
 /// The one route table (brief section 4.4). Every screen, deep
@@ -76,9 +96,10 @@ class AppRouterDeps {
 /// (StatefulShellRoute). Full-screen campus routes sit outside the
 /// shell because they are reached from Home tiles and Me, not tabs.
 ///
-/// Gaps where the closest existing screen stands in for a screen
-/// that does not exist yet are marked GAP below and listed for U5.
-/// No new feature screen is built here.
+/// Wiring (U5): every Home tile destination resolves here, and
+/// every gap the old table marked GAP now has a real screen. The
+/// reconciled table is recorded in the wiring report; the tile
+/// destinations in home_models.dart are the other half of it.
 GoRouter buildAppRouter(
   AppRouterDeps deps, {
   AppRole? role,
@@ -214,31 +235,28 @@ GoRouter buildAppRouter(
           store: deps.credentialStore,
         ),
       ),
-      // GAP (U5): no standalone role picker screen exists. Roles
-      // live on memberships, so the tenant picker is the closest
-      // existing picker surface; the in-shell role switcher in the
-      // top bar is the interim way to change roles.
       GoRoute(
         path: '/role',
-        builder: (context, state) => TenantSelectPage(auth: deps.auth),
+        builder: (context, state) =>
+            RolePickerPage(auth: deps.auth, scope: deps.scope),
       ),
-      // GAP (U5): no standalone child picker screen exists. The
-      // home dashboard hosts the StudentPicker, so this route shows
-      // the home page that carries it.
       GoRoute(
         path: '/child',
-        builder: (context, state) => _homePage(deps, effectiveRole),
+        builder: (context, state) => ChildPickerPage(
+          apiClient: deps.apiClient,
+          scope: deps.scope,
+        ),
       ),
       GoRoute(
         path: '/profile',
         redirect: (context, state) => '/me',
       ),
-      // GAP (U5): no student detail screen exists. The noun
-      // /students/:id scopes the home dashboard to that child.
       GoRoute(
         path: '/students/:studentId',
-        redirect: (context, state) =>
-            '/home?child=${state.pathParameters['studentId']}',
+        builder: (context, state) => StudentDetailPage(
+          apiClient: deps.apiClient,
+          studentId: state.pathParameters['studentId']!,
+        ),
       ),
       GoRoute(
         path: '/campus',
@@ -261,14 +279,11 @@ GoRouter buildAppRouter(
           'Transport',
         ),
       ),
-      // GAP (U5): no trip detail screen exists. The transport page
-      // is the closest existing screen; it does not consume the
-      // trip id yet.
       GoRoute(
         path: '/campus/transport/trips/:tripId',
-        builder: (context, state) => _titled(
-          TransportPage(apiClient: deps.apiClient),
-          'Trip ${state.pathParameters['tripId']}',
+        builder: (context, state) => TripDetailPage(
+          apiClient: deps.apiClient,
+          tripId: state.pathParameters['tripId']!,
         ),
       ),
       GoRoute(
@@ -328,6 +343,7 @@ Widget _tabPage(AppTab tab, AppRouterDeps deps, AppRole role) {
       repository: deps.authRepository,
       biometric: deps.biometric,
       store: deps.credentialStore,
+      themeMode: deps.themeModeController,
     ),
     AppTab.classes => AttendanceMarkingPage(
       apiClient: deps.apiClient,
@@ -339,9 +355,7 @@ Widget _tabPage(AppTab tab, AppRouterDeps deps, AppRole role) {
     ),
     AppTab.hostel => HostelPage(apiClient: deps.apiClient),
     AppTab.routes => TransportPage(apiClient: deps.apiClient),
-    // GAP (U5): no incidents screen exists. The inbox is the
-    // alerts surface, so it stands in for incident reports.
-    AppTab.incidents => InboxPage(apiClient: deps.apiClient),
+    AppTab.incidents => IncidentsPage(apiClient: deps.apiClient),
   };
 }
 
@@ -350,6 +364,7 @@ Widget _homePage(AppRouterDeps deps, AppRole role) {
     return DashboardPage(
       apiClient: deps.apiClient,
       currentUserId: deps.auth.me?.user.id ?? '',
+      initialChildId: deps.scope.selectedChildId,
     );
   }
   return StaffDashboardPage(apiClient: deps.apiClient);
@@ -371,12 +386,15 @@ List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
         path: 'results',
         builder: (context, state) => ResultsPage(apiClient: deps.apiClient),
         routes: [
-          // GAP (U5): no result detail screen exists. The results
-          // list is the closest existing screen.
           GoRoute(
             path: ':resultId',
-            builder: (context, state) =>
-                ResultsPage(apiClient: deps.apiClient),
+            builder: (context, state) => ResultDetailPage(
+              apiClient: deps.apiClient,
+              resultId: state.pathParameters['resultId']!,
+              initialChildId:
+                  state.uri.queryParameters['child'] ??
+                  deps.scope.selectedChildId,
+            ),
           ),
         ],
       ),
@@ -389,28 +407,18 @@ List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
           invoice: _placeholderInvoice(state.pathParameters['invoiceId']!),
         ),
         routes: [
-          // The record-payment dialog lives on the invoice detail
-          // page, so /pay resolves to it. GAP (U5): no dedicated
-          // pay screen exists.
           GoRoute(
             path: 'pay',
-            builder: (context, state) => InvoiceDetailPage(
+            builder: (context, state) => PayPage(
               apiClient: deps.apiClient,
-              invoice: _placeholderInvoice(
-                state.pathParameters['invoiceId']!,
-              ),
+              invoiceId: state.pathParameters['invoiceId']!,
             ),
           ),
-          // GAP (U5): an invoice has no single receipt id to
-          // resolve, so this resolves to the invoice whose receipt
-          // is sought. A receipt lookup by invoice belongs to U5.
           GoRoute(
             path: 'receipt',
-            builder: (context, state) => InvoiceDetailPage(
+            builder: (context, state) => InvoiceReceiptPage(
               apiClient: deps.apiClient,
-              invoice: _placeholderInvoice(
-                state.pathParameters['invoiceId']!,
-              ),
+              invoiceId: state.pathParameters['invoiceId']!,
             ),
           ),
         ],
@@ -444,9 +452,7 @@ List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
           apiClient: deps.apiClient,
           outbox: deps.outbox,
           currentUserId: deps.auth.me?.user.id ?? '',
-          conversation: _placeholderConversation(
-            state.pathParameters['threadId']!,
-          ),
+          conversationId: state.pathParameters['threadId']!,
           socket: deps.socket,
         ),
       ),
@@ -456,6 +462,11 @@ List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
         path: 'campus',
         builder: (context, state) => CampusPage(apiClient: deps.apiClient),
       ),
+      GoRoute(
+        path: 'analytics',
+        builder: (context, state) =>
+            AnalyticsDashboardPage(apiClient: deps.apiClient),
+      ),
     ],
     AppTab.classes => [
       GoRoute(
@@ -463,37 +474,44 @@ List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
         builder: (context, state) => AttendanceMarkingPage(
           apiClient: deps.apiClient,
           biometric: deps.biometric,
+          initialStructureId: state.pathParameters['classId'],
+          initialPeriod: state.uri.queryParameters['period'],
         ),
       ),
-      // GAP (U5): no marks-entry screen exists. The results list
-      // is the closest existing screen; it does not consume the
-      // class id yet.
       GoRoute(
         path: ':classId/marks',
-        builder: (context, state) => ResultsPage(apiClient: deps.apiClient),
+        builder: (context, state) => MarksEntryPage(
+          apiClient: deps.apiClient,
+          classId: state.pathParameters['classId']!,
+          initialSubject: state.uri.queryParameters['subject'],
+        ),
       ),
     ],
     AppTab.hostel => [
-      // GAP (U5): no standalone rooms screen exists. The hostel
-      // page carries the rooms section.
       GoRoute(
         path: 'rooms',
-        builder: (context, state) => HostelPage(apiClient: deps.apiClient),
+        builder: (context, state) => RoomsPage(apiClient: deps.apiClient),
       ),
-      // GAP (U5): no standalone out-pass screen exists. The hostel
-      // page carries the out-pass section.
       GoRoute(
         path: 'out-pass',
-        builder: (context, state) => HostelPage(apiClient: deps.apiClient),
+        builder: (context, state) => OutPassPage(
+          apiClient: deps.apiClient,
+          initialStatus: state.uri.queryParameters['status'],
+        ),
+      ),
+      GoRoute(
+        path: 'roll-call',
+        builder: (context, state) =>
+            RollCallPage(apiClient: deps.apiClient),
       ),
     ],
     AppTab.routes => [
-      // GAP (U5): no route detail screen exists. The transport page
-      // is the closest existing screen; it does not consume the
-      // route id yet.
       GoRoute(
         path: ':routeId',
-        builder: (context, state) => TransportPage(apiClient: deps.apiClient),
+        builder: (context, state) => RouteDetailPage(
+          apiClient: deps.apiClient,
+          routeId: state.pathParameters['routeId']!,
+        ),
       ),
     ],
     _ => const [],
@@ -519,14 +537,34 @@ InboxPage _inboxPage(
 /// shell must not wrap it in a second one. Tab-root pages are bare
 /// bodies and stay inside the shell Scaffold.
 bool isDetailWithOwnScaffold(String path) {
-  if (path == '/me') return true;
+  if (path == '/me' || path == '/incidents') return true;
   final segments = path.split('/').where((s) => s.isNotEmpty).toList();
+  if (segments.isEmpty) return false;
+  if (segments[0] == 'students') return true;
   if (segments.length >= 3 &&
       segments[0] == 'fees' &&
       (segments[1] == 'invoices' || segments[1] == 'receipts')) {
     return true;
   }
   if (segments.length == 2 && segments[0] == 'messages') return true;
+  if (segments.length >= 3 &&
+      segments[0] == 'learning' &&
+      segments[1] == 'results') {
+    return true;
+  }
+  if (segments.length >= 3 &&
+      segments[0] == 'classes' &&
+      segments[2] == 'marks') {
+    return true;
+  }
+  if (segments.length >= 2 && segments[0] == 'hostel') return true;
+  if (segments.length >= 2 && segments[0] == 'routes') return true;
+  if (segments.length >= 4 &&
+      segments[0] == 'campus' &&
+      segments[1] == 'transport' &&
+      segments[2] == 'trips') {
+    return true;
+  }
   return false;
 }
 
@@ -595,7 +633,12 @@ String? routeTitleFor(Uri uri) {
       if (segments.length == 2 && segments[1] == 'campus') {
         return 'Campus services';
       }
+      if (segments.length == 2 && segments[1] == 'analytics') {
+        return 'Analytics';
+      }
       return null;
+    case 'students':
+      return segments.length > 1 ? 'Student ${segments[1]}' : 'Student';
     case 'classes':
       if (segments.length >= 3 && segments[2] == 'attendance') {
         return 'Mark attendance';
@@ -609,12 +652,17 @@ String? routeTitleFor(Uri uri) {
       return switch (segments[1]) {
         'rooms' => 'Rooms',
         'out-pass' => 'Out-passes',
+        'roll-call' => 'Roll call',
         _ => null,
       };
     case 'routes':
       return segments.length > 1 ? 'Route ${segments[1]}' : null;
     case 'incidents':
       return 'Incidents';
+    case 'role':
+      return 'Choose your role';
+    case 'child':
+      return 'Choose a child';
     case 'campus':
       if (segments.length == 1) return 'Campus services';
       if (segments[1] == 'transport' && segments.length >= 4) {
@@ -692,19 +740,6 @@ Receipt _placeholderReceipt(String id) {
     studentId: '',
     amount: const Money(0, 'INR'),
     issuedAt: DateTime.fromMillisecondsSinceEpoch(0),
-  );
-}
-
-/// The thread page renders the conversation it is given, so a deep
-/// link builds a placeholder from the thread id. GAP (U5): the
-/// thread route should fetch the conversation first so the title
-/// names the conversation instead of the id.
-ConversationSummary _placeholderConversation(String id) {
-  return ConversationSummary(
-    id: id,
-    type: 'direct',
-    title: id,
-    createdAt: DateTime.fromMillisecondsSinceEpoch(0),
   );
 }
 

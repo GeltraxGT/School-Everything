@@ -943,6 +943,121 @@ class AcademicYear {
   bool get isActive => status == 'active';
 }
 
+/// A hostel incident report (openapi `HostelIncident`).
+/// Restricted records are readable only by wardens and
+/// administrators; the server enforces that, not the app.
+class HostelIncident {
+  const HostelIncident({
+    required this.id,
+    required this.buildingId,
+    required this.title,
+    required this.description,
+    required this.severity,
+    required this.status,
+    required this.createdAt,
+    required this.updatedAt,
+    this.roomId,
+    this.studentId,
+    this.reportedByUserId,
+    this.restricted = false,
+  });
+
+  factory HostelIncident.fromJson(Map<String, dynamic> json) {
+    return HostelIncident(
+      id: _string(json, 'id'),
+      buildingId: _string(json, 'building_id'),
+      title: _string(json, 'title'),
+      description: _string(json, 'description'),
+      severity: _string(json, 'severity'),
+      status: _string(json, 'status'),
+      createdAt: _dateTime(json, 'created_at'),
+      updatedAt: _dateTime(json, 'updated_at'),
+      roomId: _optString(json['room_id']),
+      studentId: _optString(json['student_id']),
+      reportedByUserId: _optString(json['reported_by_user_id']),
+      restricted: _bool(json, 'restricted'),
+    );
+  }
+
+  final String id;
+  final String buildingId;
+  final String title;
+  final String description;
+  final String severity;
+  final String status;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String? roomId;
+  final String? studentId;
+  final String? reportedByUserId;
+  final bool restricted;
+}
+
+/// One hostel roll-call session (openapi `HostelRollCall`).
+class HostelRollCall {
+  const HostelRollCall({
+    required this.id,
+    required this.buildingId,
+    required this.rollCallDate,
+    required this.session,
+    required this.presentCount,
+    required this.absentCount,
+    required this.status,
+    required this.createdAt,
+    required this.updatedAt,
+    this.markedByUserId,
+    this.records = const [],
+  });
+
+  factory HostelRollCall.fromJson(Map<String, dynamic> json) {
+    return HostelRollCall(
+      id: _string(json, 'id'),
+      buildingId: _string(json, 'building_id'),
+      rollCallDate: _string(json, 'roll_call_date'),
+      session: _string(json, 'session'),
+      presentCount: _int(json, 'present_count', fallback: 0),
+      absentCount: _int(json, 'absent_count', fallback: 0),
+      status: _string(json, 'status'),
+      createdAt: _dateTime(json, 'created_at'),
+      updatedAt: _dateTime(json, 'updated_at'),
+      markedByUserId: _optString(json['marked_by_user_id']),
+      records: (json['records'] is List
+              ? (json['records'] as List)
+                  .whereType<Map<String, dynamic>>()
+                  .map(HostelRollCallRecord.fromJson)
+                  .toList(growable: false)
+              : const <HostelRollCallRecord>[]),
+    );
+  }
+
+  final String id;
+  final String buildingId;
+  final String rollCallDate;
+  final String session;
+  final int presentCount;
+  final int absentCount;
+  final String status;
+  final DateTime createdAt;
+  final DateTime updatedAt;
+  final String? markedByUserId;
+  final List<HostelRollCallRecord> records;
+}
+
+/// One resident record inside a roll-call.
+class HostelRollCallRecord {
+  const HostelRollCallRecord({required this.studentId, required this.status});
+
+  factory HostelRollCallRecord.fromJson(Map<String, dynamic> json) {
+    return HostelRollCallRecord(
+      studentId: _string(json, 'student_id'),
+      status: _string(json, 'status'),
+    );
+  }
+
+  final String studentId;
+  final String status;
+}
+
 String _string(Map<String, dynamic> json, String key) {
   final value = json[key];
   if (value is! String || value.isEmpty) {

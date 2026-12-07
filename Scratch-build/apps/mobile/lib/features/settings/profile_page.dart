@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_state.dart';
+import '../../core/components/components.dart';
+import '../../core/navigation/app_role.dart';
+import '../../theme/theme_mode.dart';
 import '../../core/auth/biometric_unlock.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/storage/secure_credential_store.dart';
@@ -17,12 +21,20 @@ class ProfilePage extends StatelessWidget {
     required this.repository,
     required this.biometric,
     required this.store,
+    this.themeMode,
   });
 
   final AuthController auth;
   final AuthRepository repository;
   final BiometricUnlock biometric;
   final SecureCredentialStore store;
+
+  /// The app-wide theme controller, when the app wires it in.
+  /// Null until main passes it through the router deps: the
+  /// selector only renders when a real controller is present,
+  /// never a throwaway one, so a tap actually changes the app
+  /// theme. See the wiring report for the one-line follow-up.
+  final ThemeModeController? themeMode;
 
   @override
   Widget build(BuildContext context) {
@@ -48,6 +60,17 @@ class ProfilePage extends StatelessWidget {
             const Divider(),
           ],
           BiometricSettingTile(biometric: biometric, store: store),
+          if (themeMode != null)
+            ThemeModeSelector(controller: themeMode!),
+          if (availableRoles(me).any((r) => r != AppRole.family))
+            ListTile(
+              title: const Text('Analytics'),
+              subtitle: const Text(
+                'School-wide enrollment, attendance, academic, finance, and hostel summaries.',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.go('/me/analytics'),
+            ),
           ListTile(
             title: const Text('Devices and sessions'),
             subtitle: const Text('See signed-in devices and revoke any of them.'),

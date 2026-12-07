@@ -392,6 +392,34 @@ selected design system) starts only after the user selects.**
   `/campus/transport/trips/:id`, `/learning/results/:id`,
   `/messages/:threadId`). U5 reconciles both into one
   table. U5 feature wiring + U6 web app spawn next.
+- 2026-12-07 ~21:26 IST: U5 WIRING LANDED + VERIFIED +
+  MERGED. Worker commit `60e1240` (30 files, +3,516/−162:
+  14 new screens — role/child pickers, student + result
+  detail, pay page, receipt lookup, trip/route detail,
+  rooms, out-pass, roll-call, incidents, marks entry,
+  shared ScreenStates — plus route reconciliation and
+  repository methods). Route table reconciled into ONE
+  table (brief §4.4 nouns win; tile destinations changed
+  where they invented a path; every tile destination now
+  resolves — proven by test). U3 gaps closed: thread
+  fetches by id, dashboard follows scoped child, pay flow
+  end to end with idempotency key reused on retry,
+  Analytics reachable under Me (`/me/analytics`,
+  staff-gated), parent-scope tests assert no school-wide
+  figures render. Coordinator verified on main: flutter
+  analyze clean, flutter test **227 pass / 4 skipped**
+  (210 + 17 new). Merged fast-forward `60e1240`,
+  worktree pruned. OPEN GAP (worker-reported, blocks the
+  §9 "every tile reaches its detail in 1 tap" item): the
+  Home bento grid is built and golden-tested but NOT
+  rendered by DashboardPage / the shell home — live Home
+  still shows dashboard cards. U5b follow-up spawns next
+  (render bento in shell home + pass themeMode from
+  main.dart into AppRouterDeps so the Me theme selector
+  goes live). Missing backend endpoints recorded (no live
+  trip/position feed, no rooms list, no report-card by
+  id) — follow-up with backend owners, not invented.
+  U6 web app still running.
 
 ## Phase 5 plan (units)
 

@@ -151,6 +151,25 @@ class CampusRepository {
     return _list(response.body, HostelOutPass.fromJson);
   }
 
+  /// Hostel incidents. Restricted records are readable only by
+  /// wardens and administrators; the server enforces it and a
+  /// 403 renders as a permission state, never an empty list.
+  Future<List<HostelIncident>> fetchIncidents() async {
+    final response = await _api.get(
+      '/api/v1/hostel/incidents',
+      query: {'page': '1', 'page_size': '50'},
+    );
+    return _list(response.body, HostelIncident.fromJson);
+  }
+
+  Future<List<HostelRollCall>> fetchRollCalls() async {
+    final response = await _api.get(
+      '/api/v1/hostel/roll-calls',
+      query: {'page': '1', 'page_size': '50'},
+    );
+    return _list(response.body, HostelRollCall.fromJson);
+  }
+
   Future<HostelOutPass> createOutPass({
     required String studentId,
     required String allocationId,
@@ -410,6 +429,11 @@ class CampusRepository {
       query: {'page': '1', 'page_size': '100'},
     );
     return _list(response.body, TransportRoute.fromJson);
+  }
+
+  Future<TransportRoute> fetchRoute(String routeId) async {
+    final response = await _api.get('/api/v1/transport/routes/$routeId');
+    return _single(response.body, TransportRoute.fromJson);
   }
 
   Future<List<TransportStop>> fetchRouteStops(String routeId) async {

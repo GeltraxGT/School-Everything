@@ -4,7 +4,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../chat/conversations_repository.dart';
-import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import '../notifications/inbox_repository.dart';
 import '../academics/academic_repository.dart';
 import '../academics/student_picker.dart';
@@ -22,10 +22,16 @@ class DashboardPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.currentUserId,
+    this.initialChildId,
   });
 
   final ApiClient apiClient;
   final String currentUserId;
+
+  /// The child the route scoped to (`?child=`), adopted by the
+  /// router redirect into [NavigationScope]. The dashboard follows
+  /// it instead of picking its own first student.
+  final String? initialChildId;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
@@ -71,7 +77,15 @@ class _DashboardPageState extends State<DashboardPage> {
     String? noticesNote;
     try {
       students = await _academics.fetchMyStudents();
-      selectedId = students.isEmpty ? null : students.first.id;
+      selectedId = students.isEmpty
+          ? null
+          : (_selectedStudentId != null &&
+                      students.any((s) => s.id == _selectedStudentId)
+                  ? _selectedStudentId
+                  : (widget.initialChildId != null &&
+                          students.any((s) => s.id == widget.initialChildId)
+                      ? widget.initialChildId
+                      : students.first.id));
       if (selectedId != null) {
         try {
           final range = last30Days();
@@ -142,16 +156,9 @@ class _DashboardPageState extends State<DashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return ScreenStates.loading();
     if (_error != null && _students.isEmpty) {
-      return SectionPlaceholder(
-        title: 'Could not load your dashboard',
-        body: _error!.message,
-        state: _error!.code == 'platform.offline'
-            ? SectionState.offline
-            : SectionState.error,
-        onRetry: _load,
-      );
+      return ScreenStates.error(_error!, onRetry: _load);
     }
     return RefreshIndicator(
       onRefresh: _load,

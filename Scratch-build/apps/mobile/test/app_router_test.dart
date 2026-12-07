@@ -19,11 +19,12 @@ import 'package:school_platform/core/realtime/chat_socket.dart';
 import 'package:school_platform/core/storage/outbox.dart';
 import 'package:school_platform/core/storage/secure_credential_store.dart';
 import 'package:school_platform/features/academics/attendance_page.dart';
-import 'package:school_platform/features/academics/results_page.dart';
 import 'package:school_platform/features/auth/login_page.dart';
+import 'package:school_platform/features/academics/result_detail_page.dart';
 import 'package:school_platform/features/finance/invoice_detail_page.dart';
 
-import 'chat_repository_test.dart' show messageJson, pageOf;
+import 'chat_repository_test.dart'
+    show conversationJson, messageJson, pageOf;
 import 'models_test.dart' show membershipJson, sessionJson, userJson;
 import 'test_client.dart';
 
@@ -148,6 +149,8 @@ Map<String, http.Response Function(Uri)> pageHandlers() {
       'updated_at': '2026-12-06T10:00:00Z',
     }, 200),
     '/api/v1/finance/receipts': (_) => jsonResponse(pageOf([]), 200),
+    '/api/v1/communication/conversations/conv-1': (_) =>
+        jsonResponse(conversationJson(title: 'Class teacher'), 200),
     '/api/v1/communication/conversations/conv-1/messages': (_) =>
         jsonResponse(pageOf([messageJson(body: 'Hello there')]), 200),
   };
@@ -545,15 +548,15 @@ void main() {
     });
   });
 
-  group('detail routes resolve to the closest existing screen', () {
-    testWidgets('a result id opens the results list', (tester) async {
+  group('detail routes resolve to real screens', () {
+    testWidgets('a result id opens the result detail page', (tester) async {
       final router = await routerFor(
         ['parent'],
-        initialLocation: '/learning/results/res-1',
+        initialLocation: '/learning/results/half-yearly?child=child-1',
       );
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      expect(find.byType(ResultsPage), findsOneWidget);
+      expect(find.byType(ResultDetailPage), findsOneWidget);
     });
   });
 }

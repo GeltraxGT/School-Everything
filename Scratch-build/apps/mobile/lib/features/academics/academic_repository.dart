@@ -43,6 +43,18 @@ class AcademicRepository {
     return _list(response.body, StudentRecord.fromJson);
   }
 
+  /// One student by id (`GET /api/v1/students/{studentId}`).
+  /// The server enforces ownership: a parent gets 403 for a
+  /// child that is not linked to them.
+  Future<StudentRecord> fetchStudent(String studentId) async {
+    final response = await _api.get('/api/v1/students/$studentId');
+    final body = response.body;
+    if (body is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected student response');
+    }
+    return StudentRecord.fromJson(body);
+  }
+
   Future<AttendanceSummary> fetchAttendanceSummary({
     required String studentId,
     required String from,
@@ -75,6 +87,32 @@ class AcademicRepository {
       },
     );
     return _list(response.body, TimetableSlot.fromJson);
+  }
+
+  /// Marks entered for one assessment. The contract shape is
+  /// the same as [ReportMark]: absent marks are null, never zero.
+  Future<List<ReportMark>> fetchMarks(String assessmentId) async {
+    final response = await _api.get(
+      '/api/v1/assessment/assessments/$assessmentId/marks',
+      query: {'page': '1', 'page_size': '100'},
+    );
+    return _list(response.body, ReportMark.fromJson);
+  }
+
+  /// Enters marks for an assessment. Resubmitting replaces the
+  /// assessment marks. Each entry is `{student_id, marks?,
+  /// absent}`; absent stays distinct from zero.
+  Future<List<ReportMark>> submitMarks({
+    required String assessmentId,
+    required List<Map<String, dynamic>> marks,
+    String? idempotencyKey,
+  }) async {
+    final response = await _api.post(
+      '/api/v1/assessment/assessments/$assessmentId/marks',
+      jsonBody: {'marks': marks},
+      idempotencyKey: idempotencyKey,
+    );
+    return _list(response.body, ReportMark.fromJson);
   }
 
   Future<List<TermItem>> fetchTerms(String academicYearId) async {

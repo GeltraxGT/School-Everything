@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../home/screen_states.dart';
 import '../home/section_placeholder.dart';
 import 'academic_repository.dart';
 import 'student_picker.dart';
@@ -45,7 +46,12 @@ class _ResultsPageState extends State<ResultsPage> {
     });
     try {
       final students = await _repo.fetchMyStudents();
-      final selectedId = students.isEmpty ? null : students.first.id;
+      final selectedId = students.isEmpty
+          ? null
+          : (_selectedStudentId != null &&
+                      students.any((s) => s.id == _selectedStudentId)
+                  ? _selectedStudentId
+                  : students.first.id);
       List<TermItem> terms = const [];
       String? termId;
       List<ReportCard> cards = const [];
@@ -125,7 +131,7 @@ class _ResultsPageState extends State<ResultsPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading && _students.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ScreenStates.loading();
     }
     if (_error != null && _students.isEmpty) {
       return SectionPlaceholder(
@@ -153,7 +159,11 @@ class _ResultsPageState extends State<ResultsPage> {
           StudentPicker(
             students: _students,
             selectedId: _selectedStudentId,
-            onSelected: (_) => _load(),
+            onSelected: (id) {
+              if (id == null) return;
+              setState(() => _selectedStudentId = id);
+              _load();
+            },
           ),
           if (_terms.length > 1)
             Padding(

@@ -4,6 +4,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
 import '../campus/campus_widgets.dart';
+import '../home/screen_states.dart';
 import 'finance_repository.dart';
 
 /// Analytics dashboard summaries (openapi v0.5.0-phase5):
@@ -84,7 +85,7 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return ScreenStates.loading();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(

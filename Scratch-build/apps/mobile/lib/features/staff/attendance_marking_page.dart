@@ -25,10 +25,21 @@ class AttendanceMarkingPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     this.biometric,
+    this.initialStructureId,
+    this.initialPeriod,
   });
 
   final ApiClient apiClient;
   final BiometricUnlock? biometric;
+
+  /// The class the route scoped to (`/classes/:classId/attendance`):
+  /// pre-selected when it matches a structure the teacher owns.
+  /// Sessions carry no period label in the contract, so
+  /// [initialPeriod] is shown as the requested period and the
+  /// teacher picks the matching session; it never invents a
+  /// session for the period.
+  final String? initialStructureId;
+  final String? initialPeriod;
 
   @override
   State<AttendanceMarkingPage> createState() => _AttendanceMarkingPageState();
@@ -75,6 +86,12 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
         _structures = structures;
         _loading = false;
       });
+      final initial = widget.initialStructureId;
+      if (initial != null &&
+          initial.isNotEmpty &&
+          structures.any((st) => st.id == initial)) {
+        await _selectStructure(initial);
+      }
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() {
@@ -227,6 +244,14 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (widget.initialPeriod != null &&
+            widget.initialPeriod!.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Text(
+              'Marking period ${widget.initialPeriod} — pick the session for this period below.',
+            ),
+          ),
         DropdownButtonFormField<String>(
           initialValue: _selectedStructureId,
           decoration: const InputDecoration(

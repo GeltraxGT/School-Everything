@@ -277,7 +277,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
         detail: 'Live trip, route ${data.busRoute!}',
         icon: Icons.directions_bus_outlined,
         destination:
-            '/campus/transport/live?route=${Uri.encodeComponent(data.busRoute!)}&trip=${Uri.encodeComponent(data.busTripId!)}',
+            '/campus/transport/trips/${Uri.encodeComponent(data.busTripId!)}',
         statusLabel: delay > 0 ? 'Delayed' : 'On time',
         statusKind: delay > 0 ? TileStatus.warning : TileStatus.success,
       ),
@@ -307,7 +307,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
             : 'No unread messages',
         detail: 'Thread with the class teacher',
         icon: Icons.chat_bubble_outline,
-        destination: '/messages/threads/${data.teacherThreadId!}',
+        destination: '/messages/${data.teacherThreadId!}',
         badgeCount: data.unreadChatCount > 0 ? data.unreadChatCount : null,
       ),
     );
@@ -352,7 +352,7 @@ List<HomeTileData> teacherHomeTiles(TeacherHomeData data) {
         detail: data.nextClassLabel,
         icon: Icons.class_outlined,
         destination:
-            '/staff/attendance/mark?period=${Uri.encodeComponent(data.nextClassPeriod ?? '')}&class=${Uri.encodeComponent(data.nextClassId ?? '')}',
+            '/classes/${Uri.encodeComponent(data.nextClassId ?? '')}/attendance?period=${Uri.encodeComponent(data.nextClassPeriod ?? '')}',
       ),
     );
   }
@@ -365,7 +365,7 @@ List<HomeTileData> teacherHomeTiles(TeacherHomeData data) {
           ? 'Nothing waiting for you'
           : 'Requests waiting for approval',
       icon: Icons.fact_check_outlined,
-      destination: '/staff/approvals',
+      destination: '/approvals',
       badgeCount: data.pendingApprovals > 0 ? data.pendingApprovals : null,
     ),
   );
@@ -379,7 +379,7 @@ List<HomeTileData> teacherHomeTiles(TeacherHomeData data) {
           : 'Marks entry',
       icon: Icons.edit_note_outlined,
       destination:
-          '/staff/marks/entry?class=${Uri.encodeComponent(data.marksDueClass ?? '')}&subject=${Uri.encodeComponent(data.marksDueSubject ?? '')}',
+          '/classes/${Uri.encodeComponent(data.marksDueClass ?? '')}/marks?subject=${Uri.encodeComponent(data.marksDueSubject ?? '')}',
     ),
   );
   return tiles;
@@ -398,7 +398,7 @@ List<HomeTileData> wardenHomeTiles(WardenHomeData data) {
             ? '${data.occupiedBeds} of ${data.totalBeds} beds · ${data.hostelName ?? ''}'
             : data.hostelName,
         icon: Icons.bed_outlined,
-        destination: '/hostel/occupancy',
+        destination: '/hostel/rooms',
       ),
     );
   }
@@ -409,7 +409,7 @@ List<HomeTileData> wardenHomeTiles(WardenHomeData data) {
       value: '${data.pendingOutPasses} pending',
       detail: 'Requests waiting for approval',
       icon: Icons.exit_to_app_outlined,
-      destination: '/hostel/out-passes?status=pending',
+      destination: '/hostel/out-pass?status=pending',
       badgeCount: data.pendingOutPasses > 0 ? data.pendingOutPasses : null,
     ),
   );
@@ -441,7 +441,7 @@ List<HomeTileData> transportHomeTiles(TransportHomeData data) {
             : 'On time',
         detail: 'Route ${data.routeLabel ?? data.routeId!}',
         icon: Icons.route_outlined,
-        destination: '/campus/transport/routes/${data.routeId!}',
+        destination: '/routes/${data.routeId!}',
       ),
     );
   }
@@ -453,7 +453,7 @@ List<HomeTileData> transportHomeTiles(TransportHomeData data) {
         value: data.riderCount != null ? '${data.riderCount} riders' : 'Live',
         detail: 'Map and ETA',
         icon: Icons.navigation_outlined,
-        destination: '/campus/transport/live?trip=${Uri.encodeComponent(data.tripId!)}',
+        destination: '/campus/transport/trips/${Uri.encodeComponent(data.tripId!)}',
       ),
     );
   }
@@ -467,7 +467,7 @@ List<HomeTileData> transportHomeTiles(TransportHomeData data) {
           : 'Today',
       icon: Icons.groups_outlined,
       destination:
-          '/campus/transport/riders?route=${Uri.encodeComponent(data.routeId ?? '')}',
+          '/routes/${Uri.encodeComponent(data.routeId ?? '')}',
     ),
   );
   return tiles;

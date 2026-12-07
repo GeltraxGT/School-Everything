@@ -67,9 +67,9 @@ void main() {
         '/learning/results/half-yearly?child=child-1&term=2026-27-T2',
         '/learning/timetable?child=child-1&term=2026-27-T2&period=P4',
         '/fees/invoices/inv-2026-1042',
-        '/campus/transport/live?route=7&trip=trip-7-morning',
+        '/campus/transport/trips/trip-7-morning',
         '/messages/alerts/notice-ptm-12dec',
-        '/messages/threads/thread-teacher-8a',
+        '/messages/thread-teacher-8a',
       ]);
     });
 
@@ -106,9 +106,9 @@ void main() {
         '/learning/attendance?child=child-1&term=2026-27-T2',
         '/learning/results/half-yearly?child=child-1&term=2026-27-T2',
         '/learning/timetable?child=child-1&term=2026-27-T2&period=P4',
-        '/campus/transport/live?route=7&trip=trip-7-morning',
+        '/campus/transport/trips/trip-7-morning',
         '/messages/alerts/notice-ptm-12dec',
-        '/messages/threads/thread-teacher-8a',
+        '/messages/thread-teacher-8a',
       ]);
     });
   });
@@ -125,9 +125,9 @@ void main() {
         ),
       );
       expect(destinations, [
-        '/staff/attendance/mark?period=P1&class=8-A',
-        '/staff/approvals',
-        '/staff/marks/entry?class=8-A&subject=Mathematics',
+        '/classes/8-A/attendance?period=P1',
+        '/approvals',
+        '/classes/8-A/marks?subject=Mathematics',
       ]);
     });
   });
@@ -144,8 +144,8 @@ void main() {
         ),
       );
       expect(destinations, [
-        '/hostel/occupancy',
-        '/hostel/out-passes?status=pending',
+        '/hostel/rooms',
+        '/hostel/out-pass?status=pending',
         '/hostel/roll-call',
       ]);
     });
@@ -163,9 +163,9 @@ void main() {
         ),
       );
       expect(destinations, [
-        '/campus/transport/routes/route-7',
-        '/campus/transport/live?trip=trip-7-morning',
-        '/campus/transport/riders?route=route-7',
+        '/routes/route-7',
+        '/campus/transport/trips/trip-7-morning',
+        '/routes/route-7',
       ]);
     });
   });
