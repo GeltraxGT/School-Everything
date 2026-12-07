@@ -158,6 +158,7 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
       socket: _socket,
       scope: widget.scope,
       notificationService: _notifications,
+      themeModeController: themeMode,
     );
     if (mounted) setState(() => _started = true);
   }

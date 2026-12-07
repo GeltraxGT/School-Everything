@@ -449,6 +449,31 @@ selected design system) starts only after the user selects.**
   (9) no role-management endpoint. Merged as `33c2c12`,
   worktree pruned. U5b bento-live still running; U7
   Playwright + NAV_MAP spawns next.
+- 2026-12-07 ~21:52 IST: U5b BENTO-LIVE LANDED +
+  VERIFIED + MERGED + PUSHED (remote `SHA_PLACEHOLDER`).
+  Worker commit `0601b36` (4 files, +719/−132:
+  DashboardPage renders HomeBentoGrid from real scoped
+  data for the selected child — attendance %, fee due,
+  results grade+rank, next period, bus assignment, notice,
+  class-teacher chat — tiles navigate via context.go
+  through the reconciled route table; main.dart passes
+  ThemeModeController into AppRouterDeps so the Me theme
+  selector goes live). Coordinator verified on main:
+  flutter analyze clean, flutter test **231 pass / 4
+  skipped** (227 + 4 new, no regressions). Merged as
+  `524e291`, worktree pruned. The U5 open gap is CLOSED:
+  live Home now shows the bento, not dashboard cards.
+  KNOWN LIMITATION (worker-measured, stays open): back
+  from a cross-tab tile detail pops to that tab's root
+  (e.g. `/fees`), not directly to Home — Home is one
+  bottom-bar tap away; returning directly to Home needs a
+  shell change (U3-owned, out of U5b scope). Other limits:
+  results tile shows no rank total (no class-size
+  endpoint), timetable tile shows times not subject name
+  (no subject-name endpoint), bus tile shows no delay
+  (no live-trip/position endpoint); a tile is omitted,
+  never faked, when its read fails. U7 Playwright +
+  NAV_MAP still running; U8 spawns after U7 lands.
 
 ## Phase 5 plan (units)
 

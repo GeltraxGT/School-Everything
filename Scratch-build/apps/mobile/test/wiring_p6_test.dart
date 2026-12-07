@@ -235,7 +235,6 @@ void main() {
         }, 200),
         jsonResponse({'data': [], 'total_unread': 0}, 200),
         jsonResponse(pageOf([]), 200),
-        jsonResponse(pageOf([]), 200),
       ]);
       await tester.pumpWidget(
         wrap(
@@ -251,7 +250,7 @@ void main() {
         (r) => r.url.path == '/api/v1/attendance/summary',
       );
       expect(summaryRequest.url.queryParameters['student_id'], 'child-2');
-      expect(find.textContaining('90.0% present'), findsOneWidget);
+      expect(find.text('90.0%'), findsOneWidget);
     });
 
     testWidgets('a parent session renders no school-wide figures', (
@@ -272,7 +271,6 @@ void main() {
         }, 200),
         jsonResponse({'data': [], 'total_unread': 0}, 200),
         jsonResponse(pageOf([]), 200),
-        jsonResponse(pageOf([]), 200),
       ]);
       await tester.pumpWidget(
         wrap(
@@ -292,7 +290,7 @@ void main() {
       ]) {
         expect(find.textContaining(leaked), findsNothing);
       }
-      expect(find.textContaining('90.0% present'), findsOneWidget);
+      expect(find.text('90.0%'), findsOneWidget);
     });
 
     test('no parent tile links to the school-wide analytics page', () {
