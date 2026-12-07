@@ -28,6 +28,7 @@ dependencies:
   connectivity_plus: ^7.3.2
   # Correlation IDs (X-Correlation-ID) and idempotency keys.
   uuid: ^4.6.0
+  go_router: ^18.1.5
 
 dev_dependencies:
   flutter_test:

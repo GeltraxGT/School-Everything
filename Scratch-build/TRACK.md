@@ -349,6 +349,29 @@ selected design system) starts only after the user selects.**
   running; U4 components + bento spawns next (tiles take
   navigation callbacks from the shell, so it does not need
   go_router to land first).
+- 2026-12-07 ~21:03 IST: U3 SHELL LANDED + VERIFIED +
+  MERGED. Worker commit `81315e4` (8 files, +1,786/−343:
+  go_router `^18.1.5` added, `core/navigation/` route table
+  + role/tab table + NavigationScope, home_shell.dart
+  rewritten 362→~230 lines, main.dart rewired to
+  MaterialApp.router, 22 new router tests). Coordinator
+  verified on main: flutter analyze clean, flutter test
+  **171 pass / 4 skipped** (149 baseline + 22 router);
+  `indexWhere` grep on home_shell.dart returns nothing.
+  Tabs ≤5 per role (Parent/Student, Teacher, Warden,
+  Driver); StatefulShellRoute per tab; deep links resolve
+  through the same table (invoice deep link opens
+  "Invoice INV-2026-0114"); lock redirect returns to the
+  exact location. Gaps left for U5 (recorded by worker):
+  no standalone role/child picker screens, no student
+  detail, no result detail, no dedicated pay screen, no
+  trip/route detail, no marks-entry screen, no rooms /
+  out-pass screens, no incidents screen, thread route
+  builds a placeholder until fetch lands, DashboardPage /
+  StudentPicker do not read `?child=` yet, AnalyticsDashboardPage
+  currently unreachable (lost its old staff Analytics tab).
+  Merged as `48d7870`, worktree pruned. U4 components still
+  running.
 
 ## Phase 5 plan (units)
 

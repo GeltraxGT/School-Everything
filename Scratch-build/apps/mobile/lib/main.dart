@@ -1,21 +1,21 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import 'core/auth/auth_repository.dart';
 import 'core/auth/auth_state.dart';
 import 'core/auth/biometric_unlock.dart';
 import 'core/config/app_config.dart';
+import 'core/navigation/app_role.dart';
+import 'core/navigation/app_router.dart';
+import 'core/navigation/navigation_scope.dart';
 import 'core/network/api_client.dart';
 import 'core/network/connectivity_monitor.dart';
 import 'core/notifications/deep_links.dart';
 import 'core/notifications/notification_service.dart';
+import 'core/realtime/chat_socket.dart';
 import 'core/storage/outbox.dart';
 import 'core/storage/secure_credential_store.dart';
-import 'features/auth/lock_screen.dart';
-import 'features/auth/login_page.dart';
-import 'features/auth/tenant_select_page.dart';
-import 'features/home/home_shell.dart';
-import 'features/settings/profile_page.dart';
 import 'features/chat/conversations_repository.dart';
 import 'features/notifications/inbox_repository.dart';
 
@@ -41,6 +41,7 @@ void main() {
   final connectivity = ConnectivityMonitor();
   final outbox = Outbox();
   final biometric = LocalAuthBiometricUnlock();
+  final scope = NavigationScope();
 
   runApp(
     SchoolApp(
@@ -51,6 +52,7 @@ void main() {
       connectivity: connectivity,
       outbox: outbox,
       biometric: biometric,
+      scope: scope,
     ),
   );
 }
@@ -65,6 +67,7 @@ class SchoolApp extends StatefulWidget {
     required this.connectivity,
     required this.outbox,
     required this.biometric,
+    required this.scope,
     this.notificationService,
   });
 
@@ -75,6 +78,7 @@ class SchoolApp extends StatefulWidget {
   final ConnectivityMonitor connectivity;
   final Outbox outbox;
   final BiometricUnlock biometric;
+  final NavigationScope scope;
 
   /// Defaults to the real service with a fake fallback when Firebase
   /// config is missing. Tests pass [FakeNotificationService].
@@ -87,14 +91,19 @@ class SchoolApp extends StatefulWidget {
 class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
   late NotificationService _notifications;
   late final Reconciler _reconciler;
+  late final ChatSocket _socket;
+  late AppRouterDeps _deps;
+  GoRouter? _router;
+  AppRole? _routerRole;
   bool _started = false;
-  DeepLink? _deepLink;
+  String? _pendingDeepLink;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _reconciler = Reconciler(outbox: widget.outbox);
+    _socket = RealChatSocket(apiClient: widget.apiClient);
     _notifications = widget.notificationService ?? RealNotificationService();
     _start();
   }
@@ -115,14 +124,33 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
     }
     _notifications.onMessageOpened.listen((message) {
       // A notification tap carries the deep link in the data
-      // payload. The shell navigates to it; unknown links fall
-      // back to the home tab instead of crashing.
+      // payload. It resolves through the same route table a typed
+      // URL would use; unknown links fall back to the home tab
+      // instead of crashing.
       final link = DeepLink.fromMessageData(message.data);
       if (link != null && !link.isUnknown) {
-        setState(() => _deepLink = link);
+        final location = locationForDeepLink(link);
+        final router = _router;
+        if (router != null) {
+          router.go(location);
+        } else {
+          _pendingDeepLink = location;
+        }
       }
     });
     await widget.auth.restoreSession();
+    _deps = AppRouterDeps(
+      auth: widget.auth,
+      authRepository: widget.authRepository,
+      apiClient: widget.apiClient,
+      credentialStore: widget.credentialStore,
+      connectivity: widget.connectivity,
+      outbox: widget.outbox,
+      biometric: widget.biometric,
+      socket: _socket,
+      scope: widget.scope,
+      notificationService: _notifications,
+    );
     if (mounted) setState(() => _started = true);
   }
 
@@ -157,7 +185,8 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Lock on background. The session survives; only the local
-    // unlock is required to come back in.
+    // unlock is required to come back in. The router remembers the
+    // exact location and returns to it after unlock.
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       widget.auth.lock();
     }
@@ -167,62 +196,40 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     widget.connectivity.dispose();
+    _socket.dispose();
     _notifications.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    if (!_started) {
+      return const MaterialApp(
+        home: Scaffold(body: Center(child: CircularProgressIndicator())),
+      );
+    }
+    // The router is rebuilt only when the effective role changes:
+    // a role switch needs the new role's tab branches, but any
+    // other rebuild must not reset the tab back stacks.
+    final role = widget.scope.effectiveRole(widget.auth.me);
+    if (_router == null || _routerRole != role) {
+      _router = buildAppRouter(_deps, role: role);
+      _routerRole = role;
+      final pending = _pendingDeepLink;
+      if (pending != null) {
+        _pendingDeepLink = null;
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _router?.go(pending),
+        );
+      }
+    }
+    return MaterialApp.router(
       title: 'School Platform',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
         useMaterial3: true,
       ),
-      home: !_started
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-          : ListenableBuilder(
-              listenable: widget.auth,
-              builder: (context, _) {
-                return switch (widget.auth.status) {
-                  AuthStatus.authenticated => HomeShell(
-                      auth: widget.auth,
-                      apiClient: widget.apiClient,
-                      connectivity: widget.connectivity,
-                      outbox: widget.outbox,
-                      biometric: widget.biometric,
-                      notificationService: _notifications,
-                      deepLink: _deepLink,
-                    ),
-                  AuthStatus.needsTenant => TenantSelectPage(auth: widget.auth),
-                  AuthStatus.locked => LockScreen(
-                      auth: widget.auth,
-                      biometric: widget.biometric,
-                      store: widget.credentialStore,
-                    ),
-                  AuthStatus.failure when widget.auth.previousStatus == AuthStatus.locked =>
-                    LockScreen(
-                      auth: widget.auth,
-                      biometric: widget.biometric,
-                      store: widget.credentialStore,
-                    ),
-                  _ => LoginPage(
-                      auth: widget.auth,
-                      biometric: widget.biometric,
-                      onBiometricEnrolled: () =>
-                          widget.credentialStore.writeBiometricEnabled(true),
-                    ),
-                };
-              },
-            ),
-      routes: {
-        '/profile': (context) => ProfilePage(
-              auth: widget.auth,
-              repository: widget.authRepository,
-              biometric: widget.biometric,
-              store: widget.credentialStore,
-            ),
-      },
+      routerConfig: _router!,
     );
   }
 }
