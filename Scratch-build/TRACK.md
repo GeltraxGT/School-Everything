@@ -1,22 +1,26 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-06 ~14:05 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-07 ~10:37 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `00ba0eef` (Phase 3 U9 + gate docs, 416 files).
-Local main: `5dbca7a` (gate record) + push-verification note below. Tree clean.
-**Phase 3 GATE: MET (verified independently by the lead).**
-**Gate question open: approve Phase 4 or redirect.**
+Remote main at last push: `788b5451` (Phase 4 U9 + gate docs, 504 files).
+Local main: `a9150b9` (gate record). Tree clean.
+**Phase 4 GATE: MET (verified independently by the lead).**
+**Gate question open: approve Phase 5 or redirect.**
 
-**Phase 4 (hostel/campus ops) APPROVED 2026-12-06 ~17:32 IST,
-with two decisions attached: (a) fix the Phase 3 Finding 1
-gateway duplicate-delivery window gateway-side, keeping the
-client dedup as defense-in-depth; (b) identity follow-ups —
-`communication.conversation.read` in the role presets and a
-`sessions.device_id` migration so device revoke blocks refresh.
-VM replaced a fourth time before Phase 4 start (uptime ~8 min
-at 17:33 IST); PostgreSQL gone again, Go + Flutter + .debs
+**Phase 5 (finance + analytics) APPROVED 2026-12-07 ~10:36 IST.
+VM replaced again overnight before Phase 5 start (uptime ~43 min
+at 10:36 IST); PostgreSQL gone again, Go + Flutter SDK + .debs
 survive. U1 pilot re-provisions PostgreSQL and re-verifies the
-209/209 + Flutter 106/2 baseline before any new code.**
+286/286 + Flutter 130/4 baseline before any new code. First unit
+also folds in the Phase 4 contract revision (409
+`hostel.bed_unavailable`, doc only). Scope: finance (fee
+structures, invoices, discounts, payments via adapter + fake
+only, receipts, refunds, ledger, reminders; resolves the
+404-not-501 finance drift by building real routes), analytics
+(dashboard summaries, reports, exports), log analyzer
+(ingestion, search, audit queries), Flutter fees pages wired
+(were a Phase 5 stub). No real payment-gateway credentials;
+Phase 6 (UI selection + hardening) not started.**
 
 ## Current phase
 
@@ -30,7 +34,80 @@ mobile) APPROVED 2026-12-06 ~11:08 IST, DONE, **gate MET
 2026-12-06 ~14:00 IST, verified independently by the lead:
 209/209 tests with a real DB, 7/7 gate tests, Flutter 106/106
 + 2 live checks, live smoke :18093 ready 200, 11 modules.
-Gate question open: approve Phase 4 or redirect.**
+Gate question open: approve Phase 4 or redirect.** Phase 4
+(hostel/campus ops) DONE, gate MET 2026-12-06 ~21:00 IST,
+verified independently by the lead: 286/286 tests with a real
+DB, Flutter 130 pass / 4 skipped, live smoke :18097 ready 200,
+15 modules. Gate question open: approve Phase 5 or redirect.**
+
+## Phase 5 plan (units)
+
+- U1 PILOT: PostgreSQL re-provision (6th VM replacement) +
+  baseline re-verify (286/286 Go, Flutter 130/4).
+- U0 contract revision: 409 `hostel.bed_unavailable` doc fix in
+  OpenAPI (contract example said `hostel.bed_already_allocated`);
+  no code change unless a contract test proves otherwise.
+- U2 contracts Phase 5: OpenAPI 0.5.0-phase5 + event schemas
+  (finance, analytics, audit/log analyzer), contract-first;
+  finance 501 stubs become real ops.
+- U3 data platform: migrations for finance/analytics/log
+  tables + RLS; `finance_invoice_id` wiring for library fines
+  and hostel charges.
+- U4 finance domain: fee structures, invoices, discounts/
+  concessions/scholarships, payments (adapter + fake only),
+  receipts, refunds, ledger, reminders, overdue.
+- U5 analytics domain: dashboard summaries, reports, scheduled
+  generation, CSV exports; product analytics, audit logs, app
+  logs, infra metrics kept distinct.
+- U6 log analyzer: log ingestion, search/filter, audit-log
+  queries, retention notes.
+- U7 Flutter fees + analytics (apps/mobile only): fee structure
+  view, invoices, receipts, payment status, dashboard summaries.
+- U8 QA gate: fee-to-payment E2E, ledger/audit export,
+  analytics reconciliation, log ingestion/search, tenant
+  isolation, contract spot-check, live smoke.
+- Rolling window max 7 direct children. One owner per path,
+  isolated worktrees under `~/workspace/work-scratch-<unit>`.
+  TRACK.md and CHANGELOG.md are coordinator-owned; workers
+  never edit them. Verify each unit on its own fresh DB while
+  another worker runs (Phase 4 lesson: shared-DB cross-talk).
+
+## Phase 5 progress
+
+- 2026-12-07 ~10:40 IST: U1 PILOT LANDED (PostgreSQL
+  re-provision, 6th VM replacement). Worker in isolated
+  worktree `work-scratch-pg6`, branch `pg-reprovision6`,
+  commit `e83b0ee` (1 file, +22 lines, POSTGRES_SETUP.md status
+  paragraph only). Eight .debs reinstalled in documented order,
+  cluster 16/main started, scratch_test role + database
+  recreated. Full suite re-verified: **286 pass / 0 fail /
+  0 skip** with a real DB (twice, two consecutive green runs);
+  without DSN 108 pass / 178 skip / 0 fail; `flutter analyze`
+  clean, `flutter test` 130 pass / 4 skipped. Coordinator
+  verified on main after fast-forward merge (gofmt clean, vet
+  pass, 286/0/0). Pilot falsified nothing in the brief template;
+  fan-out starts.
+- 2026-12-07 ~10:56 IST: U1 PUSHED + VERIFIED. Remote main
+  `76c1179b` (504 files, no old-repos). Worktree
+  `work-scratch-pg6` pruned. U0 contract revision spawned
+  (worktree `work-scratch-contract409`, branch
+  `contract-409-fix`).
+- 2026-12-07 ~11:00 IST: U0 LANDED (409 contract revision).
+  Worker in isolated worktree `work-scratch-contract409`,
+  branch `contract-409-fix`, commit `787c880` (2 files, 4
+  insertions / 4 deletions: the two 409 examples in
+  openapi.json + the two rows in TestPhase4ConflictsDocumented).
+  Coordinator spot-checked the diff and re-ran
+  TestPhase4ConflictsDocumented PASS on a fresh DB
+  `scratch_test_p5u0`. Decision on the 7 remaining
+  `bed_already_allocated` occurrences: TRACK.md and
+  docs/qa/PHASE4_GATE.md stay as historical record;
+  api/openapi/README.md:139 and the stale comment in
+  tests/qa_gate_phase4_test.go:752 fold into U2.
+- 2026-12-07 ~11:02 IST: U0 PUSHED + VERIFIED. Remote main
+  `8e388b6f` (504 files, no old-repos). Worktree
+  `work-scratch-contract409` pruned. U2 contracts Phase 5
+  spawned next.
 
 ## Phase 4 plan (units)
 

@@ -154,6 +154,52 @@ Facilities:
 - `facilities.maintenance.resolved.json` — facility maintenance
   was resolved.
 
+Phase 5 events (contract brief, ADR-014 dotted form; 10 files,
+added by the contracts worker, Phase 5):
+
+Finance (DOMAIN_MAP section 3.10 names the first three; the
+other four name spec section 3 F facts):
+
+- `finance.invoice.issued.json` — an invoice was issued on the
+  single fee ledger.
+- `finance.invoice.overdue.json` — an issued invoice passed its
+  due date unpaid.
+- `finance.payment.recorded.json` — a payment was recorded
+  against an invoice; the receipt is issued in the same
+  transaction.
+- `finance.receipt.issued.json` — a receipt was issued for a
+  payment, from the monotonic per-tenant receipt counter.
+- `finance.refund.approved.json` — a refund was approved.
+- `finance.waiver.approved.json` — a waiver was approved against
+  an invoice.
+- `finance.concession.applied.json` — a discount, concession, or
+  scholarship was applied to a student.
+
+Analytics (the analytics domain is an event sink; it publishes
+only its own run and export lifecycle events):
+
+- `analytics.report.generated.json` — a report run succeeded.
+- `analytics.export.completed.json` — an export job finished
+  successfully.
+
+Audit (the audit domain is primarily an event sink; this event
+is the append confirmation for consumers such as the log
+analyzer and support reads):
+
+- `audit.event.recorded.json` — an entry was appended to the
+  append-only audit trail.
+
+Naming note (Phase 5): DOMAIN_MAP section 3.10 names only
+`finance.invoice.issued`, `finance.payment.recorded`, and
+`finance.refund.approved`. The other four finance events name
+facts spec section 3 F requires (receipts, waivers,
+concessions, overdue handling) and follow the same dotted form;
+no event name was invented beyond the brief, the spec, and the
+DOMAIN_MAP reconciliation. DOMAIN_MAP sections 3.18-3.19 name
+no analytics or audit event types: analytics and audit consume
+events from every domain, and the three lifecycle events above
+are the only events those two domains publish.
+
 Naming note (Phase 3): DOMAIN_MAP sections 3.11-3.12 name a
 partly different set — `communication.message.moderated`,
 `notifications.delivery.failed`, and

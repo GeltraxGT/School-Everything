@@ -7,7 +7,7 @@ code must be written to match it.
 
 ## Status
 
-Version `0.4.0-phase4`. OpenAPI 3.1. Validated against the official
+Version `0.5.0-phase5`. OpenAPI 3.1. Validated against the official
 OpenAPI 3.1 schema with zero errors (see `api/contract_test.go` for
 the structural checks that run in CI; the full schema validation was
 run once during authoring with `jsonschema` against
@@ -136,7 +136,7 @@ and whose `501` stub is replaced by the real operation.
   approved application and the bed becomes occupied; transfer,
   check-out, and vacate free the bed. A duplicate active
   application returns 409 `hostel.application_exists`; an
-  occupied bed returns 409 `hostel.bed_already_allocated`;
+  occupied bed returns 409 `hostel.bed_unavailable`;
   a check-in of an already checked-in resident returns 409
   `hostel.already_checked_in`.
 - Wardens and duty rosters (`/api/v1/hostel/wardens`,
@@ -310,6 +310,158 @@ DOMAIN_MAP reconciliation.
   DOMAIN_MAP event or contract operation is defined for
   them; announcements go through the existing notification
   and communication domains.
+
+## What is Phase 5
+
+Finance and analytics. Every Phase 5 operation is fully specified:
+path, method, request and response schemas, the error envelope,
+pagination on every list, tenant from the session (ADR-011),
+idempotency on retried writes, and one `x-required-permission`
+per operation. Phase 1-4 operations are byte-identical except the
+contract version and this section; the only other changes are the
+three stub GETs below, whose path and method are unchanged and
+whose `501` stub is replaced by the real operation, and the
+`LibraryFine` description, which now states how Phase 5 finance
+links a fine to its invoice.
+
+- Finance: fee heads, plans, and schedules (`/api/v1/finance/fee-heads`,
+  `.../fee-plans`, `.../fee-schedules`). 12 operations.
+- Invoices on the single fee ledger, with void, reminders, and
+  instalments (`/api/v1/finance/invoices`, `.../instalments`).
+  8 operations. The existing stub `GET /api/v1/finance/invoices`
+  (previously 501 `platform.not_implemented`, while the live server
+  answered 404 — the Phase 3 gate Finding 1 drift) is now a real
+  operation; no finance operation returns 501.
+- Discounts, concessions, and scholarships (`/api/v1/finance/concessions`,
+  `.../scholarships`). 8 operations.
+- Payments and receipts (`/api/v1/finance/payments`,
+  `.../receipts`). 5 operations. Recording a payment issues its
+  receipt from the monotonic per-tenant receipt counter; a retried
+  payment never issues a second receipt.
+- Refunds and waivers with approval workflows (`/api/v1/finance/refunds`,
+  `.../waivers`). 10 operations.
+- Ledger, balances, overdue handling, reminders, reconciliation
+  (`/api/v1/finance/ledger-entries`, `.../balances`, `.../overdue`,
+  `.../reminders`, `.../reconciliation`). 8 operations.
+- Analytics dashboards: enrollment, attendance, academic, finance,
+  hostel (`/api/v1/analytics/dashboard/...`). 5 operations.
+  Summaries are derived from domain events and reporting views,
+  never by direct reads of another domain's tables. Product
+  analytics, audit logs, application logs, and infrastructure
+  metrics stay distinct namespaces.
+- Reports, runs, scheduled reports, exports, metrics
+  (`/api/v1/analytics/reports`, `.../report-runs`,
+  `.../scheduled-reports`, `.../exports`, `.../metrics`). 17
+  operations. Exports are CSV only; PDF export is out of scope
+  in this contract and no PDF path is defined.
+- Audit trail and the log analyzer (`/api/v1/audit/events`,
+  `.../logs`, `.../correlation/{correlationId}`,
+  `.../error-groups`, `.../saved-searches`, `.../exports`).
+  15 operations. Logs are written by the platform, never by
+  clients: there is no public log-ingestion write endpoint.
+  Audit exports are safe exports: CSV only, permission-gated,
+  and the export itself is recorded in the audit trail.
+
+88 Phase 5 operations across 64 paths (274 paths total, 400
+operations, 383 schemas). The 3 Phase 5 planned stubs kept their
+path and method; only the `501` stub was replaced by the real
+operation: `/api/v1/finance/invoices`,
+`/api/v1/analytics/reports`, `/api/v1/audit/events`.
+
+### Invoice linkage (Phase 4 left it NULL)
+
+Library fines and hostel charges link to invoices through
+`finance_invoice_id` and invoice lines. A library fine charged
+onto an invoice appears as an invoice line with `source_type`
+`library_fine` and `source_id` of the fine, and the fine record's
+`finance_invoice_id` is set to that invoice (null only until the
+fine is charged). Phase 4 defined no separate hostel charge
+record, so a hostel charge is itself an invoice line with
+`source_type` `hostel_charge` and `source_id` of the allocation
+that incurred the charge; the invoice id is the linkage. Hostel
+and transport fee categories register as fee heads under
+`finance.fee.configure`; examination fees are a fee head too.
+
+### Idempotency (Phase 5)
+
+Every Phase 5 write documents its idempotency story. Retried
+writes send an `Idempotency-Key` header; replaying the same key
+with the same request returns the original result instead of
+performing the write twice, and the write and its outbox event
+commit in one transaction (ADR-006 persist-then-deliver). The
+key is required on the three money writes where a retry without
+one cannot be told apart from a second charge — invoice create,
+payment record, refund request — and a missing key is rejected
+with 400 `finance.validation_failed`, while replaying a key with
+a different request returns 409 `finance.idempotency_key_conflict`.
+
+### New permissions (Phase 5)
+
+PRODUCT_SCOPE section 4.3 says Phase 2-5 domains gain their
+permissions when their contracts are written. Phase 5 adds 13
+permissions (PRODUCT_SCOPE itself is coordinator-owned and is
+not edited by this contract unit; the declarations here are the
+contract record, and the coordinator records them in
+PRODUCT_SCOPE section 4.3):
+
+- `finance.fee.read` — read fee heads, plans, and schedules
+  (writes keep the existing `finance.fee.configure`).
+- `finance.invoice.manage` — create and void invoices, create
+  instalments (reads keep the existing `finance.invoice.read`).
+- `finance.payment.read` — read payments and receipts (recording
+  keeps the existing `finance.payment.record`).
+- `finance.ledger.read` — read ledger entries, balances, overdue
+  invoices, reminders, and the reconciliation summary.
+- `finance.concession.read`, `finance.concession.manage` — read
+  and manage discounts, concessions, and scholarships, and
+  request waivers (waiver and refund approval keeps the existing
+  `finance.payment.refund`).
+- `finance.reminder.manage` — send fee reminders.
+- `analytics.dashboard.read` — read dashboard summaries.
+- `analytics.report.manage` — create, update, run, and schedule
+  reports and request exports (reads keep the existing
+  `analytics.reports.read`).
+- `analytics.metrics.read` — read infrastructure metrics
+  (platform and institution administrators only; no student data).
+- `audit.log.read`, `audit.log.manage` — search application logs,
+  read error groups and correlation traces, and read and manage
+  saved searches (audit trail reads keep the existing
+  `audit.read`).
+- `audit.export.manage` — request safe audit exports.
+
+The other Phase 5 permissions already exist in the matrix:
+`finance.fee.configure`, `finance.invoice.read`,
+`finance.payment.record`, `finance.payment.refund`,
+`analytics.reports.read`, `audit.read`.
+
+### Phase 5 events
+
+10 new event schemas in `api/events/`, dotted form per ADR-014.
+DOMAIN_MAP section 3.10 names three finance events
+(`finance.invoice.issued`, `finance.payment.recorded`,
+`finance.refund.approved`); the other four finance events name
+spec section 3 F facts (receipts from the monotonic counter,
+waivers, concessions, overdue handling). Analytics and audit are
+event sinks, so they publish only their own lifecycle events:
+`analytics.report.generated`, `analytics.export.completed`,
+`audit.event.recorded`. See `api/events/README.md`.
+
+### Deliberately not Phase 5
+
+- HR staff (`/api/v1/hr/staff`) and support tickets
+  (`/api/v1/support/tickets`) stay planned stubs returning 501.
+  HR and support are out of Phase 5 scope.
+- PDF export is out of scope: no PDF path is defined and no PDF
+  library is assumed. CSV is the supported export format for
+  both analytics and audit exports.
+- No public log-ingestion write endpoint. Logs are written by the
+  platform (slog); the contract is the safe query surface only.
+- No payment gateway credentials and no card data anywhere.
+  Gateway payments carry only the gateway reference; card data
+  is never stored (PRODUCT_SCOPE section 7).
+- No finance operation is a 501 stub. The Phase 3 gate Finding 1
+  drift (finance 404-not-501) is resolved by the real operations,
+  not by changing the live server's 404.
 
 ## What is Phase 3
 

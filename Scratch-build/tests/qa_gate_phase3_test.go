@@ -1135,8 +1135,8 @@ func TestPhase3ContractSpotCheck(t *testing.T) {
 			}
 		}
 	}
-	// 29 contract paths, 41 operations (openapi.json v0.4.0-phase4;
-	// the Phase 3 spot-check pins the Phase 4 version now that the
+	// 29 contract paths, 41 operations (openapi.json v0.5.0-phase5;
+	// the Phase 3 spot-check pins the Phase 5 version now that the
 	// contract moved on).
 	if checked != 41 {
 		t.Fatalf("checked Phase 3 operations = %d, want 41", checked)
@@ -1197,13 +1197,14 @@ func TestPhase3ContractSpotCheck(t *testing.T) {
 		}
 	}
 
-	// Drift (recorded, not fixed here): the contract promises
-	// GET /api/v1/finance/invoices as a 501 planned stub
-	// (platform.not_implemented, ADR-013), but no finance route is
-	// registered, so the live server answers 404.
+	// Drift (recorded, not fixed here): the contract now defines
+	// GET /api/v1/finance/invoices as a real operation
+	// (0.5.0-phase5), but no finance route is registered yet (the
+	// Phase 5 finance domain builds it), so the live server still
+	// answers 404.
 	finRes := env.do(t, http.MethodGet, "/api/v1/finance/invoices", nil, env.adminA, false)
 	if finRes.Code != http.StatusNotFound {
-		t.Fatalf("GET /api/v1/finance/invoices = %d, want 404 (no live route; contract promises 501): %s", finRes.Code, finRes.Body.String())
+		t.Fatalf("GET /api/v1/finance/invoices = %d, want 404 (no live route yet; contract now defines the real operation): %s", finRes.Code, finRes.Body.String())
 	}
 }
 
@@ -1221,8 +1222,8 @@ func p3LoadOpenAPI(t *testing.T) map[string]any {
 	if err := json.Unmarshal(raw, &doc); err != nil {
 		t.Fatalf("parse openapi.json: %v", err)
 	}
-	if v, _ := doc["info"].(map[string]any)["version"].(string); v != "0.4.0-phase4" {
-		t.Fatalf("openapi version = %q, want 0.4.0-phase4", v)
+	if v, _ := doc["info"].(map[string]any)["version"].(string); v != "0.5.0-phase5" {
+		t.Fatalf("openapi version = %q, want 0.5.0-phase5", v)
 	}
 	return doc
 }

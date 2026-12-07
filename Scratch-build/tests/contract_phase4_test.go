@@ -1,9 +1,9 @@
 // Contract tests for Phase 4 (hostel and campus operations).
 // These tests validate the contracts themselves, not an implementation:
-// openapi.json must be version 0.4.0-phase4, every Phase 4 path must exist
+// openapi.json must be version 0.5.0-phase5, every Phase 4 path must exist
 // with the specified methods and be fully specified (permission, session
 // tenant, error responses, success schema, no tenant_id in request
-// bodies), the four Phase 4 stubs must be implemented, the five
+// bodies), the four Phase 4 stubs must be implemented, the two
 // remaining stubs must stay planned, and every new Phase 4 event schema
 // must parse and declare the full envelope with a matching event_type.
 // Stdlib only. No database is needed.
@@ -74,8 +74,8 @@ func TestPhase4OpenAPIVersionIsPhase4(t *testing.T) {
 	if !ok {
 		t.Fatal("openapi.info is missing")
 	}
-	if got := info["version"]; got != "0.4.0-phase4" {
-		t.Errorf("openapi.info.version = %v, want 0.4.0-phase4", got)
+	if got := info["version"]; got != "0.5.0-phase5" {
+		t.Errorf("openapi.info.version = %v, want 0.5.0-phase5", got)
 	}
 }
 
@@ -99,19 +99,19 @@ func TestPhase4Counts(t *testing.T) {
 			}
 		}
 	}
-	if len(paths) != 213 {
-		t.Errorf("paths = %d, want 213", len(paths))
+	if len(paths) != 274 {
+		t.Errorf("paths = %d, want 274", len(paths))
 	}
-	if ops != 315 {
-		t.Errorf("operations = %d, want 315", ops)
+	if ops != 400 {
+		t.Errorf("operations = %d, want 400", ops)
 	}
 	if phase4 != 159 {
 		t.Errorf("Phase 4 operations = %d, want 159", phase4)
 	}
-	if len(schemas) != 302 {
-		t.Errorf("schemas = %d, want 302", len(schemas))
+	if len(schemas) != 383 {
+		t.Errorf("schemas = %d, want 383", len(schemas))
 	}
-	t.Logf("paths 213, operations 315, Phase 4 operations 159, schemas 302")
+	t.Logf("paths 274, operations 400, Phase 4 operations 159, schemas 383")
 }
 
 func TestRequiredPhase4PathsExist(t *testing.T) {
@@ -370,13 +370,12 @@ func TestPhase4StubsImplemented(t *testing.T) {
 
 func TestPhase4PlusStubsStillPlanned(t *testing.T) {
 	paths := phase4Paths(t)
-	// The five stubs Phase 4 does not touch. Each stays planned,
+	// The two stubs Phase 5 does not touch. Each stays planned,
 	// stays listed, and keeps returning 501. HR stays a stub in
-	// this phase per the brief and DOMAIN_MAP 3.17.
+	// this phase per the brief and DOMAIN_MAP 3.17; the finance,
+	// analytics, and audit stubs Phase 5 implements are covered
+	// by TestPhase5StubsResolved instead.
 	remaining := []string{
-		"/api/v1/analytics/reports",
-		"/api/v1/audit/events",
-		"/api/v1/finance/invoices",
 		"/api/v1/hr/staff",
 		"/api/v1/support/tickets",
 	}

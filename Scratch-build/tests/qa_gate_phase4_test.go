@@ -748,11 +748,10 @@ func TestPhase4HostelApplicationToAllocationE2E(t *testing.T) {
 	mustStatus(t, res, http.StatusOK, "parent approves s2 application")
 	res = env.do(t, http.MethodPost, "/api/v1/hostel/allocations",
 		map[string]any{"student_id": s2.ID, "bed_id": st.bed, "academic_year_id": year.ID}, admin, true)
-	// The live code reports hostel.bed_unavailable here, while
-	// the contract example promises hostel.bed_already_allocated
-	// (Finding 1 in docs/qa/PHASE4_GATE.md). The gate asserts the
-	// live 409 behaviour and records the drift; it does not
-	// change product code.
+	// The live code reports hostel.bed_unavailable here, and the
+	// contract now promises the same code (U0 revision, 2026-12-07,
+	// which resolved the Phase 4 gate Finding 1 drift). The gate
+	// asserts the live 409 behaviour; it does not change product code.
 	if res.Code != http.StatusConflict || decodeError(t, res) != "hostel.bed_unavailable" {
 		t.Fatalf("second allocation on the bed = %d %s, want 409 hostel.bed_unavailable", res.Code, res.Body.String())
 	}
@@ -1325,11 +1324,11 @@ func TestPhase4ContractSpotCheck(t *testing.T) {
 	}
 	components, _ := doc["components"].(map[string]any)
 	schemas, _ := components["schemas"].(map[string]any)
-	if len(paths) != 213 {
-		t.Fatalf("openapi paths = %d, want 213", len(paths))
+	if len(paths) != 274 {
+		t.Fatalf("openapi paths = %d, want 274", len(paths))
 	}
-	if len(schemas) != 302 {
-		t.Fatalf("openapi schemas = %d, want 302", len(schemas))
+	if len(schemas) != 383 {
+		t.Fatalf("openapi schemas = %d, want 383", len(schemas))
 	}
 	paramRe := regexp.MustCompile(`\{[^}]+\}`)
 	sub := func(p string) string {
@@ -1432,13 +1431,14 @@ func TestPhase4ContractSpotCheck(t *testing.T) {
 		t.Fatalf("Phase 4 event schemas checked = %d, want 27", len(events))
 	}
 
-	// Drift (recorded, not fixed here): the contract promises
-	// GET /api/v1/finance/invoices as a 501 planned stub
-	// (platform.not_implemented, ADR-013), but no finance route is
-	// registered, so the live server answers 404.
+	// Drift (recorded, not fixed here): the contract now defines
+	// GET /api/v1/finance/invoices as a real operation
+	// (0.5.0-phase5), but no finance route is registered yet (the
+	// Phase 5 finance domain builds it), so the live server still
+	// answers 404.
 	finRes := env.do(t, http.MethodGet, "/api/v1/finance/invoices", nil, env.adminA, false)
 	if finRes.Code != http.StatusNotFound {
-		t.Fatalf("GET /api/v1/finance/invoices = %d, want 404 (no live route; contract promises 501): %s", finRes.Code, finRes.Body.String())
+		t.Fatalf("GET /api/v1/finance/invoices = %d, want 404 (no live route yet; contract now defines the real operation): %s", finRes.Code, finRes.Body.String())
 	}
 }
 
@@ -1545,4 +1545,4 @@ func TestPhase4DeviceRevokeBlocksRefresh(t *testing.T) {
 
 // p4LoadOpenAPI is unused: the Phase 4 spot-check reuses
 // p3LoadOpenAPI from the Phase 3 gate file, which already pins
-// version 0.4.0-phase4.
+// version 0.5.0-phase5.

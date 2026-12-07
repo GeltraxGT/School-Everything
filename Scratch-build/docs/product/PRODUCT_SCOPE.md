@@ -175,6 +175,13 @@ WebSocket event. Frontend route hiding is not authorization.
 | `finance.invoice.read` | Read invoices in scope | Accountant, Parent (own children only), Student (own record) |
 | `finance.payment.record` | Record a payment against an invoice | Accountant, Teacher (collection, own scope) |
 | `finance.payment.refund` | Approve refunds and waivers | Accountant, Institution administrator |
+| `finance.fee.read` | Read fee heads, plans, schedules | Accountant, Institution administrator, Auditor |
+| `finance.invoice.manage` | Create and void invoices, create instalments | Accountant, Institution administrator |
+| `finance.payment.read` | Read payments and receipts | Accountant, Institution administrator, Parent (own children only), Student (own record) |
+| `finance.ledger.read` | Read ledger entries, balances, overdue | Accountant, Institution administrator, Auditor |
+| `finance.concession.read` | Read concessions and scholarships in scope | Accountant, Parent (own children only), Student (own record) |
+| `finance.concession.manage` | Grant and manage concessions and scholarships | Accountant, Institution administrator |
+| `finance.reminder.manage` | Send fee reminders | Accountant, Institution administrator |
 | `communication.message.send` | Send messages in authorized conversations | Teacher, Parent, Student, staff roles (per conversation membership) |
 | `communication.conversation.manage` | Create and manage conversations and membership | Teacher, Institution administrator |
 | `communication.moderate` | Moderate, report, restrict, retain | Institution administrator, Academic coordinator |
@@ -221,7 +228,13 @@ WebSocket event. Frontend route hiding is not authorization.
 | `hr.staff.manage` | Manage staff profiles and employment records | HR / staff administrator, Institution administrator |
 | `hr.leave.approve` | Approve staff leave | HR / staff administrator, Academic coordinator |
 | `analytics.reports.read` | Read institution analytics in scope | Institution owner, Institution administrator, Academic coordinator, Auditor |
+| `analytics.dashboard.read` | Read dashboard summaries | Institution owner, Institution administrator, Academic coordinator, Auditor |
+| `analytics.report.manage` | Create, update, run, and schedule reports | Institution administrator, Academic coordinator |
+| `analytics.metrics.read` | Read infrastructure metrics | IT / operations administrator, Institution administrator |
 | `audit.read` | Read audit trails in scope | Auditor, Institution administrator, Platform support (scoped, time-limited) |
+| `audit.log.read` | Search application logs and audit events | Auditor, Institution administrator, Platform support (scoped, time-limited) |
+| `audit.log.manage` | Manage saved searches and log retention | Institution administrator, IT / operations administrator |
+| `audit.export.manage` | Request safe audit exports | Institution administrator, Auditor |
 | `support.ticket.manage` | Manage helpdesk tickets | Institution administrator, IT / operations administrator |
 | `support.access.grant` | Grant time-limited support access | Platform owner |
 

@@ -668,23 +668,23 @@ func TestPhase2StubsImplemented(t *testing.T) {
 	}
 }
 
-func TestPhase3PlusStubsStillPlanned(t *testing.T) {
+func TestPhase5PlusStubsStillPlanned(t *testing.T) {
 	doc := loadOpenAPI(t)
 	paths := doc["paths"].(map[string]any)
-	// The five stubs Phase 4 does not touch. Each stays planned,
+	// The two stubs Phase 5 does not touch. Each stays planned,
 	// stays listed, and keeps returning 501 (checked by
 	// TestPlannedStubsReturn501). The three Phase 3 stubs Phase 3
 	// implements (/api/v1/communication/conversations,
 	// /api/v1/notifications/inbox, /api/v1/ws) are covered by
-	// TestPhase3StubsImplemented instead, and the four Phase 4
+	// TestPhase3StubsImplemented instead, the four Phase 4
 	// stubs Phase 4 implements (/api/v1/hostel/buildings,
 	// /api/v1/library/catalogue, /api/v1/transport/routes,
 	// /api/v1/facilities) are covered by
-	// TestPhase4StubsImplemented instead.
+	// TestPhase4StubsImplemented instead, and the three Phase 5
+	// stubs Phase 5 implements (/api/v1/analytics/reports,
+	// /api/v1/audit/events, /api/v1/finance/invoices) are covered
+	// by TestPhase5StubsResolved instead.
 	remaining := []string{
-		"/api/v1/analytics/reports",
-		"/api/v1/audit/events",
-		"/api/v1/finance/invoices",
 		"/api/v1/hr/staff",
 		"/api/v1/support/tickets",
 	}
@@ -700,10 +700,10 @@ func TestPhase3PlusStubsStillPlanned(t *testing.T) {
 			}
 			op := rawOp.(map[string]any)
 			if op["x-planned"] != true {
-				t.Errorf("Phase 3+ stub %s %s is no longer marked planned", method, path)
+				t.Errorf("Phase 5+ stub %s %s is no longer marked planned", method, path)
 			}
 			if phase, ok := op["x-phase"].(float64); !ok || phase < 3 {
-				t.Errorf("Phase 3+ stub %s %s has x-phase %v, want 3 or later", method, path, op["x-phase"])
+				t.Errorf("Phase 5+ stub %s %s has x-phase %v, want 3 or later", method, path, op["x-phase"])
 			}
 		}
 	}
@@ -747,14 +747,14 @@ func TestPhase2EventSchemasExist(t *testing.T) {
 	t.Logf("Phase 2 event schemas present: %d", len(want))
 }
 
-func TestOpenAPIVersionIsPhase4(t *testing.T) {
+func TestOpenAPIVersionIsPhase5(t *testing.T) {
 	doc := loadOpenAPI(t)
 	info, ok := doc["info"].(map[string]any)
 	if !ok {
 		t.Fatal("openapi.info is missing")
 	}
-	if got := info["version"]; got != "0.4.0-phase4" {
-		t.Errorf("openapi.info.version = %v, want 0.4.0-phase4", got)
+	if got := info["version"]; got != "0.5.0-phase5" {
+		t.Errorf("openapi.info.version = %v, want 0.5.0-phase5", got)
 	}
 }
 
