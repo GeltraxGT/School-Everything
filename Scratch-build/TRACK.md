@@ -1,11 +1,11 @@
 # TRACK — Scratch-build Education Platform
 
-Last updated: 2026-12-07 ~10:37 IST. Lead: Jelly (orchestrator).
+Last updated: 2026-12-07 ~14:40 IST. Lead: Jelly (orchestrator).
 Repo: `GeltraxGT/School-Everything`, local `School-Everything/Scratch-build/`.
-Remote main at last push: `788b5451` (Phase 4 U9 + gate docs, 504 files).
-Local main: `a9150b9` (gate record). Tree clean.
-**Phase 4 GATE: MET (verified independently by the lead).**
-**Gate question open: approve Phase 5 or redirect.**
+Remote main at last push: `a5d6861a` (Phase 5 + timezone fix, 561 files).
+Local main: `c57fbd9` (timezone fix). Tree clean.
+**Phase 5 GATE: genuinely MET (verified independently by the lead ~14:33 IST): 364/364 Go under BOTH TZ=Asia/Kolkata and TZ=UTC (362 + 2 TZ regression tests), Flutter 149/4, live smoke 200, 18 modules.**
+**Phase 6 (UI selection + hardening) APPROVED 2026-12-07 ~14:21 IST — user chose "fix the timezone issue first, then start Phase 6". Timezone fix landed as `c57fbd9` (ParseConfig session timezone UTC + AfterConnect TimestamptzCodec.ScanLocation UTC), pushed + verified remote `a5d6861a`. Phase 6 coordinator spawned ~14:40 IST.**
 
 **Phase 5 (finance + analytics) APPROVED 2026-12-07 ~10:36 IST.
 VM replaced again overnight before Phase 5 start (uptime ~43 min
@@ -38,7 +38,119 @@ Gate question open: approve Phase 4 or redirect.** Phase 4
 (hostel/campus ops) DONE, gate MET 2026-12-06 ~21:00 IST,
 verified independently by the lead: 286/286 tests with a real
 DB, Flutter 130 pass / 4 skipped, live smoke :18097 ready 200,
-15 modules. Gate question open: approve Phase 5 or redirect.**
+15 modules. Phase 5 (finance + analytics) DONE, gate MET
+2026-12-07 ~13:02 IST per coordinator, **genuinely MET
+~14:33 IST after the timezone fix, verified independently by
+the lead: 364/364 Go under BOTH TZ=Asia/Kolkata and TZ=UTC,
+Flutter 149/4, live smoke ready 200, 18 modules, remote
+`a5d6861a` (561 files). Phase 6 (UI selection + hardening)
+APPROVED 2026-12-07 ~14:21 IST, IN PROGRESS: part 1 is the
+15 UI directions for the user to select from (HARD STOP before
+any production design-system build-out); part 2 (hardening +
+selected design system) starts only after the user selects.**
+
+## Phase 6 plan (units)
+
+- U1 PILOT: baseline re-verify (Go 364/364 under BOTH
+  TZ=Asia/Kolkata and TZ=UTC, Flutter 149/4; re-provision
+  PostgreSQL per POSTGRES_SETUP.md first if a VM replacement
+  wiped it) + exploration scaffold (shared sample data and
+  content spec so all 15 directions show the same task and
+  content, rubric score sheet, screenshot pipeline: headless
+  Chromium for web, Flutter golden tests for mobile) +
+  direction 01 Institutional Swiss Grid end to end (web +
+  Flutter + screenshots + rubric scores). Falsifies the
+  template before fan-out.
+- Wave 2 (7 workers, 2 directions each): 02 Modern Academic
+  Editorial + 03 Neo-Brutalist Campus; 04 Soft Spatial /
+  Glass + 05 Warm Human-Centered; 06 Data Command Center +
+  07 Minimal Native Productivity; 08 Color-Coded Academic
+  Atlas + 09 Modern Financial Operations; 10 Campus
+  Wayfinding System + 11 Cardless Information Architecture;
+  12 Modular Bento Workspace + 13 Accessible High-Contrast
+  Utility; 14 Playful Student Companion + 15 Premium
+  Institutional Suite.
+- U-final SELECTION PACK: comparison doc with the rubric
+  table for all 15, screenshots index, rationale and
+  trade-offs, recommendation of the strongest 2-3. Then
+  STOP: report to the lead for the user's choice. NO
+  production design-system work in this phase until the
+  user selects.
+- Part 2 (hardening + selected design system) is a separate
+  plan, written only after the user selects. Parked items:
+  distinct already-decided error codes for refund/waiver
+  double-decide (Phase 5 Finding 1), reporting-view layer
+  for analytics dashboards, background worker for report
+  runs/exports, parent/student own-scope narrowing,
+  background job marking unreturned out-passes overdue,
+  other Phase 4/5 known limits in TRACK.md and gate docs.
+- Rolling window max 7 direct children. One owner per
+  file/path; isolated worktrees under
+  `~/workspace/work-scratch-<unit>`. TRACK.md and
+  CHANGELOG.md are coordinator-owned; workers never edit
+  them. Verify each unit on its own fresh DB where Go code
+  changes (UI-only units: Flutter analyze + test, web
+  screenshot evidence). TMPDIR=~/tmp-build if /tmp fills.
+  Do NOT touch the timezone fix in
+  `internal/platform/database/database.go` unless a unit
+  genuinely needs to (it should not).
+
+## Phase 6 progress
+
+- 2026-12-07 ~14:40 IST: Phase 6 coordinator spawned.
+  Baseline at start: local main `c57fbd9` (timezone fix),
+  remote main `a5d6861a` (561 files, no old-repos),
+  PostgreSQL up (re-provisioned by the lead after the 8th
+  VM replacement). `docs/ui-explorations/` exists, empty.
+  U1 pilot spawned next.
+- 2026-12-07 ~15:00 IST: U1 PILOT LANDED + VERIFIED +
+  PUSHED. Worker in isolated worktree
+  `work-scratch-ui6-pilot`, branch `pilot-ui6`, commit
+  `ec07ef6` (155 files, +6,807: scaffold + direction 01).
+  Baseline re-verified: Go 364/364 under BOTH
+  TZ=Asia/Kolkata and TZ=UTC (one known
+  `TestWSReadEventBroadcast` flake under UTC, passed on
+  retry); Flutter mobile 149/4. Scaffold:
+  `_shared/SAMPLE_DATA.md` (Greenwood High canonical
+  data), `_shared/RUBRIC.md` (8 criteria, 1-5, score
+  sheet), `_shared/SCREENSHOT_PIPELINE.md` +
+  `screenshot-web.cjs` (Playwright-core + cached
+  headless shell 1248; meta-Chromium binary cannot
+  screenshot directly — documented dead end), index
+  README. Direction 01 Institutional Swiss Grid: web
+  prototype (8 screens + states catalogue, light/dark,
+  reduce-motion, 1440/820/390) + Flutter 9 flows with
+  goldens; 6 real screenshots; rubric scored 4/5/5/3/5/
+  4/5/5. Coordinator spot-verified: flutter analyze
+  clean, flutter test 9/9 in the exploration app, PNGs
+  real at correct sizes. Remote main `aa0ddc41` (603
+  tracked files, no old-repos) — tree verified identical
+  to local HEAD. Worktree pruned. Nit for wave 2: the
+  screenshot script's default playwright-core path
+  points at an unrelated checkout
+  (`checked/sunbreak-downhill-3D-game/`); it works now
+  and has a PLAYWRIGHT_CORE override, but check the path
+  first. Wave 2 spawned next (7 workers, directions
+  02-15).
+- 2026-12-07 ~15:15 IST: Wave-2 unit D04/D05 LANDED +
+  VERIFIED + MERGED (directions 04 Soft Spatial / Glass
+  + 05 Warm Human-Centered). Worker in isolated worktree
+  `work-scratch-ui6-d04d05`, branch `ui6-d04-d05`; work
+  left uncommitted by the worker, committed by the
+  coordinator as `cf0512a`, merged as `6f3920a`. Playwright
+  default path existed; 12 real screenshots (6 per
+  direction, correct sizes). Rubric scores D04
+  4/4/4/4/4/5/4/3, D05 5/4/5/5/3/4/4/5. Coordinator
+  spot-verified: flutter analyze clean, flutter test
+  25/25 in the worktree (D01 8 + D04 8 + D05 8 + index
+  1); D01 goldens byte-identical after a worker
+  overwrite-and-restore incident. Coordinator wiring on
+  main: `lib/main.dart` now lists 04/05 DONE with a
+  generic FlowIndexScreen + d04Flows/d05Flows, docs
+  index rows DONE, index smoke test updated to the DONE
+  set (01/04/05); flutter analyze clean, flutter test
+  25/25 on main after wiring. Worktree pruned after
+  merge. Push batched below.
 
 ## Phase 5 plan (units)
 

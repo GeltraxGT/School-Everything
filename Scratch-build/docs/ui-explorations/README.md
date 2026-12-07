@@ -27,8 +27,8 @@ repos or component libraries.
 | 01 | Institutional Swiss Grid | DONE | `01-institutional-swiss-grid/web/` | `lib/directions/d01_swiss_grid.dart` |
 | 02 | Modern Academic Editorial | TODO | — | — |
 | 03 | Neo-Brutalist Campus | TODO | — | — |
-| 04 | Soft Spatial / Glass | TODO | — | — |
-| 05 | Warm Human-Centered | TODO | — | — |
+| 04 | Soft Spatial / Glass | DONE | `04-soft-spatial-glass/web/` | `lib/directions/d04_glass.dart` |
+| 05 | Warm Human-Centered | DONE | `05-warm-human-centered/web/` | `lib/directions/d05_warm.dart` |
 | 06 | Data Command Center | TODO | — | — |
 | 07 | Minimal Native Productivity | TODO | — | — |
 | 08 | Color-Coded Academic Atlas | TODO | — | — |

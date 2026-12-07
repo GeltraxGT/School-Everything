@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Phase 6 STARTED 2026-12-07 ~14:40 IST (UI selection +
+  hardening, approved by the user after the Phase 5
+  timezone fix). Part 1: all 15 scratch design directions
+  from the spec addendum, each with web + Flutter
+  representations, scored on the common rubric, with
+  screenshots, under `docs/ui-explorations/`. HARD STOP
+  after the comparison pack: no production design system
+  is locked before the user selects a direction. Part 2
+  (selected design system + hardening) starts only after
+  that selection.
+- Phase 5 timezone fix: all API timestamps now return in
+  UTC regardless of server timezone (`ParseConfig` session
+  timezone UTC + `AfterConnect` sets
+  `TimestamptzCodec.ScanLocation` to UTC), with 2
+  regression tests. Full suite **364/364 under BOTH
+  TZ=Asia/Kolkata and TZ=UTC**. Phase 5 gate genuinely
+  MET; remote main `a5d6861a` (561 files).
 - Phase 5 U8: QA gate COMPLETE, verdict MET — 7/7 gate
   tests (fee-to-payment E2E with idempotency, ledger/audit
   exports, analytics reconciliation, log ingestion/search,
