@@ -420,6 +420,35 @@ selected design system) starts only after the user selects.**
   trip/position feed, no rooms list, no report-card by
   id) — follow-up with backend owners, not invented.
   U6 web app still running.
+- 2026-12-07 ~21:40 IST: U6 WEB LANDED + VERIFIED +
+  MERGED. Worker commit `38741f7` (33 files, +6,744:
+  Vite React 19 + TypeScript app — Router, TanStack Query,
+  Recharts, Radix Dialog, shadcn-style hand-built token-
+  themed primitives, grouped role-filtered SideNav, TopBar
+  with ⌘K search, per-role dashboards with KPI drill-downs,
+  invoice detail drawer + full page, student profile links
+  both ways). Coordinator verified on main: `npm ci` clean
+  (117 packages), `npm run build` green (849.81 kB JS,
+  chunk-size warning — no code splitting yet), preview
+  serves 200 on localhost:4173 with the real entry HTML
+  (note: vite preview binds IPv6 localhost here, so
+  127.0.0.1 curls fail — localhost works; sandbox quirk,
+  not an app defect). README documents 9 LIVE-VERIFIED
+  backend gaps (do NOT silently fix in UI work — they need
+  backend decisions): (1) no preset grants any campus
+  permission, so Campus hides for every preset role incl.
+  warden; (2) preset admin lacks students/invoice/
+  attendance/marks permissions (403s); (3) teacher preset
+  cannot read its own timetable; (4) accountant cannot read
+  analytics dashboards; (5) /me omits permissions for
+  preset roles (client carries a roles.go mirror stopgap);
+  (6) GET /hr/staff returns 404 plain text, not the error
+  envelope; (7) no time-series endpoints for trend/aging
+  charts; (8) GET /institution/config is OPEN to all
+  authenticated users (authz gap — needs a backend fix);
+  (9) no role-management endpoint. Merged as `33c2c12`,
+  worktree pruned. U5b bento-live still running; U7
+  Playwright + NAV_MAP spawns next.
 
 ## Phase 5 plan (units)
 

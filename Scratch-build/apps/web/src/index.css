@@ -1,0 +1,77 @@
+/* Design tokens are the single source of truth. tokens.css defines
+   every colour, spacing, radius, type and motion value per mode
+   (light default, [data-theme="dark"], [data-theme="high-contrast"]).
+   tailwind-theme.css names the light defaults for Tailwind v4.
+   No colour, size, radius or duration is hard-coded in components:
+   they use var(--...) or the Tailwind theme utilities derived here. */
+@import "../../../packages/design-tokens/css/tokens.css";
+@import "../../../packages/design-tokens/css/tailwind-theme.css";
+@import "tailwindcss";
+
+@theme inline {
+  --color-brand-primary: var(--color-brandPrimary);
+  --color-brand-on-primary: var(--color-brandOnPrimary);
+  --color-brand-primary-container: var(--color-brandPrimaryContainer);
+  --color-surface-bg: var(--color-surfaceBg);
+  --color-surface-surface: var(--color-surfaceSurface);
+  --color-surface-raised: var(--color-surfaceSurfaceRaised);
+  --color-surface-border: var(--color-surfaceBorder);
+  --color-surface-divider: var(--color-surfaceDivider);
+  --color-text-primary: var(--color-textTextPrimary);
+  --color-text-secondary: var(--color-textTextSecondary);
+  --color-text-muted: var(--color-textTextMuted);
+  --color-status-success: var(--color-statusSuccess);
+  --color-status-warning: var(--color-statusWarning);
+  --color-status-danger: var(--color-statusDanger);
+  --color-status-info: var(--color-statusInfo);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-surfaceBg);
+  color: var(--color-textTextPrimary);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line-height);
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+}
+
+a {
+  color: var(--color-brandPrimary);
+}
+
+:focus-visible {
+  outline: var(--focus-width) solid var(--color-brandPrimary);
+  outline-offset: var(--focus-offset);
+}
+
+/* Money and other numerals align in columns (D09, tabular numerals). */
+.tnum {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* Long content never breaks layout: tables scroll, text wraps. */
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

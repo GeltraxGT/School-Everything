@@ -1,0 +1,211 @@
+import type { MeResponse } from './types';
+
+// Role visibility is derived from the session, never hard-coded as
+// a permission matrix. The server is the authority: a nav item is
+// shown only when the session's roles in the active tenant carry
+// one of the permissions the corresponding read endpoint actually
+// enforces (checked against the Go services, not guessed from URL
+// segments: ListSlots requires academics.timetable.manage, list
+// attendance sessions requires attendance.mark, report cards
+// require students.record.read). Items a role cannot access are
+// hidden, not greyed out. The server still enforces every
+// permission; the UI only hides what the server would refuse.
+// Role-name substrings are used ONLY to pick which dashboard layout
+// to show (a display choice, not an authorization decision).
+//
+// How permissions reach the client: GET /me returns each role
+// assignment with its `permissions` array ONLY when the assignment
+// carries explicit permissions. For preset roles the field is
+// omitted entirely, so the client resolves the preset name through
+// PRESET_PERMISSIONS below, which is a verbatim mirror of
+// internal/domains/identity/roles.go (rolePermissions). That mirror
+// is a stopgap, not a second source of truth: the backend should
+// serve the preset table (or the resolved permissions on /me) and
+// this mirror should be deleted then. If the backend table changes
+// and the mirror does not, the worst case is a nav item shown that
+// the server then refuses with 403, which every screen already
+// renders as a plain error with a retry; nothing is ever granted
+// by the mirror. Unknown roles grant nothing (fail closed).
+//
+// Known backend gap: no role preset in identity/roles.go grants
+// any hostel.*, library.*, transport.* or facilities.* permission,
+// so the Campus group hides for every preset role until the backend
+// grants campus permissions (see README, "Known backend gaps").
+// The admin preset also lacks students.record.read,
+// finance.invoice.read and attendance.mark, so a preset
+// institution_administrator gets 403 on the students list, the
+// invoice list and the attendance-session list even though the
+// dashboards need them.
+
+function normalizeRole(role: string): string {
+  return role.toLowerCase().trim().replaceAll(' ', '_').replaceAll('-', '_');
+}
+
+/** Verbatim mirror of identity/roles.go rolePermissions. */
+const PRESET_PERMISSIONS: Record<string, string[]> = {
+  institution_administrator: [
+    'identity.user.invite', 'identity.user.read', 'identity.user.manage',
+    'identity.role.assign', 'identity.role.read', 'identity.session.revoke',
+    'institution.profile.read', 'institution.profile.manage',
+    'institution.config.manage', 'institution.campus.manage',
+    'institution.import.run', 'institution.audit.read',
+    'students.record.manage', 'admissions.application.create', 'admissions.application.review',
+    'academics.structure.read', 'academics.structure.manage', 'academics.timetable.manage',
+    'assessment.marks.moderate', 'assessment.results.publish',
+    'finance.fee.configure', 'finance.fee.read', 'finance.invoice.manage',
+    'finance.payment.read', 'finance.payment.refund', 'finance.ledger.read',
+    'finance.concession.manage', 'finance.reminder.manage',
+    'communication.message.send', 'communication.conversation.read', 'communication.conversation.manage',
+    'communication.moderate', 'notifications.inbox.read', 'notifications.preferences.manage',
+    'notifications.device.manage', 'notifications.template.read',
+    'analytics.reports.read', 'analytics.dashboard.read', 'analytics.report.manage',
+    'analytics.metrics.read', 'audit.read',
+    'audit.log.read', 'audit.log.manage', 'audit.export.manage',
+    'support.ticket.manage',
+  ],
+  institution_owner: [
+    'institution.profile.read', 'institution.profile.manage',
+    'institution.config.manage', 'institution.campus.manage',
+    'analytics.reports.read', 'analytics.dashboard.read',
+  ],
+  principal: [
+    'institution.profile.read', 'institution.profile.manage',
+    'institution.config.manage', 'institution.campus.manage',
+    'analytics.reports.read', 'analytics.dashboard.read',
+  ],
+  director: [
+    'institution.profile.read', 'institution.profile.manage',
+    'institution.config.manage', 'institution.campus.manage',
+    'analytics.reports.read', 'analytics.dashboard.read',
+  ],
+  it_operations_administrator: [
+    'identity.user.invite', 'identity.session.revoke',
+    'institution.import.run', 'support.ticket.manage',
+    'analytics.metrics.read', 'audit.log.manage',
+  ],
+  it_administrator: [
+    'identity.user.invite', 'identity.session.revoke',
+    'institution.import.run', 'support.ticket.manage',
+    'analytics.metrics.read', 'audit.log.manage',
+  ],
+  hr_staff_administrator: ['identity.user.read', 'hr.staff.manage', 'hr.leave.approve'],
+  auditor: [
+    'identity.user.read', 'identity.role.read',
+    'institution.profile.read', 'institution.audit.read',
+    'academics.structure.read',
+    'finance.fee.read', 'finance.ledger.read',
+    'analytics.reports.read', 'analytics.dashboard.read',
+    'audit.read', 'audit.log.read', 'audit.export.manage',
+  ],
+  campus_administrator: ['institution.profile.read', 'institution.campus.manage'],
+  academic_coordinator: [
+    'students.record.manage', 'admissions.application.create', 'admissions.application.review',
+    'academics.structure.read', 'academics.structure.manage', 'academics.timetable.manage',
+    'attendance.correct',
+    'assessment.marks.moderate', 'assessment.results.publish',
+    'communication.conversation.read', 'communication.moderate',
+    'notifications.inbox.read', 'notifications.preferences.manage',
+    'notifications.device.manage', 'notifications.template.read',
+    'analytics.reports.read', 'analytics.dashboard.read', 'analytics.report.manage',
+  ],
+  teacher: [
+    'students.record.read', 'academics.structure.read', 'attendance.mark', 'attendance.correct',
+    'assessment.marks.enter', 'finance.payment.record', 'communication.message.send',
+    'communication.conversation.read', 'notifications.inbox.read', 'notifications.preferences.manage',
+    'notifications.device.manage', 'notifications.template.read',
+  ],
+  class_teacher: [
+    'students.record.read', 'academics.structure.read', 'attendance.mark', 'attendance.correct',
+    'assessment.marks.enter', 'finance.payment.record', 'communication.message.send',
+    'communication.conversation.read', 'notifications.inbox.read', 'notifications.preferences.manage',
+    'notifications.device.manage', 'notifications.template.read',
+  ],
+  parent: [
+    'students.record.read', 'admissions.application.create', 'finance.invoice.read', 'finance.payment.read',
+    'finance.concession.read', 'communication.message.send', 'communication.conversation.read',
+    'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
+    'notifications.template.read',
+  ],
+  student: [
+    'students.record.read', 'finance.invoice.read', 'finance.payment.read', 'finance.concession.read',
+    'communication.message.send', 'communication.conversation.read',
+    'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
+    'notifications.template.read',
+  ],
+  accountant: [
+    'students.record.read', 'finance.fee.configure', 'finance.fee.read', 'finance.invoice.read',
+    'finance.invoice.manage', 'finance.payment.read', 'finance.payment.record', 'finance.payment.refund',
+    'finance.ledger.read', 'finance.concession.read', 'finance.concession.manage', 'finance.reminder.manage',
+  ],
+  librarian: ['students.record.read'],
+  transport_manager: ['students.record.read'],
+  hostel_warden: [
+    'students.record.read', 'attendance.mark', 'communication.conversation.read',
+    'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
+    'notifications.template.read',
+  ],
+};
+
+export function sessionPermissions(me: MeResponse | null): Set<string> {
+  if (!me) return new Set();
+  const out = new Set<string>();
+  for (const r of me.roles_in_active_tenant) {
+    // An assignment that carries explicit permissions keeps them
+    // (backend rule, identity/roles.go PermissionsFor); otherwise
+    // the preset for its role name applies.
+    const perms = r.permissions && r.permissions.length > 0 ? r.permissions : (PRESET_PERMISSIONS[normalizeRole(r.role)] ?? []);
+    for (const p of perms) out.add(p);
+  }
+  return out;
+}
+
+export function sessionRoleNames(me: MeResponse | null): string[] {
+  if (!me) return [];
+  const names = new Set<string>();
+  for (const m of me.memberships) for (const r of m.roles) names.add(r.role.toLowerCase());
+  for (const r of me.roles_in_active_tenant) names.add(r.role.toLowerCase());
+  return [...names];
+}
+
+export function hasAnyPermission(me: MeResponse | null, permissions: string[]): boolean {
+  const perms = sessionPermissions(me);
+  return permissions.some((p) => perms.has(p));
+}
+
+export function hasPermission(me: MeResponse | null, permission: string): boolean {
+  return sessionPermissions(me).has(permission);
+}
+
+/** A user with no permissions at all (e.g. no active tenant) sees
+ *  only the tenant picker and their profile; every domain item hides. */
+export function isStaff(me: MeResponse | null): boolean {
+  const names = sessionRoleNames(me);
+  return names.some((n) =>
+    ['teacher', 'faculty', 'hod', 'dean', 'coordinator', 'admin', 'principal', 'librarian', 'accountant', 'warden', 'staff', 'driver'].some((k) =>
+      n.includes(k),
+    ),
+  );
+}
+
+export type DashboardKind = 'principal' | 'accountant' | 'teacher' | 'warden' | 'family';
+
+export function dashboardKind(me: MeResponse | null): DashboardKind {
+  const names = sessionRoleNames(me);
+  const has = (k: string) => names.some((n) => n.includes(k));
+  if (has('principal') || has('admin')) return 'principal';
+  if (has('accountant')) return 'accountant';
+  if (has('warden')) return 'warden';
+  if (has('teacher') || has('faculty') || has('hod') || has('dean') || has('coordinator') || has('librarian')) return 'teacher';
+  return 'family';
+}
+
+/** School-wide totals and alert queues appear only to staff roles
+ *  holding the permission. A parent never sees another family's or
+ *  class's data: family dashboards are scoped to their own children
+ *  (the ?child= scope, same as mobile). */
+export function canSeeSchoolWide(me: MeResponse | null): boolean {
+  return (
+    isStaff(me) &&
+    hasAnyPermission(me, ['analytics.dashboard.read', 'finance.invoice.read', 'attendance.mark', 'students.record.read'])
+  );
+}

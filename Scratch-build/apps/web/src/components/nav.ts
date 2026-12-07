@@ -1,0 +1,121 @@
+import type { MeResponse } from '../lib/types';
+import { hasAnyPermission } from '../lib/permissions';
+
+// SideNav, grouped by backend domain (brief section 5.2). Each item
+// names the exact permissions its read endpoint enforces (see
+// lib/permissions.ts for the source of each). Visibility is derived
+// from the session: an item shows only when the session carries one
+// of those permissions. Items a role cannot access are hidden, not
+// greyed out. The Dashboard is the one item every signed-in user
+// gets. The server still enforces every permission.
+
+export interface NavItem {
+  label: string;
+  to: string;
+  testId: string;
+  /** Permissions, any one of which shows the item. Empty = everyone. */
+  perms: string[];
+}
+
+export interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+export const NAV_GROUPS: NavGroup[] = [
+  { label: 'Overview', items: [{ label: 'Dashboard', to: '/home', testId: 'nav-dashboard', perms: [] }] },
+  {
+    label: 'People',
+    items: [
+      { label: 'Students', to: '/students', testId: 'nav-students', perms: ['students.record.read', 'students.record.manage'] },
+      { label: 'Staff', to: '/people/staff', testId: 'nav-staff', perms: ['hr.staff.manage'] },
+      { label: 'Guardians', to: '/people/guardians', testId: 'nav-guardians', perms: ['students.record.read', 'students.record.manage'] },
+      { label: 'Admissions', to: '/people/admissions', testId: 'nav-admissions', perms: ['admissions.application.review', 'students.record.manage'] },
+    ],
+  },
+  {
+    label: 'Academics',
+    items: [
+      { label: 'Classes & Sections', to: '/academics/classes', testId: 'nav-classes', perms: ['academics.structure.read'] },
+      { label: 'Timetable', to: '/academics/timetable', testId: 'nav-timetable', perms: ['academics.timetable.manage'] },
+      { label: 'Attendance', to: '/academics/attendance', testId: 'nav-attendance', perms: ['attendance.mark', 'attendance.correct', 'students.record.read', 'students.record.manage'] },
+      { label: 'Assessments', to: '/academics/assessments', testId: 'nav-assessments', perms: ['assessment.marks.enter'] },
+      { label: 'Results', to: '/academics/results', testId: 'nav-results', perms: ['students.record.read'] },
+    ],
+  },
+  {
+    label: 'Finance',
+    items: [
+      { label: 'Fee plans', to: '/finance/fee-plans', testId: 'nav-fee-plans', perms: ['finance.fee.read'] },
+      { label: 'Invoices', to: '/finance/invoices', testId: 'nav-invoices', perms: ['finance.invoice.read'] },
+      { label: 'Payments', to: '/finance/payments', testId: 'nav-payments', perms: ['finance.payment.read'] },
+      { label: 'Concessions & Waivers', to: '/finance/concessions', testId: 'nav-concessions', perms: ['finance.concession.read'] },
+      { label: 'Refunds', to: '/finance/refunds', testId: 'nav-refunds', perms: ['finance.payment.refund'] },
+      { label: 'Reports', to: '/finance/reports', testId: 'nav-finance-reports', perms: ['finance.ledger.read', 'analytics.reports.read'] },
+    ],
+  },
+  {
+    label: 'Campus',
+    items: [
+      { label: 'Hostel', to: '/campus/hostel', testId: 'nav-hostel', perms: ['hostel.structure.read', 'hostel.application.read', 'hostel.allocation.read', 'hostel.outpass.read', 'hostel.visitor.read', 'hostel.mess.read'] },
+      { label: 'Transport', to: '/campus/transport', testId: 'nav-transport', perms: ['transport.route.read', 'transport.assignment.read', 'transport.vehicle.read'] },
+      { label: 'Library', to: '/campus/library', testId: 'nav-library', perms: ['library.catalogue.read', 'library.circulation.read', 'library.fine.read'] },
+      { label: 'Facilities', to: '/campus/facilities', testId: 'nav-facilities', perms: ['facilities.read', 'facilities.booking.read', 'facilities.maintenance.read'] },
+    ],
+  },
+  {
+    label: 'Communication',
+    items: [
+      { label: 'Announcements', to: '/communication/announcements', testId: 'nav-announcements', perms: ['communication.conversation.read'] },
+      { label: 'Conversations', to: '/messages', testId: 'nav-messages', perms: ['communication.conversation.read'] },
+      { label: 'Notification rules', to: '/communication/notification-rules', testId: 'nav-notification-rules', perms: ['notifications.preferences.manage', 'notifications.template.read'] },
+    ],
+  },
+  {
+    label: 'Insights',
+    items: [
+      { label: 'Analytics', to: '/insights/analytics', testId: 'nav-analytics', perms: ['analytics.dashboard.read'] },
+      { label: 'Exports', to: '/insights/exports', testId: 'nav-exports', perms: ['analytics.reports.read', 'analytics.dashboard.read'] },
+    ],
+  },
+  {
+    label: 'Admin',
+    items: [
+      { label: 'Institution settings', to: '/admin/settings', testId: 'nav-settings', perms: ['institution.config.manage', 'institution.profile.read'] },
+      { label: 'Roles & permissions', to: '/admin/roles', testId: 'nav-roles', perms: ['identity.role.read', 'identity.user.read'] },
+      { label: 'Audit log', to: '/admin/audit', testId: 'nav-audit', perms: ['audit.read', 'audit.log.read'] },
+      { label: 'System logs', to: '/admin/logs', testId: 'nav-logs', perms: ['audit.log.read'] },
+    ],
+  },
+];
+
+export function visibleNavGroups(me: MeResponse | null): NavGroup[] {
+  return NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((item) => item.perms.length === 0 || hasAnyPermission(me, item.perms)),
+  })).filter((g) => g.items.length > 0);
+}
+
+/** The permission list for one route, looked up by path, so the
+ *  route guard and the nav use the same rule. Detail routes inherit
+ *  their list parent's permissions; sub-pages name their own. */
+const SUBPAGE_PERMS: Record<string, string[]> = {
+  '/students/:id': ['students.record.read'],
+  '/finance/invoices/:id': ['finance.invoice.read'],
+  '/finance/waivers': ['finance.concession.read'],
+  '/people/admissions/enquiries': ['admissions.application.review', 'students.record.manage'],
+  '/campus/hostel/buildings': ['hostel.structure.read'],
+  '/campus/library/loans': ['library.circulation.read'],
+  '/campus/library/overdue': ['library.circulation.read', 'library.fine.read'],
+  '/messages/:threadId': ['communication.conversation.read'],
+};
+
+export function permsForPath(path: string): string[] {
+  if (SUBPAGE_PERMS[path]) return SUBPAGE_PERMS[path];
+  for (const g of NAV_GROUPS) {
+    for (const item of g.items) {
+      if (path === item.to || path.startsWith(`${item.to}/`)) return item.perms;
+    }
+  }
+  return [];
+}
