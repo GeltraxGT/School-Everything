@@ -108,6 +108,36 @@ DB, Flutter 130 pass / 4 skipped, live smoke :18097 ready 200,
   `8e388b6f` (504 files, no old-repos). Worktree
   `work-scratch-contract409` pruned. U2 contracts Phase 5
   spawned next.
+- 2026-12-07 ~11:10 IST: U2 LANDED (contracts Phase 5).
+  Worker in isolated worktree `work-scratch-contracts5`,
+  branch `contracts-phase5`, commit `00bde5f` (15 files).
+  OpenAPI 0.5.0-phase5: 274 paths, 400 operations, 383 schemas,
+  88 Phase 5 operations across 64 paths (finance 51, analytics
+  22, audit 15); 10 new event schemas; 13 new permissions
+  listed for PRODUCT_SCOPE. Decisions: Idempotency-Key required
+  on the three money writes (400 missing, 409
+  `finance.idempotency_key_conflict` on reuse); hostel charge
+  is an invoice line (`source_type` `hostel_charge`), library
+  fine is an invoice line with `finance_invoice_id` set on the
+  fine; no public log-ingestion write endpoint; PDF export out
+  of scope (CSV only). Coordinator integration in `28b0fa2`:
+  the 7 pinned Phase 3/4 assertions updated to Phase 5
+  (version 0.5.0-phase5, 274/400/383, stubs hr + support only),
+  the finance 404 drift comments updated (contract now defines
+  the real operation; live route lands with U4), the 13
+  permissions recorded in PRODUCT_SCOPE.md §4.3. Verified on a
+  FRESH DB `scratch_test_p5int`: **297 pass / 0 fail / 0 skip**
+  (286 + 10 new contract tests + 1 fixed pin); without DSN not
+  re-run for this unit (unchanged skip behaviour); gofmt clean,
+  vet pass. One miss caught by the coordinator: the schemas
+  count pin (302) was left in TestPhase4Counts and fixed before
+  the green run.
+- 2026-12-07 ~11:40 IST: U2 PUSHED + VERIFIED. Remote main
+  `bbfb1c29` (515 files, no old-repos, contract_phase5 test
+  present). Worktree `work-scratch-contracts5` pruned. Note:
+  the first push attempt was killed by SIGTERM at ~250s before
+  completing; the re-run landed cleanly. U3 data platform
+  spawned next.
 
 ## Phase 4 plan (units)
 

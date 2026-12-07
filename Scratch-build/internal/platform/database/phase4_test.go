@@ -654,9 +654,11 @@ func TestPhase4FacilityBookingOverlap(t *testing.T) {
 	}
 }
 
-// TestPhase4LibraryFineInvoiceStaysNull proves a fine carries
-// no finance invoice until Phase 5 finance exists, and that no
-// finance table was created by the Phase 4 migrations.
+// TestPhase4LibraryFineInvoiceStaysNull proves a new fine carries
+// no finance invoice until one is linked. The second half of this
+// test used to assert no finance table existed at all; Phase 5
+// migration 0017 creates the finance tables by design, so that
+// assertion is retired and only the pre-link NULL half remains.
 func TestPhase4LibraryFineInvoiceStaysNull(t *testing.T) {
 	db := testDB(t)
 	ctx := context.Background()
@@ -688,19 +690,7 @@ func TestPhase4LibraryFineInvoiceStaysNull(t *testing.T) {
 		t.Fatalf("read fine: %v", err)
 	}
 	if invoiceID != nil {
-		t.Errorf("finance_invoice_id = %q, want NULL until Phase 5 finance", *invoiceID)
-	}
-	for _, table := range []string{"finance_invoices", "finance_fee_categories", "finance_payments"} {
-		var exists bool
-		err := db.Pool().QueryRow(ctx,
-			`SELECT EXISTS (SELECT 1 FROM information_schema.tables
-			 WHERE table_schema = 'public' AND table_name = $1)`, table).Scan(&exists)
-		if err != nil {
-			t.Fatalf("check finance table %s: %v", table, err)
-		}
-		if exists {
-			t.Errorf("Phase 4 created finance table %s; finance is Phase 5", table)
-		}
+		t.Errorf("finance_invoice_id = %q, want NULL until an invoice is linked", *invoiceID)
 	}
 }
 
