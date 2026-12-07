@@ -43,14 +43,29 @@ def main():
     message = sys.argv[1]
     remote_head = api("GET", f"/repos/{OWNER}/{REPO}/git/ref/heads/main")["object"]["sha"]
     print(f"remote main: {remote_head[:7]}")
+    # Incremental push (2026-12-07): the full-tree create timed out on
+    # GitHub once the repo passed ~800 files (HTTP 422 "input was too
+    # large"). So reuse the remote tree as the base and send only what
+    # changed: new/changed blobs get uploaded, unchanged paths are left
+    # to base_tree, deleted paths are sent with sha null. Blob SHAs are
+    # git object ids, so the staged SHA from `git ls-files -s` compares
+    # directly against the remote tree's SHAs — no upload needed when
+    # they match.
+    base_tree = api("GET", f"/repos/{OWNER}/{REPO}/git/commits/{remote_head}")["tree"]["sha"]
+    remote_tree = api("GET", f"/repos/{OWNER}/{REPO}/git/trees/{remote_head}?recursive=1")["tree"]
+    remote_blobs = {e["path"]: e["sha"] for e in remote_tree if e["type"] == "blob"}
     entries = []
-    tracked = git("ls-files").strip().splitlines()
-    for path in tracked:
-        if path == ".git" or path.startswith(".git/"):
-            continue
+    tracked = {}
+    for line in git("ls-files", "-s").strip().splitlines():
+        # "<mode> <sha> <stage>\t<path>"
+        meta, path = line.split("\t", 1)
+        mode, sha, _stage = meta.split()
+        tracked[path] = (mode, sha)
         if path == "all old-repos" or path.startswith("all old-repos/"):
             print("REFUSED: all old-repos/ must never be pushed", file=sys.stderr)
             sys.exit(1)
+        if remote_blobs.get(path) == sha:
+            continue
         content = subprocess.check_output(["git", "-C", SRC, "show", f":{path}"])
         try:
             text = content.decode("utf-8")
@@ -59,9 +74,16 @@ def main():
         except UnicodeDecodeError:
             blob = api("POST", f"/repos/{OWNER}/{REPO}/git/blobs",
                        {"content": base64.b64encode(content).decode(), "encoding": "base64"})
-        mode = git("ls-files", "-s", path).split()[0]
         entries.append({"path": path, "mode": mode, "type": "blob", "sha": blob["sha"]})
-    tree = api("POST", f"/repos/{OWNER}/{REPO}/git/trees", {"tree": entries})
+    for path in remote_blobs:
+        if path not in tracked:
+            entries.append({"path": path, "mode": "100644", "type": "blob", "sha": None})
+    if not entries:
+        print("nothing to push: local tree already matches remote main")
+        return
+    print(f"changed entries: {len(entries)} (base tree {base_tree[:7]})")
+    tree = api("POST", f"/repos/{OWNER}/{REPO}/git/trees",
+               {"base_tree": base_tree, "tree": entries})
     commit = api("POST", f"/repos/{OWNER}/{REPO}/git/commits", {
         "message": message, "tree": tree["sha"], "parents": [remote_head],
         "author": AUTHOR, "committer": AUTHOR})
