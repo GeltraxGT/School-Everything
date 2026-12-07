@@ -418,10 +418,10 @@ func TestPhase5ConflictsDocumented(t *testing.T) {
 	}{
 		{"post", "/api/v1/finance/invoices/{invoiceId}/void", "finance.invoice_not_voidable"},
 		{"post", "/api/v1/finance/payments", "finance.invoice_already_paid"},
-		{"post", "/api/v1/finance/refunds/{refundId}/approve", "finance.refund_already_decided"},
-		{"post", "/api/v1/finance/refunds/{refundId}/reject", "finance.refund_already_decided"},
-		{"post", "/api/v1/finance/waivers/{waiverId}/approve", "finance.waiver_already_decided"},
-		{"post", "/api/v1/finance/waivers/{waiverId}/reject", "finance.waiver_already_decided"},
+		{"post", "/api/v1/finance/refunds/{refundId}/approve", "finance.refund_not_requested"},
+		{"post", "/api/v1/finance/refunds/{refundId}/reject", "finance.refund_not_requested"},
+		{"post", "/api/v1/finance/waivers/{waiverId}/approve", "finance.waiver_not_requested"},
+		{"post", "/api/v1/finance/waivers/{waiverId}/reject", "finance.waiver_not_requested"},
 	}
 	for _, w := range want {
 		op := phase5Op(t, paths, w.method, w.path)

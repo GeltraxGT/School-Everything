@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Phase 5 U8: QA gate COMPLETE, verdict MET — 7/7 gate
+  tests (fee-to-payment E2E with idempotency, ledger/audit
+  exports, analytics reconciliation, log ingestion/search,
+  tenant isolation, contract spot-check 88/88 ops + 10
+  event schemas, role-preset permissions). Full suite
+  **362/362** on a real test database (355 + 7 gate);
+  Flutter 149 pass / 4 skipped; live smoke 29/29 checks
+  with an authenticated fee-to-payment probe over HTTP.
+  Evidence in `docs/qa/PHASE5_GATE.md`. Finding 1
+  (double-decide error codes) resolved as a contract doc
+  revision: live `finance.refund/waiver_not_requested`
+  replaces the promised `already_decided` codes.
 - Phase 5 U4: finance domain — all 51 contract operations
   (fee heads/plans/schedules, invoices, concessions/
   scholarships, payments/receipts, refunds/waivers,

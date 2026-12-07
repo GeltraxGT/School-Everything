@@ -32543,8 +32543,8 @@
               "application/json": {
                 "example": {
                   "error": {
-                    "code": "finance.refund_already_decided",
-                    "message": "This refund was already decided.",
+                    "code": "finance.refund_not_requested",
+                    "message": "Only a requested refund can be approved.",
                     "module": "finance"
                   }
                 },
@@ -32683,8 +32683,8 @@
               "application/json": {
                 "example": {
                   "error": {
-                    "code": "finance.refund_already_decided",
-                    "message": "This refund was already decided.",
+                    "code": "finance.refund_not_requested",
+                    "message": "Only a requested refund can be rejected.",
                     "module": "finance"
                   }
                 },
@@ -33671,8 +33671,8 @@
               "application/json": {
                 "example": {
                   "error": {
-                    "code": "finance.waiver_already_decided",
-                    "message": "This waiver was already decided.",
+                    "code": "finance.waiver_not_requested",
+                    "message": "Only a requested waiver can be approved.",
                     "module": "finance"
                   }
                 },
@@ -33811,8 +33811,8 @@
               "application/json": {
                 "example": {
                   "error": {
-                    "code": "finance.waiver_already_decided",
-                    "message": "This waiver was already decided.",
+                    "code": "finance.waiver_not_requested",
+                    "message": "Only a requested waiver can be rejected.",
                     "module": "finance"
                   }
                 },

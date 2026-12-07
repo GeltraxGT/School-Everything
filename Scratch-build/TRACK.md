@@ -300,6 +300,66 @@ DB, Flutter 130 pass / 4 skipped, live smoke :18097 ready 200,
   unauthenticated (routes live, auth-gated). The
   authenticated fee-to-payment curl flow is left to U8
   (QA gate E2E).
+- 2026-12-07 ~12:40 IST: Wave-2 PUSHED + VERIFIED. Remote
+  main `049a9d6da6ee340731539ca9c6694d0a3bc7852f` (558 files
+  in tree, 0 paths under `all old-repos/`; finance
+  module.go present on remote). Covers the U4 merge
+  (`3464cb8`), U5 merge (`06db8ab`), U6 merge (`a648742`),
+  U7 merge (`1240acd`), and the wave-2 integration
+  (`b4736c6`). Push took ~6.5 min via the Contents API.
+  U8 QA gate spawned next.
+- 2026-12-07 ~12:50 IST: U8 LANDED (QA gate Phase 5).
+  Worker in isolated worktree `work-scratch-qagate5`,
+  branch `qa-gate-phase5`, commit `579f374` (2 new files,
+  +2,009: `tests/qa_gate_phase5_test.go`, `docs/qa/
+  PHASE5_GATE.md`). 7 gate tests, all against the real DB
+  and the full 18-module registry: (1) fee-to-payment E2E
+  with idempotency replay/conflict/missing-key, receipt,
+  ledger reconcile, refund path; (2) ledger + audit exports
+  (totals, tenant scoping, redaction); (3) analytics
+  reconciliation across all 5 dashboards + report run and
+  export; (4) log search/filter, correlation trace,
+  append-only triggers, no public ingestion endpoint,
+  redaction in CSV; (5) tenant isolation 404/401/403 across
+  finance, analytics, audit; (6) contract spot-check (88/88
+  Phase 5 ops live 401 unauthenticated, 10 event schemas,
+  GET /finance/invoices live 200); (7) all 19 Phase 5
+  permissions exercised by preset-only users. Live smoke
+  on :18101 against a fresh DB: 29/29 checks, authenticated
+  fee-to-payment probe over HTTP (invoice 10000 → payment
+  4000 + receipt → replay 200 same id → payment 6000 →
+  invoice paid 10000/0, reconciliation and dashboard
+  agreeing 10000/10000/0). Five first-run failures were
+  test bugs, fixed in the tests. **Gate Finding 1:** a
+  double-decide returns `finance.refund_not_requested`
+  (and `finance.waiver_not_requested`) while the contract
+  examples promised `finance.refund_already_decided` /
+  `finance.waiver_already_decided`. Status is still 409
+  and money does not move twice. **Coordinator decision
+  (Phase 4 409 precedent): doc revision, not a service
+  change** — the service deliberately uses one code for
+  "not in requested state"; the contract implied a distinct
+  code the service never emits. Fixed in `60038b8` (2
+  files, 12/12: the 4 examples in openapi.json + the 4
+  rows in TestPhase5ConflictsDocumented). A distinct
+  already-decided code is a possible Phase 6 refinement,
+  parked, not built. Coordinator spot-verified all 7 gate
+  tests PASS on a fresh DB `scratch_test_p5u8v`; gofmt
+  clean, vet pass. Merged to main as `2398c1e`;
+  worktree `work-scratch-qagate5` pruned.
+- 2026-12-07 ~12:55 IST: Phase 5 FINAL VERIFICATION
+  (coordinator, independent, on main after the U8 merge).
+  Fresh DB `scratch_test_p5final`: **362 pass / 0 fail /
+  0 skip** (355 + 7 gate tests); without DSN 141 pass /
+  221 skip / 0 fail; gofmt clean, vet pass. `flutter
+  analyze` no issues, `flutter test` **149 pass / 4
+  skipped**. Live smoke on a built binary (:18102, fresh
+  DB `scratch_test_p5finallive`): `/health/ready` 200 db
+  ready, 18 modules incl. finance, analytics, audit;
+  finance invoices and audit logs answer 401
+  unauthenticated; server stopped afterwards. **Phase 5
+  GATE: MET.** All 9 units landed; no VM replacement
+  during the final stretch (the 7th was mid-U3).
 
 ## Phase 4 plan (units)
 
