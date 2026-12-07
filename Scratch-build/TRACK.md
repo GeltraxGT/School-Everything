@@ -450,7 +450,7 @@ selected design system) starts only after the user selects.**
   worktree pruned. U5b bento-live still running; U7
   Playwright + NAV_MAP spawns next.
 - 2026-12-07 ~21:52 IST: U5b BENTO-LIVE LANDED +
-  VERIFIED + MERGED + PUSHED (remote `SHA_PLACEHOLDER`).
+  VERIFIED + MERGED + PUSHED (remote `9f6c404`, 1,143 files).
   Worker commit `0601b36` (4 files, +719/−132:
   DashboardPage renders HomeBentoGrid from real scoped
   data for the selected child — attendance %, fee due,
