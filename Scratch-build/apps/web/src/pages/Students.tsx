@@ -1,6 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ListPage, DetailQuery } from '../components/ListPage';
-import { PageHeader, useApiQuery, panelStyle } from '../components/ui';
+import { PageHeader, useApiQuery, panelStyle, Skeleton, ErrorState } from '../components/ui';
 import { formatDate, formatMoney, formatPercent } from '../lib/format';
 import { studentName, type AttendanceSummary, type Guardian, type Invoice, type ListResponse, type Student } from '../lib/types';
 
@@ -49,18 +49,22 @@ export function StudentDetailPage() {
                 <Link to={`/finance/invoices?student_id=${s.id}`}>Invoices ›</Link>
               </nav>
             </section>
-            <section style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
+            <section data-testid="student-attendance" style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
               <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Attendance</h2>
-              {attendance.isPending ? <p>Loading…</p> : attendance.isError ? <p style={{ color: 'var(--color-statusDanger)' }}>{attendance.error.message}</p> : attendance.data ? (
+              {attendance.isPending ? <Skeleton lines={2} /> : attendance.isError ? (
+                <ErrorState error={attendance.error} onRetry={() => attendance.refetch()} />
+              ) : attendance.data ? (
                 <p className="tnum">
                   {formatPercent((attendance.data.attendance_percentage ?? 0) / 100)} · {attendance.data.present} present,{' '}
                   {attendance.data.absent} absent, {attendance.data.late} late of {attendance.data.total_sessions} sessions
                 </p>
               ) : <p>No attendance recorded yet.</p>}
             </section>
-            <section style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
+            <section data-testid="student-guardians" style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
               <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Guardians</h2>
-              {guardians.isPending ? <p>Loading…</p> : (guardians.data?.data.length ?? 0) === 0 ? (
+              {guardians.isPending ? <Skeleton lines={2} /> : guardians.isError ? (
+                <ErrorState error={guardians.error} onRetry={() => guardians.refetch()} />
+              ) : (guardians.data?.data.length ?? 0) === 0 ? (
                 <p style={{ color: 'var(--color-textSecondary)' }}>No guardians linked.</p>
               ) : (
                 <ul>
@@ -70,9 +74,11 @@ export function StudentDetailPage() {
                 </ul>
               )}
             </section>
-            <section style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
+            <section data-testid="student-invoices" style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
               <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Invoices</h2>
-              {(invoices.data?.data.length ?? 0) === 0 ? (
+              {invoices.isPending ? <Skeleton lines={2} /> : invoices.isError ? (
+                <ErrorState error={invoices.error} onRetry={() => invoices.refetch()} />
+              ) : (invoices.data?.data.length ?? 0) === 0 ? (
                 <p style={{ color: 'var(--color-textSecondary)' }}>No invoices for this student.</p>
               ) : (
                 <ul>

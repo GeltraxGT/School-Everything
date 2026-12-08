@@ -71,7 +71,15 @@ export function AttendancePage() {
   return (
     <div>
       <PageHeader title="Attendance" breadcrumb="Academics › Attendance" />
-      {studentId && summary.data ? (
+      {studentId && summary.isPending ? (
+        <section data-testid="attendance-summary" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
+          <Skeleton lines={2} />
+        </section>
+      ) : studentId && summary.isError ? (
+        <section data-testid="attendance-summary" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
+          <ErrorState error={summary.error} onRetry={() => summary.refetch()} />
+        </section>
+      ) : studentId && summary.data ? (
         <section data-testid="attendance-summary" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
           <p>
             <Link to={`/students/${studentId}`}>Student profile ›</Link>

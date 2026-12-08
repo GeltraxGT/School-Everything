@@ -109,7 +109,9 @@ export function NotificationRulesPage() {
       </section>
       <section style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Templates</h2>
-        {(templates.data?.data.length ?? 0) === 0 ? (
+        {templates.isPending ? <Skeleton lines={2} /> : templates.isError ? (
+          <ErrorState error={templates.error} onRetry={() => templates.refetch()} />
+        ) : (templates.data?.data.length ?? 0) === 0 ? (
           <p style={{ color: 'var(--color-textSecondary)' }}>No notification templates.</p>
         ) : (
           <ul>{templates.data!.data.map((t) => <li key={t.id}>{t.name}</li>)}</ul>

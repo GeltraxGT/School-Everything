@@ -29,19 +29,25 @@ export function HostelPage() {
       ) : null}
       <section data-testid="outpass-queue" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Out-passes</h2>
-        {(outpasses.data?.data.length ?? 0) === 0 ? <p style={{ color: 'var(--color-textSecondary)' }}>No out-passes.</p> : (
+        {outpasses.isPending ? <Skeleton lines={2} /> : outpasses.isError ? (
+          <ErrorState error={outpasses.error} onRetry={() => outpasses.refetch()} />
+        ) : (outpasses.data?.data.length ?? 0) === 0 ? <p style={{ color: 'var(--color-textSecondary)' }}>No out-passes.</p> : (
           <ul>{outpasses.data!.data.map((o) => <li key={o.id}>{o.id.slice(0, 8)} — {o.status}</li>)}</ul>
         )}
       </section>
       <section data-testid="rollcall-status" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Night roll calls</h2>
-        {(rollcalls.data?.data.length ?? 0) === 0 ? <p style={{ color: 'var(--color-textSecondary)' }}>No roll calls recorded yet.</p> : (
+        {rollcalls.isPending ? <Skeleton lines={2} /> : rollcalls.isError ? (
+          <ErrorState error={rollcalls.error} onRetry={() => rollcalls.refetch()} />
+        ) : (rollcalls.data?.data.length ?? 0) === 0 ? <p style={{ color: 'var(--color-textSecondary)' }}>No roll calls recorded yet.</p> : (
           <ul>{rollcalls.data!.data.map((r) => <li key={r.id}>{r.created_at.slice(0, 10)} — {r.absent_count} absent</li>)}</ul>
         )}
       </section>
       <section data-testid="visitor-log" style={panelStyle}>
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Visitor log</h2>
-        {(visitors.data?.data.length ?? 0) === 0 ? <p style={{ color: 'var(--color-textSecondary)' }}>No visitors logged.</p> : (
+        {visitors.isPending ? <Skeleton lines={2} /> : visitors.isError ? (
+          <ErrorState error={visitors.error} onRetry={() => visitors.refetch()} />
+        ) : (visitors.data?.data.length ?? 0) === 0 ? <p style={{ color: 'var(--color-textSecondary)' }}>No visitors logged.</p> : (
           <ul>{visitors.data!.data.map((v) => <li key={v.id}>{v.purpose} — checked in {v.checked_in_at ?? '—'}</li>)}</ul>
         )}
       </section>

@@ -255,7 +255,9 @@ export function FinanceReportsPage() {
       </section>
       <section style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Saved reports</h2>
-        {reports.isPending ? <Skeleton lines={2} /> : (reports.data?.data.length ?? 0) === 0 ? (
+        {reports.isPending ? <Skeleton lines={2} /> : reports.isError ? (
+          <ErrorState error={reports.error} onRetry={() => reports.refetch()} />
+        ) : (reports.data?.data.length ?? 0) === 0 ? (
           <p style={{ color: 'var(--color-textSecondary)' }}>No saved reports yet.</p>
         ) : (
           <ul>{reports.data!.data.map((r) => <li key={r.id}>{r.name} — {r.status}</li>)}</ul>

@@ -1103,6 +1103,43 @@ selected design system) starts only after the user selects.**
   the 274/400 text in `api/openapi/README.md` line 365 sits
   in the historical "What is Phase 5" section, the same call
   U3b2 made. U4b web states spawns next (ports free now).
+- 2026-12-08 ~18:55 IST: Gate-10 U4b LANDED — web
+  per-screen states proof (c, web half). Worker commit
+  `118f338` (6 files, +1018/-13): new
+  `tests/screen-states.spec.ts` (34 tests + inventory header
+  comment covering all 41 routes in `App.tsx`), 5
+  missing-state fixes using shared `ui.tsx` states only
+  (StudentDetail sub-sections, Academics attendance summary
+  strip, Finance saved reports, Campus hostel sections,
+  Misc notification templates). Worker evidence: full suite
+  **92 passed / 0 failed** (58 pre-existing + 34 new),
+  web build green, seed no-op, live smoke /health/ready 200
+  with 18 modules. Coordinator re-ran the new spec in the
+  worktree: **34 passed / 0 failed (16.2m)**, web build
+  green, seed a no-op (2026-12-07 session closed,
+  2026-12-06 scheduled) — matches the worker's report.
+  Merged fast-forward, worktree pruned, branch deleted. No
+  VM replacement this unit. One system security notice after
+  a benign `git worktree add` (same false positive as
+  fix-up U1; the task explicitly authorises
+  run/install/build/test — passed on, not a stop).
+  Coordinator reset the `web_smoke` role password FRESH for
+  the spot-check run (run-time use only, value not recorded
+  and deleted after — the U3c deviation is now closed);
+  the next verification must reset it again with ALTER ROLE.
+  Honest findings carried to the gate judgment: results page
+  can never render a list (400 without `student_id`/
+  `term_id`, no picker); guardians section renders blank
+  names (endpoint returns relationship rows without names);
+  dashboard error states have no retry (`DashboardError`
+  without `onRetry`); login error has no correlation ID;
+  RequireAuth loading is plain "Loading…" text, not a
+  skeleton. Coordinator decision: U4c spawns next to close
+  the three states gaps that are literally in (c)'s spec
+  (dashboard retry, login correlation ID if the backend
+  emits one, RequireAuth skeleton); the results filter UI
+  and guardians endpoint embed are product/backend
+  decisions and stay as recorded findings.
 
 ## Phase 5 plan (units)
 
