@@ -57,19 +57,23 @@ import { loginAs, SEEDED_INVOICE_ID, SEEDED_INVOICE_NUMBER, SEEDED_STUDENT_ID, S
 //
 // Hand-rolled screens:
 //   /login            busy "Signing in…" / N/A (form, no list) /
-//                     plain message (no correlation ID: the error
-//                     lives in lib/auth.tsx, outside this unit's
-//                     owned files — flagged) / login failure when
-//                     the backend is unreachable.
+//                     error message + correlation ID ("Reference:
+//                     <id>", surfaced from lib/auth.tsx — the login
+//                     failure response echoes x-correlation-id,
+//                     verified live) / login failure when the
+//                     backend is unreachable.
 //   /tenant           N/A all four: renders from auth context, no
 //                     fetch; NOT proven (no multi-membership test
 //                     session exists to reach it).
+//   RequireAuth loading: the shared Skeleton while /me resolves
+//                     (was plain "Loading…" text; fixed this unit),
+//                     proven by delaying /me on a fresh context.
 //   /home (principal) skeleton / N/A (KPI row always renders once
-//                     loaded) / error state, NO retry button
-//                     (DashboardError renders ErrorState without
-//                     onRetry; Dashboard.tsx is U3-owned, flagged
-//                     not fixed) / offline = same error state.
-//   /home (accountant) same as principal (recon-gated).
+//                     loaded) / error state with retry + recovery
+//                     (DashboardError refetches the finance +
+//                     attendance dashboard queries; fixed this
+//                     unit) / offline = same error state.
+//   /home (accountant) same as principal (recon-gated, recon refetch).
 //   /home (teacher)   proven in kpi-teacher.spec.ts (skeleton,
 //                     error + retry, offline); NOT duplicated here.
 //   /home (warden)    skeleton / N/A / no error state by design:
@@ -78,8 +82,9 @@ import { loginAs, SEEDED_INVOICE_ID, SEEDED_INVOICE_NUMBER, SEEDED_STUDENT_ID, S
 //                     same dash degradation.
 //   /home (family)    skeleton / NOT proven live (the parent test
 //                     user has a linked child; no unlinked-parent
-//                     session exists) / error state, NO retry
-//                     (same DashboardError gap, flagged) / offline.
+//                     session exists) / error state with retry +
+//                     recovery (DashboardError refetches the
+//                     students query; fixed this unit) / offline.
 //   /students/:id     DetailQuery: skeleton / UNREACHABLE (a
 //                     missing student 404s into the error state;
 //                     the API never returns 200 with null data) /
@@ -824,7 +829,7 @@ test.describe('message thread (no seeded conversation)', () => {
 });
 
 test.describe('dashboards (role variants; teacher is proven in kpi-teacher.spec.ts)', () => {
-  test('principal: loading skeleton, error state without retry', async ({ page }) => {
+  test('principal: loading skeleton, error state with retry and recovery', async ({ page }) => {
     await loginAs(page, 'admin');
     await test.step('loading', async () => {
       await delayEndpoint(page, '**/api/v1/analytics/dashboard/finance*');
@@ -834,18 +839,18 @@ test.describe('dashboards (role variants; teacher is proven in kpi-teacher.spec.
       await page.unroute('**/api/v1/analytics/dashboard/finance*');
     });
     await test.step('error', async () => {
-      // DashboardError renders ErrorState WITHOUT onRetry, so the
-      // principal dashboard error has no retry button. That is a
-      // gap in Dashboard.tsx (U3-owned, not edited here): the
-      // state is proven as it actually behaves, not as desired.
+      // DashboardError passes an onRetry that refetches the
+      // finance + attendance dashboard queries (fixed this unit),
+      // so the error state has a retry button and recovery works.
       const failing = await failEndpoint(page, '**/api/v1/analytics/dashboard/finance*', 'corr-principal-0001');
       await page.goto('/home');
       await expect(page.getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('error-state')).toContainText('Simulated failure.');
       await expect(page.getByTestId('error-state')).toContainText('Reference: corr-principal-0001');
-      await expect(page.getByTestId('error-retry')).toHaveCount(0);
+      await expect(page.getByTestId('error-retry')).toBeVisible();
       failing.stop();
-      await page.goto('/home');
+      await page.getByTestId('error-retry').click();
+      await expect(page.getByTestId('error-state')).toHaveCount(0);
       await expect(page.getByTestId('kpi-row')).toBeVisible();
       await page.unroute('**/api/v1/analytics/dashboard/finance*');
     });
@@ -860,7 +865,7 @@ test.describe('dashboards (role variants; teacher is proven in kpi-teacher.spec.
     });
   });
 
-  test('accountant: loading skeleton, error state without retry', async ({ page }) => {
+  test('accountant: loading skeleton, error state with retry and recovery', async ({ page }) => {
     await loginAs(page, 'accountant');
     await test.step('loading', async () => {
       await delayEndpoint(page, '**/api/v1/finance/reconciliation*');
@@ -870,13 +875,16 @@ test.describe('dashboards (role variants; teacher is proven in kpi-teacher.spec.
       await page.unroute('**/api/v1/finance/reconciliation*');
     });
     await test.step('error', async () => {
+      // DashboardError refetches the reconciliation query on
+      // retry (fixed this unit).
       const failing = await failEndpoint(page, '**/api/v1/finance/reconciliation*', 'corr-accountant-0001');
       await page.goto('/home');
       await expect(page.getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('error-state')).toContainText('Reference: corr-accountant-0001');
-      await expect(page.getByTestId('error-retry')).toHaveCount(0);
+      await expect(page.getByTestId('error-retry')).toBeVisible();
       failing.stop();
-      await page.goto('/home');
+      await page.getByTestId('error-retry').click();
+      await expect(page.getByTestId('error-state')).toHaveCount(0);
       await expect(page.getByTestId('kpi-row')).toBeVisible();
       await page.unroute('**/api/v1/finance/reconciliation*');
     });
@@ -900,7 +908,7 @@ test.describe('dashboards (role variants; teacher is proven in kpi-teacher.spec.
     });
   });
 
-  test('family: loading skeleton, error state without retry', async ({ page }) => {
+  test('family: loading skeleton, error state with retry and recovery', async ({ page }) => {
     await loginAs(page, 'parent');
     await test.step('loading', async () => {
       await delayEndpoint(page, '**/api/v1/students*');
@@ -910,13 +918,16 @@ test.describe('dashboards (role variants; teacher is proven in kpi-teacher.spec.
       await page.unroute('**/api/v1/students*');
     });
     await test.step('error', async () => {
+      // DashboardError refetches the students query on retry
+      // (fixed this unit).
       const failing = await failEndpoint(page, '**/api/v1/students*', 'corr-family-0001');
       await page.goto('/home');
       await expect(page.getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('error-state')).toContainText('Reference: corr-family-0001');
-      await expect(page.getByTestId('error-retry')).toHaveCount(0);
+      await expect(page.getByTestId('error-retry')).toBeVisible();
       failing.stop();
-      await page.goto('/home');
+      await page.getByTestId('error-retry').click();
+      await expect(page.getByTestId('error-state')).toHaveCount(0);
       await expect(page.getByTestId('kpi-row')).toBeVisible();
       await page.unroute('**/api/v1/students*');
     });
@@ -924,7 +935,7 @@ test.describe('dashboards (role variants; teacher is proven in kpi-teacher.spec.
 });
 
 test.describe('login', () => {
-  test('wrong password shows the plain error, offline login fails plainly, submit shows busy', async ({ page }) => {
+  test('wrong password shows the error with a correlation ID, offline login fails plainly, submit shows busy', async ({ page }) => {
     await test.step('busy while signing in', async () => {
       await delayEndpoint(page, '**/api/v1/identity/auth/login', 2000);
       await page.goto('/login');
@@ -944,6 +955,10 @@ test.describe('login', () => {
       await page.getByTestId('login-submit').click();
       await expect(page.getByTestId('login-error')).toBeVisible();
       await expect(page.getByTestId('login-error')).toContainText('Those credentials did not match.');
+      // The login failure response echoes x-correlation-id (live:
+      // 401 identity.invalid_credentials), and lib/auth.tsx
+      // surfaces it as "Reference: <id>" (fixed this unit).
+      await expect(page.getByTestId('login-error')).toContainText('Reference:');
     });
     await test.step('offline', async () => {
       await abortEndpoint(page, '**/api/v1/identity/auth/login');
@@ -951,14 +966,31 @@ test.describe('login', () => {
       await page.getByTestId('login-email').fill('admin@smoke.test');
       await page.getByTestId('login-password').fill(SMOKE_PASSWORD);
       await page.getByTestId('login-submit').click();
-      // The login error is a plain message with no correlation ID
-      // (lib/auth.tsx, outside this unit's owned files — flagged).
+      // The login error is a plain message; the correlation ID is
+      // the client-generated request ID here (no server response
+      // to echo one from), the same convention the list screens
+      // use for transport errors.
       await expect(page.getByTestId('login-error')).toBeVisible();
       await expect(page.getByTestId('login-error')).toContainText('Could not reach the server');
       await page.unroute('**/api/v1/identity/auth/login');
       await page.getByTestId('login-submit').click();
       await expect(page).toHaveURL(/\/home$/);
     });
+  });
+});
+
+test.describe('require-auth loading skeleton', () => {
+  test('loading skeleton while /me resolves, then the login page', async ({ page }) => {
+    // No session in this fresh context: /me 401s and RequireAuth
+    // redirects to /login — but while the auth check runs it must
+    // show the shared Skeleton, not plain "Loading…" text (fixed
+    // this unit). Delaying /me keeps the loading state on screen
+    // long enough to assert it.
+    await delayEndpoint(page, '**/api/v1/identity/auth/me*', 2000);
+    await page.goto('/home');
+    await expect(page.getByTestId('loading-skeleton')).toBeVisible();
+    await expect(page.getByTestId('login-form')).toBeVisible();
+    await page.unroute('**/api/v1/identity/auth/me*');
   });
 });
 

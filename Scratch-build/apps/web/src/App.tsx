@@ -3,7 +3,7 @@ import { useAuth } from './lib/auth';
 import { hasAnyPermission } from './lib/permissions';
 import { permsForPath } from './components/nav';
 import { Shell } from './components/Shell';
-import { NoPermission, PageHeader, panelStyle } from './components/ui';
+import { NoPermission, PageHeader, Skeleton, panelStyle } from './components/ui';
 import { LoginPage } from './pages/Login';
 import { DashboardPage } from './pages/Dashboard';
 import { StudentsPage, StudentDetailPage } from './pages/Students';
@@ -42,7 +42,12 @@ import type { ReactNode } from 'react';
 function RequireAuth({ children }: { children: ReactNode }) {
   const { me, loading } = useAuth();
   const location = useLocation();
-  if (loading) return <p style={{ padding: 'var(--spacing-lg)' }}>Loading…</p>;
+  if (loading)
+    return (
+      <div style={{ padding: 'var(--spacing-lg)' }}>
+        <Skeleton testId="loading-skeleton" lines={4} />
+      </div>
+    );
   if (!me) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   if (!me.active_tenant_id && me.memberships.length > 0) {
     return location.pathname === '/tenant' ? <>{children}</> : <Navigate to="/tenant" replace />;

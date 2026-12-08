@@ -1140,6 +1140,33 @@ selected design system) starts only after the user selects.**
   emits one, RequireAuth skeleton); the results filter UI
   and guardians endpoint embed are product/backend
   decisions and stay as recorded findings.
+- 2026-12-08 ~19:35 IST: Gate-10 U4c LANDED — the last
+  three (c) gaps are closed. Worker commit `ad8c21c` (4
+  files, +94/-35): `DashboardError` gains `onRetry`
+  (principal refetches finance + attendance, accountant
+  refetches reconciliation, family refetches students);
+  login catch appends ` Reference: <correlationId>` from
+  `ApiError.correlationId` (live probe: wrong-password login
+  returns 401 with `X-Correlation-Id` header echoing the
+  request ID; the envelope body carries no correlation-id
+  field); RequireAuth loading renders the shared `Skeleton`
+  (`testId="loading-skeleton"`, 4 lines) instead of plain
+  "Loading…" text. Worker evidence: full suite **93
+  passed / 0 failed** (92 + the new RequireAuth test),
+  web build green, live smoke /health/ready 200 with 18
+  modules. Coordinator verified the branch (exactly the 4
+  owned files, no forbidden files) and ran the tokens
+  check (PASS: worst light 5.21:1, dark 5.68:1,
+  high-contrast 6.26:1) plus the Go and Flutter suites on
+  main itself — see the U5 entry below. A 15th VM
+  replacement hit during the coordinator's full-suite
+  Playwright run (~19:32 IST, uptime 1 min at 19:33),
+  killing the run at ~16.6 min with SIGTERM and wiping
+  /tmp and the PostgreSQL cluster; the re-provision is
+  U5's job (POSTGRES_SETUP.md 15th note). One system
+  security notice after a benign `git worktree add`
+  (same false positive as fix-up U1 and U4b — passed on,
+  not a stop).
 
 ## Phase 5 plan (units)
 

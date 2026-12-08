@@ -36,10 +36,13 @@ function useDashboardQueries() {
   return { finance, attendance, hostel, academic };
 }
 
-function DashboardError({ errors }: { errors: unknown[] }) {
+function DashboardError({ errors, onRetry }: { errors: unknown[]; onRetry?: () => void }) {
   const first = errors.find((e) => e);
   if (!first) return null;
-  return <ErrorState error={first} />;
+  // The retry refetches the dashboard queries the same way the
+  // screen's normal load does (each caller passes its own
+  // refetch), mirroring the teacher dashboard's error + retry.
+  return <ErrorState error={first} onRetry={onRetry} />;
 }
 
 export function DashboardPage() {
@@ -81,7 +84,16 @@ function PrincipalDashboard() {
   const refundsPending = useApiQuery<ListResponse<Refund>>(['refunds', 'pending'], '/api/v1/finance/refunds', { status: 'requested', page_size: '1' });
   const schoolWide = canSeeSchoolWide(me);
   if (finance.isPending || attendance.isPending) return <Skeleton testId="loading-skeleton" lines={4} />;
-  if (finance.isError || attendance.isError) return <DashboardError errors={[finance.error, attendance.error]} />;
+  if (finance.isError || attendance.isError)
+    return (
+      <DashboardError
+        errors={[finance.error, attendance.error]}
+        onRetry={() => {
+          void finance.refetch();
+          void attendance.refetch();
+        }}
+      />
+    );
   const f = finance.data!;
   const a = attendance.data!;
   const kpis: Kpi[] = [
@@ -163,7 +175,7 @@ function AccountantDashboard() {
   const refunds = useApiQuery<ListResponse<Refund>>(['refunds', 'pending'], '/api/v1/finance/refunds', { status: 'requested', page_size: '5' });
   const overdue = useApiQuery<ListResponse<unknown>>(['invoices', 'overdue'], '/api/v1/finance/overdue', { page_size: '1' });
   if (recon.isPending) return <Skeleton testId="loading-skeleton" lines={4} />;
-  if (recon.isError) return <DashboardError errors={[recon.error]} />;
+  if (recon.isError) return <DashboardError errors={[recon.error]} onRetry={() => void recon.refetch()} />;
   const f = recon.data!;
   const collectionRate = f.total_invoiced > 0 ? f.total_collected / f.total_invoiced : 0;
   const kpis: Kpi[] = [
@@ -438,7 +450,7 @@ function FamilyDashboard() {
   );
   const unread = useApiQuery<ListResponse<NotificationItem>>(['inbox', 'unread'], '/api/v1/notifications/inbox', { unread_only: 'true', page_size: '1' });
   if (students.isPending) return <Skeleton testId="loading-skeleton" lines={4} />;
-  if (students.isError) return <DashboardError errors={[students.error]} />;
+  if (students.isError) return <DashboardError errors={[students.error]} onRetry={() => void students.refetch()} />;
   const child = students.data!.data[0];
   if (!child) {
     return (

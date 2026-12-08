@@ -73,7 +73,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               ? 'Those credentials did not match. Check your email and password and try again.'
               : err.message
             : 'Could not reach the server. Check your connection.';
-        setLoginError(message);
+        // The login failure response carries the correlation ID:
+        // the observability middleware echoes the request's
+        // X-Correlation-ID header on every response, auth failures
+        // included (verified live: a wrong-password login returns
+        // 401 identity.invalid_credentials with the header echoed),
+        // and ApiError carries it. Surface it the same way the
+        // list screens do ("Reference: <id>") so support can trace
+        // the failed sign-in. loginError stays a plain string
+        // because Login.tsx renders it directly.
+        const reference = err instanceof ApiError && err.correlationId ? ` Reference: ${err.correlationId}` : '';
+        setLoginError(message + reference);
         throw err;
       }
     },
