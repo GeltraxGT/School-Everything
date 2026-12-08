@@ -16,9 +16,14 @@ import 'package:school_platform/core/notifications/deep_links.dart';
 import 'package:school_platform/core/notifications/notification_service.dart';
 import 'package:school_platform/core/realtime/chat_socket.dart';
 import 'package:school_platform/core/storage/outbox.dart';
+import 'package:school_platform/features/academics/attendance_page.dart';
+import 'package:school_platform/features/academics/fees_page.dart';
+import 'package:school_platform/features/academics/timetable_page.dart';
+import 'package:school_platform/features/campus/trip_detail_page.dart';
 import 'package:school_platform/features/finance/invoice_detail_page.dart';
 import 'package:school_platform/features/home/dashboard_page.dart';
 import 'package:school_platform/features/home/screen_states.dart';
+import 'package:school_platform/features/notifications/inbox_page.dart';
 import 'package:school_platform/theme/theme_mode.dart';
 
 import 'app_router_test.dart'
@@ -131,34 +136,69 @@ void main() {
       return router;
     }
 
+    testWidgets('attendance tile opens attendance, back returns Home', (
+      tester,
+    ) async {
+      final router = await routerOnHome(tester);
+      await tester.tap(find.byKey(const ValueKey('attendance')));
+      await tester.pumpAndSettle();
+      // A push leaves the URL at /home (go_router does not reflect
+      // imperative pushes in the URL); the detail is asserted by
+      // the page on screen, not the location.
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.byType(AttendancePage), findsOneWidget);
+      // The attendance page is a bare body inside the shell; the
+      // shell AppBar above the pushed detail carries the back arrow.
+      expect(find.byType(BackButton), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Fee due'), findsOneWidget);
+    });
+
     testWidgets('results tile opens the report card for the term', (
       tester,
     ) async {
       final router = await routerOnHome(tester);
       await tester.tap(find.byKey(const ValueKey('results')));
       await tester.pumpAndSettle();
-      expect(
-        currentLocation(router).split('?').first,
-        '/learning/results/term-half',
-      );
+      expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Result · Half-yearly'), findsWidgets);
       router.pop();
       await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/learning/results');
+      // Fixup-U3: back from a Home tile detail returns to Home,
+      // not to the tab root the detail belongs to.
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Fee due'), findsOneWidget);
     });
 
     testWidgets('timetable tile opens the timetable', (tester) async {
       final router = await routerOnHome(tester);
       await tester.tap(find.byKey(const ValueKey('timetable')));
       await tester.pumpAndSettle();
-      expect(
-        currentLocation(router).split('?').first,
-        '/learning/timetable',
-      );
+      expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('08:00–08:45'), findsWidgets);
+      expect(find.byType(TimetablePage), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/learning');
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Fee due'), findsOneWidget);
+    });
+
+    testWidgets('fees tile opens the invoice, back returns Home', (
+      tester,
+    ) async {
+      final router = await routerOnHome(tester);
+      await tester.tap(find.byKey(const ValueKey('fees')));
+      await tester.pumpAndSettle();
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.byType(InvoiceDetailPage), findsOneWidget);
+      expect(find.text('Invoice INV-2026-0114'), findsWidgets);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Fee due'), findsOneWidget);
     });
 
     testWidgets('bus tile opens the trip detail for the route', (
@@ -167,30 +207,44 @@ void main() {
       final router = await routerOnHome(tester);
       await tester.tap(find.byKey(const ValueKey('transport')));
       await tester.pumpAndSettle();
-      expect(
-        currentLocation(router).split('?').first,
-        '/campus/transport/trips/route-7',
-      );
+      expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Morning route (7)'), findsWidgets);
-      // Measured gap (gate item 9.1, OPEN for this tile): the trip
-      // detail is a top-level route outside the shell, so there is
-      // nothing to pop back to and no bottom bar. router.pop()
-      // throws GoError('There is nothing to pop').
-      expect(router.canPop(), isFalse);
+      // Fixup-U3: the trip detail used to be a top-level route
+      // outside the shell with nothing to pop to (canPop false,
+      // router.pop() threw GoError). Home now pushes it, so it has
+      // a back arrow and popping returns to Home.
+      expect(router.canPop(), isTrue);
+      expect(find.byType(TripDetailPage), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Fee due'), findsOneWidget);
+    });
+
+    testWidgets('bus trip back arrow returns to Home', (tester) async {
+      final router = await routerOnHome(tester);
+      await tester.tap(find.byKey(const ValueKey('transport')));
+      await tester.pumpAndSettle();
+      expect(find.byType(TripDetailPage), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Fee due'), findsOneWidget);
     });
 
     testWidgets('notice tile opens the notification', (tester) async {
       final router = await routerOnHome(tester);
       await tester.tap(find.byKey(const ValueKey('notice')));
       await tester.pumpAndSettle();
-      expect(
-        currentLocation(router).split('?').first,
-        '/messages/alerts/notif-1',
-      );
+      expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('PTM 12 Dec'), findsWidgets);
+      expect(find.byType(InboxPage), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/messages/alerts');
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Fee due'), findsOneWidget);
     });
 
     testWidgets('chat tile opens the class teacher thread', (
@@ -199,11 +253,58 @@ void main() {
       final router = await routerOnHome(tester);
       await tester.tap(find.byKey(const ValueKey('chat')));
       await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/messages/thread-1');
+      expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Class teacher'), findsWidgets);
       router.pop();
       await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/messages');
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Fee due'), findsOneWidget);
+    });
+  });
+
+  group('gate 9.1 (fixup-U3): in-tab back still returns to its tab root', () {
+    testWidgets('result detail opened from the Learning tab pops to Results', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final router = await gateRouter(ThemeModeController());
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      router.go('/learning/results/term-half');
+      await tester.pumpAndSettle();
+      expect(
+        currentLocation(router).split('?').first,
+        '/learning/results/term-half',
+      );
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(currentLocation(router).split('?').first, '/learning/results');
+    });
+
+    testWidgets('invoice opened from the Fees tab pops to the Fees list', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final router = await gateRouter(ThemeModeController());
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Fees'));
+      await tester.pumpAndSettle();
+      expect(find.byType(FeesPage), findsOneWidget);
+      await tester.tap(find.text('Invoice INV-2026-0114'));
+      await tester.pumpAndSettle();
+      expect(find.byType(InvoiceDetailPage), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.byType(FeesPage), findsOneWidget);
+      expect(find.byType(InvoiceDetailPage), findsNothing);
+      expect(find.text('Fee due'), findsNothing);
     });
   });
 
@@ -294,21 +395,16 @@ void main() {
       );
     });
 
-    test(
-      'the /finance/invoices/INV-2026-0114 link opens the invoice detail',
-      () {
-        expect(
-          locationForDeepLink(
-            DeepLink.parse(
-              'https://app.example/finance/invoices/INV-2026-0114',
-            ),
+    test('the /finance/invoices/INV-2026-0114 link opens the invoice detail', () {
+      expect(
+        locationForDeepLink(
+          DeepLink.parse(
+            'https://app.example/finance/invoices/INV-2026-0114',
           ),
-          '/fees/invoices/INV-2026-0114',
-        );
-      },
-      skip:
-          'OPEN gate item 9.7: DeepLink.parse has no finance case, so the link falls back to /home instead of the invoice detail. Fixing the parser is outside the gate scope (lib is not a gate-owned path).',
-    );
+        ),
+        '/fees/invoices/INV-2026-0114',
+      );
+    });
 
     test('an unknown link falls back to Home instead of crashing', () {
       expect(

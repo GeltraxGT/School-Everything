@@ -168,6 +168,102 @@ issues; `flutter test` gives **149 pass, 4 skipped, 0 fail**.
 known `TestWSReadEventBroadcast` flake did not appear in
 either Go run. Deviation from the documented procedure: none.
 
+**Re-provisioned again 2026-12-08 after an eleventh VM
+replacement (~10:29 IST, uptime ~1h).** The replacement again
+wiped the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and the `scratch_test` role and
+database (test data only, nothing real lost). The eight `.deb`
+files at `~/pgsql-binaries/debs/` survived, as did Go 1.24.0 at
+`~/go-dist/go` and the Flutter SDK at `~/flutter-sdk`. Re-ran
+`dpkg -i` on the eight files in the order listed below,
+`pg_ctlcluster 16 main start`, recreated the role and database
+with the commands above, and re-verified the full Phase 6 part 2
+baseline from main at `e573e87` in worktree
+`~/workspace/work-scratch-pg11` (branch `pg-reprovision11`):
+`go test -count=1 -p 1 -v ./...` with `TEST_DATABASE_URL` set
+gives **364 pass, 0 fail, 0 skip** under `TZ=Asia/Kolkata` and
+again **364 pass, 0 fail, 0 skip** under `TZ=UTC` (20 packages
+ok in each run); without `TEST_DATABASE_URL` it gives 141 pass,
+0 fail, 223 skip (the 223 database tests skip `BLOCKED`, never
+counted as passing). `gofmt -l .` clean, `go vet ./...` pass.
+`flutter analyze` in `apps/mobile` gives no issues;
+`flutter test` gives **250 pass, 5 skipped, 0 fail**.
+`flutter analyze` in `apps/ui-explorations` gives no issues;
+`flutter test` gives **121 pass, 0 skipped, 0 fail**. Web
+`npm run build` green (849.84 kB JS, chunk-size warning as
+before). The known `TestWSReadEventBroadcast` flake did not
+appear in either Go run. **Playwright did NOT restore its
+baseline: 45 passed, 7 failed, 1 skipped (4.2m) against the
+expected 52 passed, 1 skipped.** All 7 failures assert URLs
+containing the hard-coded `SEEDED_STUDENT_ID` /
+`SEEDED_INVOICE_ID` in `apps/web/tests/helpers.ts` from the
+wiped `scratch_web`; the fresh seed created a new student and
+new invoice ids, and the app navigates to the correct new ids
+(e.g. attendance `?student_id=a92cc836-...` instead of the
+stale `5f3f9c96-...`). This is the U7-recorded finding that the
+seed helpers must be updated after a re-seed; no code was
+changed in this task, so the 7 stay failing here. The first
+Playwright run was 42 passed / 10 failed / 1 skipped; the
+other 3 failures were seed-reconstruction gaps fixed in the
+`scratch_web` data only (admin given one explicit 93-permission
+grant covering every domain incl. `hostel.*` / `library.*` /
+`transport.*` / `facilities.*`, which no preset grants, and
+display names restored incl. `Smoke Parent`), after which the
+run is 45 / 7 / 1. Live smoke on the built binary from the
+module root (`/health/ready` 200, db ready, 18 modules;
+unauthenticated `/api/v1/finance/invoices` 401,
+unauthenticated `/api/v1/ws` 401) passes. Deviation from the
+documented procedure: `scratch_web` also had to be rebuilt
+from scratch (role `web_smoke` + database + the six smoke
+users + seed data via `seed-smoke-data.mjs`); the throwaway
+seeder (`cmd/seed-smoke-tmp`) was deleted after the run and
+is not committed.
+
+**Re-provisioned again 2026-12-08 after a twelfth VM
+replacement (~11:41 IST, uptime 3 min — it landed minutes
+after the fix-up U2 worker finished).** The replacement again
+wiped the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and every test database (test
+data only, nothing real lost). The eight `.deb` files at
+`~/pgsql-binaries/debs/` survived, as did Go 1.24.0 at
+`~/go-dist/go` and the Flutter SDK at `~/flutter-sdk`. The
+coordinator re-provisioned directly (no worker): re-ran
+`dpkg -i` on the eight files in the order listed below,
+`pg_ctlcluster 16 main start`, recreated the `scratch_test`
+role and database plus a fresh `scratch_verify` database, and
+re-verified the full fix-up baseline from main at `0d191a5`:
+`go test -count=1 -p 1 -v ./...` with `TEST_DATABASE_URL` set
+gives **368 pass, 0 fail, 0 skip** under `TZ=Asia/Kolkata` and
+again **368 pass, 0 fail, 0 skip** under `TZ=UTC`; without
+`TEST_DATABASE_URL` it gives 141 pass, 0 fail, 227 skip (the
++4 skips are U2's 4 new DB tests skipping correctly).
+`gofmt -l .` clean, `go vet ./...` pass. `flutter analyze`
+in `apps/mobile` gives no issues; `flutter test` gives **259
+pass, 4 skipped, 0 fail**. `flutter analyze` in
+`apps/ui-explorations` gives no issues; `flutter test` gives
+**121 pass, 0 skipped, 0 fail**. Web `npm run build` green.
+The known `TestWSReadEventBroadcast` flake did not appear in
+either Go run. `scratch_web` also had to be rebuilt again
+(role `web_smoke` + database + the six smoke users via a
+throwaway `cmd/seed-web-tmp` seeder using the repo's own
+`identity.CreateUser` / `CreateMembership` calls, deleted
+after the run; admin carries one explicit 94-permission grant
+— the union of the `perm*` constants and the `rolePermissions`
+map, one more than U1's 93 because the set grew; parent user
+id swapped to the value `seed-smoke-data.mjs` hard-codes,
+`15d49bc6-b499-4f64-ac5c-a2fb320e9675`, before its membership
+existed). Seed data recreated student SMK-0001
+(`0136bb41-...`) with invoices INV-000001 (`35d9a21e-...`)
+and INV-000002 (`43330e85-...`); `helpers.ts` updated to the
+new ids (same 2-line change as U1b). Full Playwright after
+the rebuild: **58 passed, 0 skipped**. Note for the next
+re-provision: the `web_smoke` role password is reset each
+time (test-only value, not recorded in the repo); reset it
+with `ALTER ROLE web_smoke LOGIN PASSWORD '...'` and use the
+new value in the `DATABASE_URL` for the `:8080` backend.
+Deviation from the documented procedure: none in the install
+itself.
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in

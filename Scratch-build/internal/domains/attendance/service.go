@@ -39,10 +39,20 @@ type SlotReader interface {
 	GetSlot(ctx context.Context, auth *identity.AuthContext, slotID string) (*timetable.TimetableSlot, error)
 }
 
+// StudentScope is the students-domain interface this module
+// consumes to narrow own-scope (parent/student) callers to their
+// linked children. It is optional: with no scope wired,
+// own-scope callers see nothing (fail closed) and staff readers
+// are unaffected. The *students.Service satisfies it.
+type StudentScope interface {
+	VisibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error)
+}
+
 // Service owns attendance persistence and rules.
 type Service struct {
-	pool       *pgxpool.Pool
-	slotReader SlotReader
+	pool         *pgxpool.Pool
+	slotReader   SlotReader
+	studentScope StudentScope
 }
 
 // NewService returns a Service bound to pool. The pool is the
@@ -56,6 +66,45 @@ func NewService(pool *pgxpool.Pool) *Service {
 func (s *Service) WithSlotReader(r SlotReader) *Service {
 	s.slotReader = r
 	return s
+}
+
+// WithStudentScope wires the students-domain scope used to narrow
+// parent and student callers to their linked children.
+func (s *Service) WithStudentScope(sc StudentScope) *Service {
+	s.studentScope = sc
+	return s
+}
+
+// visibleStudentIDs returns the student ids the caller may see,
+// and whether the caller is narrowed at all. Unrestricted
+// callers see everything; narrowed callers see only the ids
+// returned, and an empty set means they see nothing.
+func (s *Service) visibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error) {
+	if s.studentScope != nil {
+		return s.studentScope.VisibleStudentIDs(ctx, tenant, auth)
+	}
+	if auth != nil && auth.ActiveMembership != nil && identity.MembershipIsOwnScoped(*auth.ActiveMembership) {
+		return []string{}, true, nil
+	}
+	return nil, false, nil
+}
+
+// studentVisible reports whether a narrowed caller may see this
+// student id. Unrestricted callers see everything.
+func (s *Service) studentVisible(ctx context.Context, tenant string, auth *identity.AuthContext, studentID string) (bool, error) {
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return false, err
+	}
+	if !narrowed {
+		return true, nil
+	}
+	for _, id := range ids {
+		if id == studentID {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func errAttendance(code string, status int, message string) error {
@@ -619,7 +668,9 @@ func (s *Service) ListRecords(ctx context.Context, auth *identity.AuthContext, s
 // range. total_sessions counts distinct sessions in the range
 // where the student has a record; a session with no record is
 // neither present nor absent. from defaults to the earliest
-// session date in the tenant and to defaults to today.
+// session date in the tenant and to defaults to today. An
+// own-scope caller (parent/student) asking for another family's
+// child gets 404, never the summary.
 func (s *Service) Summary(ctx context.Context, auth *identity.AuthContext, studentID, from, to string) (*AttendanceSummary, error) {
 	tenant, err := requirePermission(auth, "students.record.read")
 	if err != nil {
@@ -627,6 +678,13 @@ func (s *Service) Summary(ctx context.Context, auth *identity.AuthContext, stude
 	}
 	if !validUUID(studentID) {
 		return nil, errAttendance("attendance.validation_failed", 400, "student_id must be a UUID")
+	}
+	visible, err := s.studentVisible(ctx, tenant, auth, studentID)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, errAttendance("attendance.not_found", 404, "Student was not found.")
 	}
 	if from != "" {
 		if _, ok := parseDate(from); !ok {

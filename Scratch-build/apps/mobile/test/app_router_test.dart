@@ -337,6 +337,29 @@ void main() {
         '/home',
       );
     });
+
+    test('invoice links in either noun form resolve to the invoice detail', () {
+      expect(
+        locationForDeepLink(
+          DeepLink.parse('schoolapp://finance/invoices/INV-2026-0114'),
+        ),
+        '/fees/invoices/INV-2026-0114',
+      );
+      expect(
+        locationForDeepLink(
+          DeepLink.parse('schoolapp://fees/invoices/INV-2026-0114'),
+        ),
+        '/fees/invoices/INV-2026-0114',
+      );
+      expect(
+        locationForDeepLink(
+          DeepLink.parse(
+            'https://app.example/finance/invoices/INV-2026-0114',
+          ),
+        ),
+        '/fees/invoices/INV-2026-0114',
+      );
+    });
   });
 
   group('router redirect', () {

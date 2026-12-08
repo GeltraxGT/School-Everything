@@ -174,13 +174,18 @@ func requireManage(auth *identity.AuthContext) error {
 // see, and whether the caller is narrowed at all. A caller with
 // students.record.manage is unrestricted. A caller who is a
 // guardian or a student is narrowed to linked children or their
-// own record (PRODUCT_SCOPE section 4.3 ownership rules). Any
+// own record (PRODUCT_SCOPE section 4.3 ownership rules), and is
+// narrowed even when that set is empty: an own-scope caller with
+// no linked children sees nothing, never the whole tenant. Any
 // other reader, such as a teacher or accountant holding
 // students.record.read with no linked record, reads tenant-wide:
 // class-scope narrowing needs the academics assignments that do
 // not exist yet in Phase 2, and is recorded as a limitation.
 func (s *Service) visibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error) {
 	if canManage(auth) {
+		return nil, false, nil
+	}
+	if auth == nil || auth.ActiveMembership == nil || !identity.MembershipIsOwnScoped(*auth.ActiveMembership) {
 		return nil, false, nil
 	}
 	ids := map[string]bool{}
@@ -221,14 +226,24 @@ func (s *Service) visibleStudentIDs(ctx context.Context, tenant string, auth *id
 	if err := rows.Err(); err != nil {
 		return nil, false, err
 	}
-	if len(ids) == 0 {
-		return nil, false, nil
-	}
 	out := make([]string, 0, len(ids))
 	for id := range ids {
 		out = append(out, id)
 	}
 	return out, true, nil
+}
+
+// VisibleStudentIDs returns the student ids the caller may see,
+// and whether the caller is narrowed at all. It is the published
+// students-domain interface other domains narrow through
+// (ARCHITECTURE rules 3-4): attendance, assessment, and finance
+// ask here instead of reading students tables. A caller with
+// students.record.manage, and any staff reader, is unrestricted
+// (narrowed=false). A parent or student caller is narrowed to
+// their own record and linked children, even when that set is
+// empty.
+func (s *Service) VisibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error) {
+	return s.visibleStudentIDs(ctx, tenant, auth)
 }
 
 // studentVisible reports whether a narrowed caller may see this

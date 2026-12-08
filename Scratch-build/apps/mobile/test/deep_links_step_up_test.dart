@@ -26,6 +26,24 @@ void main() {
       expect(link.id, 'n-9');
     });
 
+    test('parses an invoice link in either noun form, either scheme', () {
+      for (final raw in [
+        'schoolapp://finance/invoices/INV-2026-0114',
+        'schoolapp://fees/invoices/INV-2026-0114',
+        'https://app.example/finance/invoices/INV-2026-0114',
+        'https://app.example/fees/invoices/INV-2026-0114',
+      ]) {
+        final link = DeepLink.parse(raw);
+        expect(link.kind, DeepLinkKind.invoiceDetail, reason: raw);
+        expect(link.id, 'INV-2026-0114', reason: raw);
+      }
+    });
+
+    test('an invoice link without an id stays on the fees tab', () {
+      expect(DeepLink.parse('schoolapp://fees/invoices').kind, DeepLinkKind.fees);
+      expect(DeepLink.parse('schoolapp://finance').isUnknown, isTrue);
+    });
+
     test('accepts https app links and trailing slashes', () {
       final link = DeepLink.parse('https://app.example.school/chat/conv-1/');
       expect(link.kind, DeepLinkKind.conversation);

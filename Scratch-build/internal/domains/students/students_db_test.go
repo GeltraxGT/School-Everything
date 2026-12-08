@@ -748,3 +748,37 @@ func TestModuleWithoutDatabaseReturns503(t *testing.T) {
 		t.Fatalf("list without DATABASE_URL = %d %s, want 503 students.database_unavailable", res.Code, res.Body.String())
 	}
 }
+
+// TestUnlinkedParentSeesNothing proves the own-scope fallback:
+// a parent with no guardian profile and no linked child sees
+// nothing, never the whole tenant. Before the fix,
+// visibleStudentIDs returned "not narrowed" when the link set
+// was empty, so an unlinked parent listed every student.
+func TestUnlinkedParentSeesNothing(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.login(t, "admin-a@example.test")
+	parent := env.login(t, "parent-a@example.test")
+	child1 := env.createStudent(t, admin, "ADM-070")
+	child2 := env.createStudent(t, admin, "ADM-071")
+
+	res := env.do(t, http.MethodGet, "/api/v1/students", nil, parent, false)
+	var list StudentListResponse
+	_ = json.Unmarshal(res.Body.Bytes(), &list)
+	if len(list.Data) != 0 {
+		t.Fatalf("unlinked parent list = %d items, want 0", len(list.Data))
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/students/"+child1.ID, nil, parent, false)
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("unlinked parent reading a child = %d, want 404", res.Code)
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/students/"+child2.ID, nil, parent, false)
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("unlinked parent reading another child = %d, want 404", res.Code)
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/guardians", nil, parent, false)
+	var gList GuardianListResponse
+	_ = json.Unmarshal(res.Body.Bytes(), &gList)
+	if len(gList.Data) != 0 {
+		t.Fatalf("unlinked parent guardian list = %d items, want 0", len(gList.Data))
+	}
+}

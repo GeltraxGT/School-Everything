@@ -21,8 +21,8 @@ export const USERS = {
 export type SmokeRole = keyof typeof USERS;
 
 /** The one seeded student, created by tests/seed-smoke-data.mjs. */
-export const SEEDED_STUDENT_ID = '5f3f9c96-a517-fa9f-3657-1b98f2e8d80b';
-export const SEEDED_INVOICE_ID = '7f88991a-721e-4e85-89cf-bab73325df22';
+export const SEEDED_STUDENT_ID = '0136bb41-dcce-55f2-f12a-285f47c0a1a2';
+export const SEEDED_INVOICE_ID = '35d9a21e-896f-4263-a4e5-c884c69490d1';
 export const SEEDED_INVOICE_NUMBER = 'INV-000001';
 export const SEEDED_OVERDUE_INVOICE_NUMBER = 'INV-000002';
 

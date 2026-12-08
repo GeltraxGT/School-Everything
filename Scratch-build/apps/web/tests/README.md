@@ -58,9 +58,9 @@ install chromium` succeeds.
 ## Seeded data
 
 Academic year 2026-27, Grade 8, student Asha Smoke (`SMK-0001`,
-`5f3f9c96-a517-fa9f-3657-1b98f2e8d80b`), guardian Smoke Parent
+`0136bb41-dcce-55f2-f12a-285f47c0a1a2`), guardian Smoke Parent
 linked to `parent@smoke.test`, invoices `INV-000001` (issued, due
-2027-01-15, `7f88991a-721e-4e85-89cf-bab73325df22`) and `INV-000002`
+2027-01-15, `35d9a21e-896f-4263-a4e5-c884c69490d1`) and `INV-000002`
 (due 2026-06-15; stored status flips to `overdue` when the
 `/finance/overdue` endpoint runs, which the accountant dashboard
 calls on load — see the overdue test's comment).
@@ -74,8 +74,16 @@ calls on load — see the overdue test's comment).
 - **Gap 3**: teachers (and parents) cannot read the timetable
   (`academics.timetable.manage`), so those KPI destinations show
   the no-permission guard.
-- **Gap 10 (new, found by these tests)**: the teacher dashboard
-  calls the academic analytics dashboard, which 403s for
-  teachers (no `analytics.dashboard.read`), so the whole teacher
-  dashboard is an error state and its KPI tiles never render.
-  The spec proves each teacher KPI destination directly instead.
+- **Gap 10 (fixed 2026-12-08, fix-up U5)**: the teacher dashboard
+  used to call the academic analytics dashboard, which 403s for
+  teachers (no `analytics.dashboard.read`), so the whole dashboard
+  was an error state and its KPI tiles never rendered. It now
+  builds its KPI row from teacher-readable endpoints only
+  (attendance sessions, `marks_open` assessments, inbox) with
+  today's timetable and a heatmap below; the error state is
+  load-failure-only. Remaining, backend-owned: **gap 3** still
+  blocks the timetable list for teachers, so My classes today
+  renders a dash naming the missing permission and the timetable
+  section shows the permission error. The heatmap table path
+  (Marked / Not marked cells) is still unproven against real
+  session data — the seeded database holds zero sessions.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -481,7 +483,20 @@ class _DashboardPageState extends State<DashboardPage> {
           else
             HomeBentoGrid(
               tiles: _tiles,
-              onNavigate: (destination) => context.go(destination),
+              // Push, not go: go rebuilds the stack as tab root plus
+              // detail, so back lands on the tab root. A push adds
+              // the detail on top of the Home branch stack, so back
+              // returns to Home. The shell AppBar and its back arrow
+              // stay above the pushed detail (go_router pushes onto
+              // the current branch), and details with their own
+              // Scaffold bring their own back arrow; the trip detail
+              // is a top-level route, so its push lands on the root
+              // navigator above the shell with its own AppBar. No
+              // extra is needed: the push itself is the mechanism.
+              // In-tab navigation is untouched and still pops to its
+              // tab root.
+              onNavigate: (destination) =>
+                  unawaited(context.push(destination)),
             ),
         ],
       ),

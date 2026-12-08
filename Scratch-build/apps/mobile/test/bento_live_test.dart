@@ -263,7 +263,7 @@ void main() {
       expect(find.text('Messages'), findsNothing);
     });
 
-    testWidgets('fee and attendance tiles navigate, back to tab, Home tab returns Home', (
+    testWidgets('fee and attendance tiles navigate, back returns Home', (
       tester,
     ) async {
       // A tall surface keeps every tile on screen, so no tap ever
@@ -279,34 +279,24 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('fees')));
       await tester.pumpAndSettle();
-      expect(
-        currentLocation(router).split('?').first,
-        '/fees/invoices/INV-2026-0114',
-      );
+      // A Home tile push leaves the URL at /home; the detail is
+      // asserted by the page on screen, not the location.
+      expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Invoice INV-2026-0114'), findsWidgets);
 
-      // The shell owns back: a cross-tab detail pops to its own tab
-      // root, and the Home tab in the bottom bar returns to Home.
+      // Fixup-U3: back from a Home tile detail returns to Home,
+      // not to the tab root the detail belongs to.
       router.pop();
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/fees');
-      await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
       expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Fee due'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('attendance')));
       await tester.pumpAndSettle();
-      expect(
-        currentLocation(router).split('?').first,
-        '/learning/attendance',
-      );
+      expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Attendance'), findsWidgets);
 
       router.pop();
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/learning');
-      await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
       expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Fee due'), findsOneWidget);

@@ -24,10 +24,68 @@ import (
 // plumbing only; every rule lives here and is tested through the
 // service and through HTTP.
 type Service struct {
-	db      *database.DB
-	outbox  *database.PostgresOutbox
-	auth    *identity.Service
-	adapter PaymentAdapter
+	db           *database.DB
+	outbox       *database.PostgresOutbox
+	auth         *identity.Service
+	adapter      PaymentAdapter
+	studentScope StudentScope
+}
+
+// StudentScope is the students-domain interface this module
+// consumes to narrow own-scope (parent/student) callers to their
+// linked children. It is optional: with no scope wired,
+// own-scope callers see nothing (fail closed) and staff readers
+// are unaffected. The *students.Service satisfies it.
+type StudentScope interface {
+	VisibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error)
+}
+
+// WithStudentScope wires the students-domain scope used to narrow
+// parent and student callers to their linked children.
+func (s *Service) WithStudentScope(sc StudentScope) *Service {
+	s.studentScope = sc
+	return s
+}
+
+// visibleStudentIDs returns the student ids the caller may see,
+// and whether the caller is narrowed at all. Unrestricted
+// callers see everything; narrowed callers see only the ids
+// returned, and an empty set means they see nothing.
+func (s *Service) visibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error) {
+	if s.studentScope != nil {
+		return s.studentScope.VisibleStudentIDs(ctx, tenant, auth)
+	}
+	if auth != nil && auth.ActiveMembership != nil && identity.MembershipIsOwnScoped(*auth.ActiveMembership) {
+		return []string{}, true, nil
+	}
+	return nil, false, nil
+}
+
+// studentVisible reports whether a narrowed caller may see this
+// student id. Unrestricted callers see everything.
+func (s *Service) studentVisible(ctx context.Context, tenant string, auth *identity.AuthContext, studentID string) (bool, error) {
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return false, err
+	}
+	if !narrowed {
+		return true, nil
+	}
+	for _, id := range ids {
+		if id == studentID {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func containsID(ids []string, want string) bool {
+	for _, id := range ids {
+		if id == want {
+			return true
+		}
+	}
+	return false
 }
 
 // NewService returns a Service bound to db with the fake payment

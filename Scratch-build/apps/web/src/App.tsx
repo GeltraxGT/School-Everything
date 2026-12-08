@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from './lib/auth';
 import { hasAnyPermission } from './lib/permissions';
 import { permsForPath } from './components/nav';
@@ -55,6 +55,14 @@ function RequireDomain({ path, children }: { path: string; children: ReactNode }
   const perms = permsForPath(path);
   if (perms.length > 0 && !hasAnyPermission(me, perms)) return <NoPermission />;
   return <>{children}</>;
+}
+
+// The mobile-noun alias /fees/invoices/:id redirects to the web
+// detail /finance/invoices/:id. Navigate cannot interpolate route
+// params on its own, so this wrapper reads the id and carries it.
+function FeesInvoiceRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/finance/invoices/${id}`} replace />;
 }
 
 function TenantPage() {
@@ -154,7 +162,7 @@ export default function App() {
         <Route path="/admin/logs" element={<RequireDomain path="/admin/logs"><SystemLogsPage /></RequireDomain>} />
         {/* Mobile tab-root aliases (brief section 6, same nouns). */}
         <Route path="/fees" element={<Navigate to="/finance/invoices" replace />} />
-        <Route path="/fees/invoices/:id" element={<Navigate to="/finance/invoices" replace />} />
+        <Route path="/fees/invoices/:id" element={<FeesInvoiceRedirect />} />
         <Route path="/learning/timetable" element={<Navigate to="/academics/timetable" replace />} />
         <Route path="/learning/attendance" element={<Navigate to="/academics/attendance" replace />} />
         <Route path="/learning/results" element={<Navigate to="/academics/results" replace />} />

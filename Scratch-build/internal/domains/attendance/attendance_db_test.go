@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/students"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/timetable"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
@@ -626,5 +627,97 @@ func TestValidationHelpers(t *testing.T) {
 	}
 	if _, ok := parseDate("2026-13-01"); ok {
 		t.Error("parseDate accepts an invalid month")
+	}
+}
+
+// TestParentAttendanceSummaryNarrowing proves the attendance
+// summary is own-scoped: a parent reads only a linked child's
+// summary, another family's child is 404, an unlinked parent
+// sees nothing, and a teacher still reads any summary.
+func TestParentAttendanceSummaryNarrowing(t *testing.T) {
+	env := newTestEnv(t)
+	teacher := env.login(t, env.teacherAEmail)
+	admin := env.login(t, env.adminAEmail)
+	structure := newUUID()
+	year := newUUID()
+	ctx := context.Background()
+
+	// Two real student rows, so the guardian link has a target.
+	seedStudent := func(admission string) string {
+		var id string
+		if err := env.db.Pool().QueryRow(ctx,
+			`INSERT INTO students (tenant_id, admission_number, first_name, last_name,
+				date_of_birth, structure_id, academic_year_id)
+			 VALUES ($1, $2, 'First', 'Last', '2010-05-01', $3, $4) RETURNING id::text`,
+			env.tenantA, admission, structure, year).Scan(&id); err != nil {
+			t.Fatalf("seed student %s: %v", admission, err)
+		}
+		return id
+	}
+	child1 := seedStudent("ADM-ATT-1")
+	child2 := seedStudent("ADM-ATT-2")
+
+	suffix := ids.New()[:8]
+	parentRoles := []identity.RoleAssignment{{Role: "parent", ScopeType: "tenant", ScopeID: env.tenantA, Permissions: []string{"students.record.read"}}}
+	parent := seedUser(t, env.identitySvc, "parent-at-"+suffix+"@example.test", env.tenantA, parentRoles)
+	_ = seedUser(t, env.identitySvc, "parent-none-at-"+suffix+"@example.test", env.tenantA, parentRoles)
+
+	// Link the parent to child1 only, through the students
+	// service, and wire the scope into the attendance service.
+	studentsSvc := students.NewService(env.db)
+	env.svc.WithStudentScope(studentsSvc)
+	adminAuth, err := env.identitySvc.LoadSession(ctx, admin.session.Value)
+	if err != nil {
+		t.Fatalf("load admin session: %v", err)
+	}
+	g, err := studentsSvc.CreateGuardian(ctx, adminAuth, students.GuardianCreateRequest{
+		FirstName: "Parent", LastName: "A", UserID: &parent.ID,
+	})
+	if err != nil {
+		t.Fatalf("seed parent guardian: %v", err)
+	}
+	if _, err := studentsSvc.CreateRelationship(ctx, adminAuth, g.ID,
+		students.GuardianRelationshipCreateRequest{StudentID: child1, RelationshipType: "mother"}, "test"); err != nil {
+		t.Fatalf("seed parent link: %v", err)
+	}
+
+	slot := env.createSlot(t, teacher, structure, env.teacherA.ID, 1, "09:00", "10:00")
+	sess := env.createSession(t, teacher, structure, "2026-12-07", "09:00", &slot.ID)
+	env.mark(t, teacher, sess.ID, []map[string]any{
+		{"student_id": child1, "status": "present"},
+		{"student_id": child2, "status": "absent", "note": "sick"},
+	})
+
+	summary := func(c *client, studentID string) *httptest.ResponseRecorder {
+		return env.do(t, http.MethodGet,
+			"/api/v1/attendance/summary?student_id="+studentID+"&from=2026-12-01&to=2026-12-31", nil, c, false)
+	}
+	parentClient := env.login(t, "parent-at-"+suffix+"@example.test")
+	unlinkedClient := env.login(t, "parent-none-at-"+suffix+"@example.test")
+
+	res := summary(parentClient, child1)
+	if res.Code != http.StatusOK {
+		t.Fatalf("parent reading linked child summary = %d, want 200: %s", res.Code, res.Body.String())
+	}
+	var s AttendanceSummary
+	_ = json.Unmarshal(res.Body.Bytes(), &s)
+	if s.TotalSessions != 1 || s.Present != 1 {
+		t.Fatalf("linked child summary = %+v, want total 1, present 1", s)
+	}
+	res = summary(parentClient, child2)
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("parent reading another family's child summary = %d, want 404", res.Code)
+	}
+	res = summary(unlinkedClient, child1)
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("unlinked parent reading a summary = %d, want 404", res.Code)
+	}
+	res = summary(teacher, child2)
+	if res.Code != http.StatusOK {
+		t.Fatalf("teacher reading a summary = %d, want 200: %s", res.Code, res.Body.String())
+	}
+	_ = json.Unmarshal(res.Body.Bytes(), &s)
+	if s.TotalSessions != 1 || s.Absent != 1 {
+		t.Fatalf("teacher summary for child2 = %+v, want total 1, absent 1", s)
 	}
 }

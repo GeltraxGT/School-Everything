@@ -241,15 +241,12 @@ test.describe('gate 9.7: the invoice deep link opens the same invoice', () => {
     await expect(page.getByTestId('invoice-detail')).toContainText('₹8,500');
   });
 
-  test.fixme(
+  test(
     'the mobile-noun link /fees/invoices/:id keeps the id into the detail page',
     async ({ page }) => {
-      // OPEN gate item 9.7 (web half): App.tsx redirects
-      // /fees/invoices/:id to /finance/invoices and drops the id,
-      // so a shared mobile link lands on the unfiltered list
-      // instead of the invoice. The redirect is in App.tsx, which
-      // is outside the gate scope, so this stays a fixme until a
-      // web unit owns the redirect.
+      // Gate item 9.7 (web half, fixed by the invoice deep-link
+      // fix-up): App.tsx now redirects /fees/invoices/:id to
+      // /finance/invoices/:id with the id preserved.
       await loginAs(page, 'accountant');
       await page.goto(`/fees/invoices/${SEEDED_INVOICE_ID}`);
       await expect(page).toHaveURL(new RegExp(`/finance/invoices/${SEEDED_INVOICE_ID}$`));
@@ -258,12 +255,21 @@ test.describe('gate 9.7: the invoice deep link opens the same invoice', () => {
   );
 });
 
-test.describe('gate 9.10: the teacher dashboard error state (gap 10)', () => {
-  test('teacher dashboard is an error state with no KPI row', async ({ page }) => {
+test.describe('gate 9.10: the teacher dashboard renders its KPI row (gap 10 fixed)', () => {
+  test('teacher dashboard shows the KPI row, timetable and heatmap, not an error state', async ({ page }) => {
     await loginAs(page, 'teacher');
-    await expect(page.getByTestId('error-state')).toBeVisible();
-    await expect(page.getByTestId('error-state')).toContainText('You do not have permission to see this');
-    await expect(page.getByTestId('kpi-row')).toHaveCount(0);
+    await expect(page.getByTestId('error-state')).toHaveCount(0);
+    await expect(page.getByTestId('kpi-row')).toBeVisible();
+    await expect(page.getByTestId('kpi-my-classes-today')).toBeVisible();
+    await expect(page.getByTestId('kpi-attendance-unmarked')).toBeVisible();
+    await expect(page.getByTestId('kpi-marks-due')).toBeVisible();
+    await expect(page.getByTestId('kpi-messages')).toBeVisible();
+    // The timetable itself still 403s (gap 3), so its tile and
+    // section name the missing permission instead of failing the
+    // page.
+    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('academics.timetable.manage');
+    await expect(page.getByTestId('today-timetable')).toBeVisible();
+    await expect(page.getByTestId('attendance-heatmap')).toBeVisible();
   });
 });
 

@@ -756,6 +756,7 @@ String locationForDeepLink(DeepLink link) {
     DeepLinkKind.attendance => '/learning/attendance',
     DeepLinkKind.results => '/learning/results',
     DeepLinkKind.fees => '/fees',
+    DeepLinkKind.invoiceDetail => '/fees/invoices/${link.id}',
     DeepLinkKind.profile => '/me',
     DeepLinkKind.home || DeepLinkKind.unknown => '/home',
   };

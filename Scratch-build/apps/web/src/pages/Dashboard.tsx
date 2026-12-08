@@ -2,10 +2,12 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { canSeeSchoolWide, dashboardKind } from '../lib/permissions';
 import { formatCount, formatMoney, formatPercent, todayIso } from '../lib/format';
-import { useApiQuery, PageHeader, ErrorState, Skeleton, panelStyle } from '../components/ui';
+import { useApiQuery, PageHeader, ErrorState, Skeleton, EmptyState, panelStyle, buttonStyle } from '../components/ui';
 import { KpiRow, type Kpi } from '../components/KpiCard';
 import { TotalsBarChart } from '../components/Charts';
 import { useRoleOverride } from '../components/Shell';
+import { ApiError } from '../lib/api';
+import type { UseQueryResult } from '@tanstack/react-query';
 import type {
   AttendanceDashboard,
   AuditEvent,
@@ -194,25 +196,67 @@ function TeacherDashboard() {
   const { me } = useAuth();
   const today = new Date().getDay(); // JS 0=Sunday; contract 1=Monday..7=Sunday
   const dayOfWeek = today === 0 ? 7 : today;
+  const todayStr = todayIso();
+  // The teacher preset holds no analytics.dashboard.read, so the
+  // academic analytics dashboard 403s for teachers (verified
+  // live). The dashboard is therefore built ONLY from endpoints
+  // the teacher preset can read, and no query gates the whole
+  // page: a failed section degrades in place instead of failing
+  // the dashboard. The one exception is the timetable: the
+  // teacher preset also holds no academics.timetable.manage, so
+  // ListSlots 403s for the teacher's own slots (backend gap 3).
+  // That KPI and section show a dash with the reason named, the
+  // WardenDashboard pattern, instead of failing the page.
   const classes = useApiQuery<ListResponse<TimetableSlot>>(
     ['timetable', 'mine', dayOfWeek],
     '/api/v1/timetable',
     { staff_user_id: me?.user.id, day_of_week: String(dayOfWeek), page_size: '20' },
   );
-  const academic = useDashboardQueries().academic;
+  const sessionsToday = useApiQuery<ListResponse<AttendanceSessionLite>>(
+    ['attendance', 'sessions', 'today', todayStr],
+    '/api/v1/attendance/sessions',
+    { date: todayStr, page_size: '50' },
+  );
+  const marksDue = useApiQuery<ListResponse<unknown>>(
+    ['assessments', 'marks-open'],
+    '/api/v1/assessment/assessments',
+    { status: 'marks_open', page_size: '1' },
+  );
   const unread = useApiQuery<ListResponse<NotificationItem>>(['inbox', 'unread'], '/api/v1/notifications/inbox', { unread_only: 'true', page_size: '1' });
-  if (academic.isPending) return <Skeleton testId="loading-skeleton" lines={4} />;
-  if (academic.isError) return <DashboardError errors={[academic.error]} />;
-  // The teacher preset holds no academics.timetable.manage, so the
-  // server refuses the teacher's own timetable list (verified
-  // live). The dashboard degrades instead of failing: the classes
-  // tiles show a dash and name the missing permission, while marks
-  // and messages still load. Backend gap, not a UI bug.
+  const structures = useApiQuery<ListResponse<AcademicStructureLite>>(
+    ['structures', 'heatmap'],
+    '/api/v1/academics/structures',
+    { page_size: '20' },
+  );
+  const sessionsRecent = useApiQuery<ListResponse<AttendanceSessionLite>>(
+    ['attendance', 'sessions', 'recent'],
+    '/api/v1/attendance/sessions',
+    { page_size: '100' },
+  );
+  const kpiPending = classes.isPending || sessionsToday.isPending || marksDue.isPending || unread.isPending;
+  const kpiErrors = [sessionsToday.error, marksDue.error, unread.error].filter((e) => e);
+  if (kpiPending) return <Skeleton testId="loading-skeleton" lines={4} />;
+  if (kpiErrors.length > 0) {
+    return (
+      <ErrorState
+        error={kpiErrors[0]}
+        onRetry={() => {
+          void sessionsToday.refetch();
+          void marksDue.refetch();
+          void unread.refetch();
+        }}
+      />
+    );
+  }
   const classCount = classes.isError ? null : classes.data?.pagination.total_items;
+  // Unmarked means a session scheduled for today that is not yet
+  // closed: scheduled and open sessions still need marking.
+  const unmarked = (sessionsToday.data?.data ?? []).filter((s) => s.status !== 'closed').length;
+  const marksDueCount = marksDue.data?.pagination.total_items ?? 0;
   const kpis: Kpi[] = [
     { testId: 'kpi-my-classes-today', label: 'My classes today', value: classCount === null || classCount === undefined ? '—' : formatCount(classCount), sub: classes.isError ? 'Your role cannot read the timetable (academics.timetable.manage)' : 'Timetable for today', to: '/academics/timetable' },
-    { testId: 'kpi-attendance-unmarked', label: 'Attendance unmarked', value: classCount === null || classCount === undefined ? '—' : formatCount(classCount), sub: 'Classes today without a marked session', to: '/academics/attendance' },
-    { testId: 'kpi-marks-due', label: 'Marks due', value: formatCount(academic.data!.absent_marks), sub: 'Assessments missing marks', to: '/academics/assessments', tone: 'warning' },
+    { testId: 'kpi-attendance-unmarked', label: 'Attendance unmarked', value: formatCount(unmarked), sub: 'Sessions today not yet closed', to: '/academics/attendance' },
+    { testId: 'kpi-marks-due', label: 'Marks due', value: formatCount(marksDueCount), sub: 'Assessments awaiting marks', to: '/academics/assessments?status=marks_open', tone: marksDueCount > 0 ? 'warning' : 'default' },
     { testId: 'kpi-messages', label: 'Messages', value: formatCount(unread.data?.pagination.total_items ?? 0), sub: 'Unread notifications', to: '/messages' },
   ];
   return (
@@ -220,10 +264,22 @@ function TeacherDashboard() {
       <KpiRow kpis={kpis} />
       <section data-testid="today-timetable" style={panelStyle}>
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Today&apos;s timetable</h2>
-        {classes.isError ? (
-          <p style={{ color: 'var(--color-textSecondary)' }}>
-            The timetable could not be loaded: your role cannot read it (academics.timetable.manage). Ask an administrator to grant it.
-          </p>
+        {classes.isPending ? (
+          <Skeleton lines={2} />
+        ) : classes.isError ? (
+          <div>
+            <p style={{ color: 'var(--color-textSecondary)' }}>
+              The timetable could not be loaded: your role cannot read it (academics.timetable.manage). Ask an administrator to grant it.
+            </p>
+            {classes.error instanceof ApiError && classes.error.correlationId ? (
+              <p style={{ color: 'var(--color-textMuted)', fontSize: 'var(--text-caption-size)' }}>
+                Reference: <span className="tnum">{classes.error.correlationId}</span>
+              </p>
+            ) : null}
+            <button type="button" data-testid="timetable-retry" onClick={() => classes.refetch()} style={buttonStyle}>
+              Try again
+            </button>
+          </div>
         ) : (classes.data?.data.length ?? 0) === 0 ? (
           <p style={{ color: 'var(--color-textSecondary)' }}>No classes scheduled for today.</p>
         ) : (
@@ -237,8 +293,108 @@ function TeacherDashboard() {
           </ul>
         )}
       </section>
+      <AttendanceHeatmap structures={structures} sessions={sessionsRecent} />
     </div>
   );
+}
+
+// Class attendance heatmap: one row per class the teacher can
+// read (academics.structure.read), one column per day for the
+// last five days, each cell the attendance-session status for
+// that class on that day. Built from the sessions list the
+// teacher preset can read (attendance.mark); a class with no
+// session on a day shows a dash, not a fabricated figure.
+function AttendanceHeatmap({
+  structures,
+  sessions,
+}: {
+  structures: UseQueryResult<ListResponse<AcademicStructureLite>>;
+  sessions: UseQueryResult<ListResponse<AttendanceSessionLite>>;
+}) {
+  const days: { iso: string; label: string }[] = [];
+  for (let i = 4; i >= 0; i -= 1) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push({ iso: d.toISOString().slice(0, 10), label: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) });
+  }
+  const byClassDay = new Map<string, string>();
+  for (const s of sessions.data?.data ?? []) byClassDay.set(`${s.structure_id}|${s.date}`, s.status);
+  const cell = (structureId: string, date: string): string => {
+    const status = byClassDay.get(`${structureId}|${date}`);
+    if (!status) return '—';
+    if (status === 'closed') return 'Marked';
+    return 'Not marked';
+  };
+  return (
+    <section data-testid="attendance-heatmap" style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
+      <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Class attendance heatmap</h2>
+      {structures.isPending || sessions.isPending ? (
+        <Skeleton lines={3} />
+      ) : structures.isError || sessions.isError ? (
+        <ErrorState
+          error={structures.error ?? sessions.error}
+          onRetry={() => {
+            void structures.refetch();
+            void sessions.refetch();
+          }}
+        />
+      ) : (structures.data?.data.length ?? 0) === 0 ? (
+        <EmptyState
+          title="No classes yet"
+          body="Classes appear here once the academic year is set up."
+          action={<Link to="/academics/classes">Open classes ›</Link>}
+        />
+      ) : (sessions.data?.data.length ?? 0) === 0 ? (
+        <EmptyState
+          title="No attendance sessions yet"
+          body="Sessions appear here once classes are marked."
+          action={<Link to="/academics/attendance">Mark attendance ›</Link>}
+        />
+      ) : (
+        <div>
+          <div className="table-scroll">
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  <th style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)' }}>Class</th>
+                  {days.map((d) => (
+                    <th key={d.iso} style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)' }}>{d.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {structures.data!.data.map((c) => (
+                  <tr key={c.id} data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
+                    <td style={{ padding: 'var(--spacing-sm)' }}>{c.name}</td>
+                    {days.map((d) => (
+                      <td key={d.iso} className="tnum" style={{ padding: 'var(--spacing-sm)' }}>{cell(c.id, d.iso)}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p style={{ color: 'var(--color-textSecondary)' }}>
+            Sessions appear here once classes are marked. Open <Link to="/academics/attendance">attendance ›</Link> to mark a session.
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+interface AttendanceSessionLite {
+  id: string;
+  date: string;
+  status: string;
+  structure_id: string;
+}
+
+interface AcademicStructureLite {
+  id: string;
+  name: string;
+  code?: string;
+  level?: string;
 }
 
 function WardenDashboard() {

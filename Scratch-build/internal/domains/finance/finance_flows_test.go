@@ -2,8 +2,12 @@ package finance
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
+
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/students"
 )
 
 func TestFinanceFeeHeadsCRUD(t *testing.T) {
@@ -621,4 +625,217 @@ func TestFinanceTenantIsolation(t *testing.T) {
 		map[string]any{"invoice_id": inv.ID, "student_id": env.students["s1"],
 			"amount": 10.0, "currency": "INR", "method": "cash"}, adminB, true, "iso-pay")
 	mustStatus(t, res, http.StatusNotFound, "tenant B cannot pay tenant A invoice")
+}
+
+// TestParentFinanceNarrowing proves the parent-facing finance
+// reads are own-scoped: a parent lists only a linked child's
+// invoices, payments, receipts, concessions, scholarships,
+// waivers, and instalments, another family's row by direct id
+// is 404, an unlinked parent sees nothing, and staff still read
+// every row.
+func TestParentFinanceNarrowing(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.login(t, "admin-a@example.test")
+	ctx := context.Background()
+
+	studentsSvc := students.NewService(env.db)
+	env.svc.WithStudentScope(studentsSvc)
+
+	seedParent := func(email string) *identity.User {
+		u, err := env.identity.CreateUser(ctx, email, "test-only-password", "Test User")
+		if err != nil {
+			t.Fatalf("seed user %s: %v", email, err)
+		}
+		roles := []identity.RoleAssignment{{Role: "parent", ScopeType: "tenant", ScopeID: env.tenantA,
+			Permissions: []string{"finance.invoice.read", "finance.payment.read", "finance.concession.read", "students.record.read"}}}
+		if _, err := env.identity.CreateMembership(ctx, u.ID, env.tenantA, roles, u.ID); err != nil {
+			t.Fatalf("seed membership %s: %v", email, err)
+		}
+		return u
+	}
+	parent := seedParent("parent-a@example.test")
+	_ = seedParent("parent-none-a@example.test")
+
+	// Link the parent to s1 only, seeding the guardian and
+	// relationship rows directly: the finance env's admin holds
+	// no students.record.manage, so the students service would
+	// refuse the link call.
+	var guardianID string
+	if err := env.db.Pool().QueryRow(ctx,
+		`INSERT INTO guardians (tenant_id, user_id, first_name, last_name)
+		 VALUES ($1, $2, 'Parent', 'A') RETURNING id::text`,
+		env.tenantA, parent.ID).Scan(&guardianID); err != nil {
+		t.Fatalf("seed parent guardian: %v", err)
+	}
+	if _, err := env.db.Pool().Exec(ctx,
+		`INSERT INTO guardian_relationships (tenant_id, guardian_id, student_id, relationship_type)
+		 VALUES ($1, $2, $3, 'mother')`, env.tenantA, guardianID, env.students["s1"]); err != nil {
+		t.Fatalf("seed parent link: %v", err)
+	}
+
+	head := env.seedFeeHead(t, admin)
+	lines := []any{map[string]any{"amount": 100.0, "currency": "INR", "description": "Tuition", "source_type": "other"}}
+	inv1 := env.seedInvoice(t, admin, "par-inv1", "2027-03-31", lines)
+	inv2 := func() Invoice {
+		res := env.doKey(t, http.MethodPost, "/api/v1/finance/invoices",
+			map[string]any{"student_id": env.students["s2"], "due_date": "2027-03-31", "lines": lines},
+			admin, true, "par-inv2")
+		mustStatus(t, res, http.StatusCreated, "create invoice for s2")
+		var inv Invoice
+		mustDecode(t, res, &inv)
+		return inv
+	}()
+	instalment := func(inv Invoice, seq int) Instalment {
+		res := env.do(t, http.MethodPost, "/api/v1/finance/invoices/"+inv.ID+"/instalments",
+			map[string]any{"amount": 50.0, "currency": "INR", "due_date": "2027-03-31", "sequence": seq}, admin, true)
+		mustStatus(t, res, http.StatusCreated, "create instalment")
+		var in Instalment
+		mustDecode(t, res, &in)
+		return in
+	}
+	inst1 := instalment(inv1, 1)
+	inst2 := instalment(inv2, 1)
+	waiver := func(inv Invoice, student string) Waiver {
+		res := env.do(t, http.MethodPost, "/api/v1/finance/waivers",
+			map[string]any{"invoice_id": inv.ID, "student_id": student,
+				"amount": 10.0, "currency": "INR", "reason": "Hardship"}, admin, true)
+		mustStatus(t, res, http.StatusCreated, "request waiver")
+		var w Waiver
+		mustDecode(t, res, &w)
+		return w
+	}
+	w1 := waiver(inv1, env.students["s1"])
+	w2 := waiver(inv2, env.students["s2"])
+	concession := func(student string) Concession {
+		res := env.do(t, http.MethodPost, "/api/v1/finance/concessions",
+			map[string]any{"student_id": student, "academic_year_id": env.yearA,
+				"fee_head_id": head.ID, "type": "percentage_discount", "value_type": "percentage",
+				"value": 10.0, "reason": "Merit"}, admin, true)
+		mustStatus(t, res, http.StatusCreated, "create concession")
+		var c Concession
+		mustDecode(t, res, &c)
+		return c
+	}
+	c1 := concession(env.students["s1"])
+	c2 := concession(env.students["s2"])
+	scholarship := func(student string) Scholarship {
+		res := env.do(t, http.MethodPost, "/api/v1/finance/scholarships",
+			map[string]any{"student_id": student, "academic_year_id": env.yearA,
+				"name": "State Merit", "provider": "State", "amount": 2000.0, "currency": "INR"}, admin, true)
+		mustStatus(t, res, http.StatusCreated, "create scholarship")
+		var sc Scholarship
+		mustDecode(t, res, &sc)
+		return sc
+	}
+	sc1 := scholarship(env.students["s1"])
+	sc2 := scholarship(env.students["s2"])
+	payment := func(inv Invoice, student string, amount float64, key string) Payment {
+		res := env.doKey(t, http.MethodPost, "/api/v1/finance/payments",
+			map[string]any{"invoice_id": inv.ID, "student_id": student,
+				"amount": amount, "currency": "INR", "method": "cash"}, admin, true, key)
+		mustStatus(t, res, http.StatusCreated, "record payment")
+		var p Payment
+		mustDecode(t, res, &p)
+		return p
+	}
+	pay1 := payment(inv1, env.students["s1"], 90.0, "par-pay1")
+	pay2 := payment(inv2, env.students["s2"], 40.0, "par-pay2")
+	receiptID := func(student string) string {
+		res := env.do(t, http.MethodGet, "/api/v1/finance/receipts?student_id="+student, nil, admin, false)
+		mustStatus(t, res, http.StatusOK, "list receipts")
+		var list ReceiptListResponse
+		mustDecode(t, res, &list)
+		if len(list.Data) != 1 {
+			t.Fatalf("receipts for %s = %d, want 1", student, len(list.Data))
+		}
+		return list.Data[0].ID
+	}
+	r1 := receiptID(env.students["s1"])
+	r2 := receiptID(env.students["s2"])
+
+	parentClient := env.login(t, "parent-a@example.test")
+	unlinkedClient := env.login(t, "parent-none-a@example.test")
+
+	// Invoices: list holds only the linked child's, a direct
+	// read of the other family's invoice is 404.
+	res := env.do(t, http.MethodGet, "/api/v1/finance/invoices", nil, parentClient, false)
+	var invList InvoiceListResponse
+	mustDecode(t, res, &invList)
+	if len(invList.Data) != 1 || invList.Data[0].ID != inv1.ID {
+		t.Fatalf("parent invoice list = %d items, want only the linked child's invoice", len(invList.Data))
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/finance/invoices?student_id="+env.students["s2"], nil, parentClient, false)
+	mustDecode(t, res, &invList)
+	if len(invList.Data) != 0 {
+		t.Fatalf("parent invoice list for another child = %d items, want 0", len(invList.Data))
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/finance/invoices/"+inv2.ID, nil, parentClient, false)
+	mustStatus(t, res, http.StatusNotFound, "parent reading another family's invoice")
+	res = env.do(t, http.MethodGet, "/api/v1/finance/invoices/"+inv1.ID, nil, parentClient, false)
+	mustStatus(t, res, http.StatusOK, "parent reading linked child's invoice")
+
+	// Instalments: through the invoice and by direct id.
+	res = env.do(t, http.MethodGet, "/api/v1/finance/invoices/"+inv2.ID+"/instalments", nil, parentClient, false)
+	mustStatus(t, res, http.StatusNotFound, "parent listing another family's instalments")
+	res = env.do(t, http.MethodGet, "/api/v1/finance/instalments/"+inst2.ID, nil, parentClient, false)
+	mustStatus(t, res, http.StatusNotFound, "parent reading another family's instalment")
+	res = env.do(t, http.MethodGet, "/api/v1/finance/instalments/"+inst1.ID, nil, parentClient, false)
+	mustStatus(t, res, http.StatusOK, "parent reading linked child's instalment")
+
+	// Payments and receipts.
+	res = env.do(t, http.MethodGet, "/api/v1/finance/payments", nil, parentClient, false)
+	var payList PaymentListResponse
+	mustDecode(t, res, &payList)
+	if len(payList.Data) != 1 || payList.Data[0].ID != pay1.ID {
+		t.Fatalf("parent payment list = %d items, want only the linked child's payment", len(payList.Data))
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/finance/payments/"+pay2.ID, nil, parentClient, false)
+	mustStatus(t, res, http.StatusNotFound, "parent reading another family's payment")
+	res = env.do(t, http.MethodGet, "/api/v1/finance/receipts", nil, parentClient, false)
+	var recList ReceiptListResponse
+	mustDecode(t, res, &recList)
+	if len(recList.Data) != 1 || recList.Data[0].ID != r1 {
+		t.Fatalf("parent receipt list = %d items, want only the linked child's receipt", len(recList.Data))
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/finance/receipts/"+r2, nil, parentClient, false)
+	mustStatus(t, res, http.StatusNotFound, "parent reading another family's receipt")
+
+	// Concessions, scholarships, waivers.
+	for _, tc := range []struct{ path, own, other string }{
+		{"/api/v1/finance/concessions", c1.ID, c2.ID},
+		{"/api/v1/finance/scholarships", sc1.ID, sc2.ID},
+		{"/api/v1/finance/waivers", w1.ID, w2.ID},
+	} {
+		res = env.do(t, http.MethodGet, tc.path, nil, parentClient, false)
+		mustStatus(t, res, http.StatusOK, "parent listing "+tc.path)
+		var body struct {
+			Data []struct {
+				StudentID string `json:"student_id"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode %s list: %v", tc.path, err)
+		}
+		if len(body.Data) != 1 || body.Data[0].StudentID != env.students["s1"] {
+			t.Fatalf("parent %s list = %d items, want only the linked child's row", tc.path, len(body.Data))
+		}
+		res = env.do(t, http.MethodGet, tc.path+"/"+tc.own, nil, parentClient, false)
+		mustStatus(t, res, http.StatusOK, "parent reading linked child's "+tc.path)
+		res = env.do(t, http.MethodGet, tc.path+"/"+tc.other, nil, parentClient, false)
+		mustStatus(t, res, http.StatusNotFound, "parent reading another family's "+tc.path)
+	}
+
+	// An unlinked parent sees nothing; staff still see both.
+	res = env.do(t, http.MethodGet, "/api/v1/finance/invoices", nil, unlinkedClient, false)
+	mustDecode(t, res, &invList)
+	if len(invList.Data) != 0 {
+		t.Fatalf("unlinked parent invoice list = %d items, want 0", len(invList.Data))
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/finance/invoices/"+inv1.ID, nil, unlinkedClient, false)
+	mustStatus(t, res, http.StatusNotFound, "unlinked parent reading an invoice")
+	res = env.do(t, http.MethodGet, "/api/v1/finance/invoices", nil, admin, false)
+	mustDecode(t, res, &invList)
+	if len(invList.Data) != 2 {
+		t.Fatalf("admin invoice list = %d items, want 2", len(invList.Data))
+	}
 }

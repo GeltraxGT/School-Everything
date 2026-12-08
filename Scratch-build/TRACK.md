@@ -564,6 +564,222 @@ selected design system) starts only after the user selects.**
   to all authenticated users), missing endpoints (live
   trip/position, rooms list, report-card by id, class
   size, subject names).
+- 2026-12-08 ~10:29 IST: User approved fixing the 4 open
+  §9 items — (1) back navigation, (7) invoice deep link,
+  (5) backend parent-scope narrowing, (10) teacher
+  dashboard KPI row. Fix-up coordinator spawned. Scope is
+  exactly the 4 items; the 9 U6 backend gaps and missing
+  endpoints are NOT in scope unless one blocks an item, in
+  which case the coordinator reports it and does not build
+  it. Item 3 (parent scope) pilots first as its own unit
+  before the other items land.
+- 2026-12-08 ~10:54 IST: Fix-up U1 PILOT LANDED +
+  VERIFIED + MERGED (partial baseline). Worker commit
+  `8d6df74` (POSTGRES_SETUP.md +51, 11th re-provision
+  note). PostgreSQL 16.15 re-provisioned after the 11th
+  VM replacement; baselines reproduced: Go 364/0/0 under
+  BOTH TZs, 141/0/223 without DB, gofmt clean, vet pass;
+  Flutter mobile analyze clean 250/5; explorations analyze
+  clean 121/121; web build green; live smoke 200 / 18
+  modules / 401 / 401. U1 also rebuilt scratch_web (role
+  web_smoke + six smoke users; admin given an explicit
+  93-permission grant in test data only so the Campus nav
+  group renders). Playwright DEVIATION: 45 passed / 7
+  failed / 1 skipped (first run 42/10/1) — the 7 failures
+  assert hard-coded SEEDED_STUDENT_ID /
+  SEEDED_INVOICE_ID from the wiped scratch_web; the app
+  navigates to the correct newly seeded ids. Worker
+  stopped per brief instead of fixing. U1b (helpers.ts
+  seed ids) spawns next. Merged fast-forward `8d6df74`,
+  worktree pruned. Flag: worker reported a system security
+  notice after a benign `git worktree add` output
+  (execution-risk check, telling it not to run / install /
+  build / test); worker treated it as a false positive
+  since the task explicitly authorizes those steps —
+  reported to the lead for confirmation.
+- 2026-12-08 ~10:59 IST: Fix-up U1b LANDED + VERIFIED +
+  MERGED. Worker commit `1b33829` (helpers.ts, 2 lines:
+  SEEDED_STUDENT_ID → `a92cc836-...` (SMK-0001 Asha
+  Smoke), SEEDED_INVOICE_ID → `6834db72-...`
+  (INV-000001), both re-derived from the live scratch_web
+  DB as the postgres superuser, not from the handoff).
+  Playwright restored to **52 passed / 1 skipped
+  (2.4m)**; web build green. The 1 skip is the known
+  /fees/invoices/:id mobile-noun case. Baseline fully
+  green again. Worktree had no node_modules; worker
+  symlinked the main checkout copy (no installs, no
+  `playwright install`). Note: the web_smoke role password
+  was reset by U1b; the new test-only value lives only in
+  /tmp/pg11b-web-smoke-pw.txt (mode 600). Follow-up
+  parked: seed ids are brittle across re-provisions —
+  later, have seed-smoke-data.mjs write the ids to a file
+  the tests read, or resolve SMK-0001 / INV-000001
+  through the API. Merged fast-forward `1b33829`,
+  worktree pruned. Fix-up wave spawns next: U2 item 3
+  (parent scope, backend pilot), U3 item 1 (back
+  navigation), U5 item 4 (teacher dashboard); U4 item 2
+  (invoice deep link) after U3 lands (both own
+  app_router.dart).
+- 2026-12-08 ~11:14 IST: Fix-up U5 TEACHER DASHBOARD
+  LANDED + VERIFIED + MERGED. Worker commit `03a676f`
+  (3 files, +303/−52: Dashboard.tsx TeacherDashboard
+  only, kpi-teacher.spec.ts, phase6-gate.spec.ts gate
+  9.10). TeacherDashboard no longer gates on the academic
+  analytics dashboard (403 for teachers); KPI row renders
+  from teacher-readable endpoints only: attendance
+  sessions (unmarked, 0 seeded), marks_open assessments
+  (marks due, 0 seeded), notifications inbox (messages,
+  0 seeded) — each drills down to its filtered
+  destination; today's timetable + class attendance
+  heatmap sections present below. My classes today stays
+  a dash with the reason named (timetable list still 403,
+  backend gap 3 `academics.timetable.manage` — NOT fixed,
+  reported as the remaining blocker); heatmap renders the
+  shared EmptyState (zero sessions seeded, nothing
+  fabricated). Error state is load-failure-only (retry +
+  correlation ID); loading skeleton, empty states proven
+  in the spec. Worker verification: build green;
+  Playwright full suite **57 passed / 1 skipped** (+5 new
+  teacher state/dashboard tests; the 1 skip is the
+  /fees/invoices/:id case owned by U4). Coordinator
+  spot-verified on merged main: backend :8080 200, web
+  build green (1.67s), kpi-teacher + phase6-gate specs
+  **20 passed / 1 skipped (2.4m)**; server stopped. Stale docs flagged, not
+  fixed by the worker: apps/web/README.md and
+  tests/README.md still describe gap 10 as live — gate
+  unit to update. Heatmap table path (Marked / Not
+  marked cells) unproven against real session data —
+  needs seeded sessions. Merged fast-forward `03a676f`,
+  worktree pruned. U2 (item 3) and U3 (item 1) still
+  running, branched from c60899a — expect merge commits
+  or a resolver on landing since main has moved.
+- 2026-12-08 ~11:19 IST: Fix-up U3 BACK NAVIGATION
+  LANDED + VERIFIED + MERGED. Worker commit `490e671`
+  (3 files, +150/−44: dashboard_page.dart,
+  phase6_gate_test.dart, bento_live_test.dart). Root
+  cause: Home tiles used `context.go(destination)`, which
+  rebuilds the stack as tab root + detail, so pop landed
+  on the tab root. Fix is one behavior line: `onNavigate`
+  is now `unawaited(context.push(destination))` — push
+  keeps Home underneath, so back returns to Home for all
+  7 parent tiles. Trip detail keeps its top-level route;
+  the choice was explicit back action via push, NOT
+  moving it inside the shell (moving it would have
+  forced it under one tab's branch and put a bottom bar
+  on a full-screen page). Tests: all 7 tiles assert tap →
+  detail → back → Home; trip test that measured
+  `canPop()` false now asserts `canPop()` true + back
+  arrow → Home; in-tab group asserts a `go`-originated
+  result detail still pops to Results and a Fees-list
+  invoice still pops to the Fees list. Worker
+  verification: analyze clean, full mobile suite **255
+  pass / 5 skipped** (+5 new tests). Coordinator
+  spot-verified on merged main: analyze clean, **255/5**.
+  Behavior note (not a defect, gate unit to assess): a
+  pushed detail leaves the go_router location at `/home`
+  (imperative pushes are not reflected in the URL);
+  detail assertions use the page on screen, not the
+  location. Merged as `e607b17` (merge commit — main had
+  moved with U5), worktree pruned. U4 (item 2, invoice
+  deep link) spawns next; U2 (item 3) still running.
+- 2026-12-08 ~11:32 IST: Fix-up U4 INVOICE DEEP LINK
+  LANDED + MERGED. Worker commit `1f9aa36` (7 files,
+  +83/−24: deep_links.dart, app_router.dart
+  locationForDeepLink only, App.tsx redirect only,
+  deep_links_step_up_test.dart, app_router_test.dart,
+  phase6_gate_test.dart, phase6-gate.spec.ts).
+  `DeepLink.parse` gains an `invoiceDetail` kind handling
+  both `finance/invoices/:id` and `fees/invoices/:id`
+  (custom scheme + https app links; id taken from
+  segments[2] when segments[1] == 'invoices'; bare
+  `finance` stays unknown → /home, `fees/invoices`
+  without an id still resolves to the fees tab).
+  `locationForDeepLink` maps it to `/fees/invoices/:id`.
+  Web `/fees/invoices/:id` now redirects to
+  `/finance/invoices/:id` via a `FeesInvoiceRedirect`
+  wrapper reading the id with `useParams`. Seeded id
+  verified against live scratch_web (INV-000001 =
+  6834db72-..., INV-000002 = 7a5d2b7f-...); no record
+  invented. The skipped gate 9.7 test is un-skipped on
+  both surfaces (Flutter phase6_gate_test + Playwright
+  phase6-gate.spec.ts:244). Worker verification: analyze
+  clean, mobile suite **259 pass / 4 skipped** (+3 new
+  tests, 9.7 un-skipped); web build green (1.77s); full
+  Playwright **58 passed / 0 skipped** (baseline 57/1).
+  Coordinator spot-verified on merged main: analyze
+  clean, mobile suite **259 pass / 4 skipped**; web build
+  + gate spec spot-check still to run (final gate unit).
+  Merged as `31f1563` (merge commit — main had moved
+  with the TRACK commit), worktree pruned. U2 (item 3)
+  still running; no other fix-up unit remains except the
+  final gate unit.
+- 2026-12-08 ~11:40 IST: Fix-up U2 PARENT SCOPE LANDED +
+  MERGED. Worker commit `5898867` (14 files, +873/−34:
+  identity roles.go (`MembershipIsOwnScoped`), students
+  service/guardians (`VisibleStudentIDs`), attendance /
+  assessment / finance services (narrowing via
+  `WithStudentScope`), main.go wiring, 4 new tests).
+  NO new table, NO new migration: the linkage already
+  existed from migration 0005 (`guardians.user_id` +
+  `guardian_relationships` + `students.user_id`); the
+  Phase 5 limit was two missing enforcements, now added.
+  Newly scoped: students (unlinked-parent fallback
+  returned "not narrowed" — fixed to fail closed),
+  attendance Summary, assessment ReportCards/Transcript,
+  all parent-reachable finance reads (invoices,
+  instalments, payments, receipts, concessions,
+  scholarships, waivers); lists return only linked
+  children, direct reads 404 never 403. Already scoped,
+  verified by reading: notifications inbox (user_id),
+  conversations (membership JOIN). Worker verification:
+  UTC 368/0/0, no-DB 141/0/227, IST 367/1 (the 1 fail is
+  the known `TestWSReadEventBroadcast` timing flake, 10/10
+  isolated); live smoke proved parentA 200 on linked
+  child1 and 404 on child2's student/attendance/invoice/
+  report-cards. No preset/permission changed, no contract
+  change. Flagged follow-ups (not built): transport
+  assignments/routes + timetable reads not own-scoped
+  (parent preset holds no such permission, so 403 today;
+  a custom role granting them would read tenant-wide);
+  finance refunds/ledger/balances/overdue rely on the
+  preset lacking them; the WS flake deserves a look by
+  its owner. Merged as `0d191a5` (merge commit), worktree
+  pruned.
+- 2026-12-08 ~11:41 IST: **12th VM replacement hit
+  mid-verification (uptime 3 min, minutes after U2
+  finished).** PostgreSQL + every test DB gone again.
+  Coordinator re-provisioned directly (no worker) + rebuilt
+  `scratch_web` (see POSTGRES_SETUP.md 12th note):
+  `dpkg -i` 8 debs, cluster start, scratch_test +
+  scratch_verify recreated; seed-web-tmp seeder via the
+  repo's own identity calls (deleted after); admin explicit
+  94-permission grant; parent id swapped to the value the
+  seed script hard-codes; seed-smoke-data.mjs recreated
+  SMK-0001 (`0136bb41-...`) + INV-000001 (`35d9a21e-...`)
+  / INV-000002 (`43330e85-...`); `helpers.ts` updated to
+  the new ids. Note: the `web_smoke` role password is reset
+  on each re-provision (test-only, not recorded in the
+  repo) — reset it and use the new value in the backend
+  `DATABASE_URL` next time.
+- 2026-12-08 ~12:05 IST: **Fix-up gate unit complete —
+  coordinator's own verification on merged main
+  (`0d191a5` + helpers.ts seed ids). Go 368/0/0 under BOTH
+  TZs, 141/0/227 without DB, gofmt clean, vet pass;
+  Flutter mobile analyze clean 259/4, explorations analyze
+  clean 121/121; web build green; Playwright 58 passed /
+  0 skipped; tokens check.py PASS; live smoke 200 / 18
+  modules / 401 / 401; the 4 new parent-scope tests pass
+  by name. `docs/qa/PHASE6_GATE.md` follow-up section
+  added; `tests/README.md` gap-10 + seed ids updated;
+  POSTGRES_SETUP.md 12th note added. FIX-UP GATE VERDICT:
+  PARTIAL, not MET — items 1, 5, 7 MET; item 10 stays
+  PARTIAL (teacher dashboard renders its KPI row, but My
+  classes today + timetable blocked on backend gap 3,
+  heatmap table path unproven, per-screen states not
+  exhaustive). Remaining for MET: backend gap 3 decision,
+  seeded sessions for the heatmap table proof, exhaustive
+  per-screen states proof. Push + remote verification
+  next.**
 
 ## Phase 5 plan (units)
 

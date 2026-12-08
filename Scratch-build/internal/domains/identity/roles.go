@@ -150,3 +150,24 @@ func HasPermission(m Membership, permission string) bool {
 	}
 	return false
 }
+
+// MembershipIsOwnScoped reports whether the membership is an
+// own-scope membership: every role assignment is a parent or
+// student preset, so the holder may see only their own record
+// and their linked children. A membership holding any other
+// role (teacher, accountant, administrator, or a custom role)
+// is staff-scoped: the owning domain reads tenant-wide, as
+// today. A membership with no roles is not own-scoped.
+func MembershipIsOwnScoped(m Membership) bool {
+	if len(m.Roles) == 0 {
+		return false
+	}
+	for _, a := range m.Roles {
+		switch normalizeRole(a.Role) {
+		case "parent", "student":
+		default:
+			return false
+		}
+	}
+	return true
+}

@@ -8,6 +8,10 @@
 /// - `schoolapp://chat/<conversationId>` — one conversation
 /// - `schoolapp://timetable`, `schoolapp://attendance`,
 ///   `schoolapp://results`, `schoolapp://fees`, `schoolapp://profile`
+/// - `schoolapp://finance/invoices/<id>` and
+///   `schoolapp://fees/invoices/<id>` — one invoice
+///   (the web nouns are `finance/invoices`, the mobile route is
+///   `/fees/invoices/:invoiceId`; both carry the same id)
 ///
 /// The router parses a raw link into a [DeepLink] the app shell can
 /// navigate to. Unknown links resolve to [DeepLink.unknown] and the
@@ -23,6 +27,7 @@ enum DeepLinkKind {
   attendance,
   results,
   fees,
+  invoiceDetail,
   profile,
   home,
   unknown,
@@ -49,7 +54,17 @@ class DeepLink {
     if (segments.isEmpty) return const DeepLink(kind: DeepLinkKind.home);
     final first = segments.first;
     final id = segments.length > 1 ? segments[1] : null;
+    // Invoice links carry the id in a third segment
+    // (`finance/invoices/:id`, `fees/invoices/:id`), while the
+    // two-segment links above carry it in the second.
+    final invoiceId = segments.length > 2 && segments[1] == 'invoices'
+        ? segments[2]
+        : null;
     switch (first) {
+      case 'finance':
+        return invoiceId == null
+            ? const DeepLink(kind: DeepLinkKind.unknown)
+            : DeepLink(kind: DeepLinkKind.invoiceDetail, id: invoiceId);
       case 'notifications':
         return id == null
             ? const DeepLink(kind: DeepLinkKind.notifications)
@@ -65,7 +80,9 @@ class DeepLink {
       case 'results':
         return const DeepLink(kind: DeepLinkKind.results);
       case 'fees':
-        return const DeepLink(kind: DeepLinkKind.fees);
+        return invoiceId == null
+            ? const DeepLink(kind: DeepLinkKind.fees)
+            : DeepLink(kind: DeepLinkKind.invoiceDetail, id: invoiceId);
       case 'profile':
         return const DeepLink(kind: DeepLinkKind.profile);
       default:

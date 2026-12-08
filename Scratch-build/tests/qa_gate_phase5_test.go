@@ -167,7 +167,7 @@ func newP5Env(t *testing.T) *p5Env {
 	}
 	ident := identity.NewService(db)
 	stuSvc := students.NewService(db)
-	attSvc := attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool()))
+	attSvc := attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())).WithStudentScope(stuSvc)
 	commSvc := communication.NewService(db, ident)
 	notifSvc := notifications.NewService(db, ident)
 	// Production wiring from cmd/server/main.go: identity asks
@@ -186,12 +186,12 @@ func newP5Env(t *testing.T) *p5Env {
 	reg.Register(academics.ModuleWithService(academics.NewService(db.Pool(), ident)))
 	reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()), ident))
 	reg.Register(attendance.ModuleWithService(attSvc, ident))
-	reg.Register(assessment.ModuleWithService(assessment.NewService(db, ident)))
+	reg.Register(assessment.ModuleWithService(assessment.NewService(db, ident).WithStudentScope(stuSvc)))
 	reg.Register(hostel.ModuleWithService(hostel.NewService(db, ident)))
 	reg.Register(library.ModuleWithService(library.NewService(db, ident)))
 	reg.Register(transport.ModuleWithService(transport.NewService(db, ident)))
 	reg.Register(facilities.ModuleWithService(facilities.NewService(db, ident)))
-	reg.Register(finance.ModuleWithService(finance.NewService(db, ident)))
+	reg.Register(finance.ModuleWithService(finance.NewService(db, ident).WithStudentScope(stuSvc)))
 	reg.Register(analytics.ModuleWithService(analytics.NewService(db, ident)))
 	reg.Register(loganalyzer.ModuleWithService(loganalyzer.NewService(db, ident)))
 	reg.Register(communication.ModuleWithService(commSvc))
@@ -1592,6 +1592,25 @@ func TestPhase5RolePresetsCarryPhase5Permissions(t *testing.T) {
 	adminPreset := env.adminPresetA
 	studentID, yearID := env.mustStudentYear(t, admin)
 	head := env.mustFeeHead(t, admin, "TUITION")
+
+	// Own-scope narrowing: the parent preset reads only linked
+	// children, so link the preset parent to the seeded student
+	// before exercising the preset's finance reads. The reads
+	// below prove the preset carries the permission; the link
+	// proves the permission alone is not a tenant-wide grant.
+	parentID := env.users["p5-parent-preset-a@example.test"]
+	var guardianID string
+	if err := env.db.Pool().QueryRow(context.Background(),
+		`INSERT INTO guardians (tenant_id, user_id, first_name, last_name)
+		 VALUES ($1, $2, 'Parent', 'Preset') RETURNING id::text`,
+		env.tenantA, parentID).Scan(&guardianID); err != nil {
+		t.Fatalf("seed parent guardian: %v", err)
+	}
+	if _, err := env.db.Pool().Exec(context.Background(),
+		`INSERT INTO guardian_relationships (tenant_id, guardian_id, student_id, relationship_type)
+		 VALUES ($1, $2, $3, 'mother')`, env.tenantA, guardianID, studentID); err != nil {
+		t.Fatalf("seed parent link: %v", err)
+	}
 
 	// finance.fee.configure + finance.fee.read: the accountant
 	// preset creates a fee head; the auditor preset lists it

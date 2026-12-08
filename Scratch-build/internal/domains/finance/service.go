@@ -753,6 +753,16 @@ func (s *Service) ListInvoices(ctx context.Context, auth *identity.AuthContext, 
 	if academicYearID != "" && !validUUID(academicYearID) {
 		return InvoiceListResponse{}, errValidation("academic_year_id must be a valid UUID")
 	}
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return InvoiceListResponse{}, err
+	}
+	if narrowed && len(ids) == 0 {
+		return InvoiceListResponse{Data: []Invoice{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
+	if narrowed && studentID != "" && !containsID(ids, studentID) {
+		return InvoiceListResponse{Data: []Invoice{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
 	where := "WHERE tenant_id = $1"
 	args := []any{tenant}
 	if studentID != "" {
@@ -766,6 +776,10 @@ func (s *Service) ListInvoices(ctx context.Context, auth *identity.AuthContext, 
 	if academicYearID != "" {
 		args = append(args, academicYearID)
 		where += fmt.Sprintf(" AND academic_year_id = $%d", len(args))
+	}
+	if narrowed {
+		args = append(args, ids)
+		where += fmt.Sprintf(" AND student_id = ANY($%d)", len(args))
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
@@ -797,6 +811,8 @@ func (s *Service) ListInvoices(ctx context.Context, auth *identity.AuthContext, 
 }
 
 // GetInvoice reads one invoice of the session tenant, with its lines.
+// An own-scope caller (parent/student) asking for another family's
+// invoice gets 404, never the invoice.
 func (s *Service) GetInvoice(ctx context.Context, auth *identity.AuthContext, invoiceID string) (Invoice, error) {
 	tenant, err := requirePermission(auth, permInvoiceRead)
 	if err != nil {
@@ -812,6 +828,13 @@ func (s *Service) GetInvoice(ctx context.Context, auth *identity.AuthContext, in
 			return Invoice{}, errNotFound("Invoice")
 		}
 		return Invoice{}, err
+	}
+	visible, err := s.studentVisible(ctx, tenant, auth, r.StudentID)
+	if err != nil {
+		return Invoice{}, err
+	}
+	if !visible {
+		return Invoice{}, errNotFound("Invoice")
 	}
 	lines, err := loadInvoiceLines(ctx, s.db.Pool(), tenant, r.ID)
 	if err != nil {
@@ -973,7 +996,8 @@ func (s *Service) CreateInstalment(ctx context.Context, auth *identity.AuthConte
 }
 
 // ListInstalments lists the instalments of one invoice, in
-// sequence order.
+// sequence order. An own-scope caller (parent/student) asking
+// for another family's invoice gets 404, never the instalments.
 func (s *Service) ListInstalments(ctx context.Context, auth *identity.AuthContext, invoiceID string, page, pageSize int) (InstalmentListResponse, error) {
 	tenant, err := requirePermission(auth, permInvoiceRead)
 	if err != nil {
@@ -982,12 +1006,20 @@ func (s *Service) ListInstalments(ctx context.Context, auth *identity.AuthContex
 	if !validUUID(invoiceID) {
 		return InstalmentListResponse{}, errValidation("invoiceId is not a valid UUID")
 	}
-	ok, err := existsRow(ctx, s.db.Pool(),
-		`SELECT count(*) FROM finance_invoices WHERE tenant_id = $1 AND id = $2`, tenant, invoiceID)
+	var invStudentID string
+	err = s.db.Pool().QueryRow(ctx,
+		`SELECT student_id::text FROM finance_invoices WHERE tenant_id = $1 AND id = $2`, tenant, invoiceID).Scan(&invStudentID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return InstalmentListResponse{}, errNotFound("Invoice")
+		}
+		return InstalmentListResponse{}, err
+	}
+	visible, err := s.studentVisible(ctx, tenant, auth, invStudentID)
 	if err != nil {
 		return InstalmentListResponse{}, err
 	}
-	if !ok {
+	if !visible {
 		return InstalmentListResponse{}, errNotFound("Invoice")
 	}
 	var total int
@@ -1030,6 +1062,13 @@ func (s *Service) GetInstalment(ctx context.Context, auth *identity.AuthContext,
 			return Instalment{}, errNotFound("Instalment")
 		}
 		return Instalment{}, err
+	}
+	visible, err := s.studentVisible(ctx, tenant, auth, in.StudentID)
+	if err != nil {
+		return Instalment{}, err
+	}
+	if !visible {
+		return Instalment{}, errNotFound("Instalment")
 	}
 	return in, nil
 }

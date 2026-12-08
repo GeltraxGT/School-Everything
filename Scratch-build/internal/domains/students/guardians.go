@@ -247,10 +247,15 @@ func (s *Service) CreateGuardian(ctx context.Context, auth *identity.AuthContext
 // may see, and whether the caller is narrowed at all. A caller
 // with students.record.manage is unrestricted. A caller who is a
 // guardian sees their own profile; a caller who is a student sees
-// the guardians of their own record. Other readers with
-// students.record.read read tenant-wide.
+// the guardians of their own record. A parent or student caller
+// is narrowed even when that set is empty: an own-scope caller
+// with no linked profile sees nothing, never the whole tenant.
+// Other readers with students.record.read read tenant-wide.
 func (s *Service) visibleGuardianIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error) {
 	if canManage(auth) {
+		return nil, false, nil
+	}
+	if auth == nil || auth.ActiveMembership == nil || !identity.MembershipIsOwnScoped(*auth.ActiveMembership) {
 		return nil, false, nil
 	}
 	ids := map[string]bool{}
@@ -290,9 +295,6 @@ func (s *Service) visibleGuardianIDs(ctx context.Context, tenant string, auth *i
 	rows.Close()
 	if err := rows.Err(); err != nil {
 		return nil, false, err
-	}
-	if len(ids) == 0 {
-		return nil, false, nil
 	}
 	out := make([]string, 0, len(ids))
 	for id := range ids {

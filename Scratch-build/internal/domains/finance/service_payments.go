@@ -155,6 +155,16 @@ func (s *Service) ListConcessions(ctx context.Context, auth *identity.AuthContex
 	if studentID != "" && !validUUID(studentID) {
 		return ConcessionListResponse{}, errValidation("student_id must be a valid UUID")
 	}
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return ConcessionListResponse{}, err
+	}
+	if narrowed && len(ids) == 0 {
+		return ConcessionListResponse{Data: []Concession{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
+	if narrowed && studentID != "" && !containsID(ids, studentID) {
+		return ConcessionListResponse{Data: []Concession{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
 	where := "WHERE tenant_id = $1"
 	args := []any{tenant}
 	if studentID != "" {
@@ -164,6 +174,10 @@ func (s *Service) ListConcessions(ctx context.Context, auth *identity.AuthContex
 	if status != "" {
 		args = append(args, status)
 		where += fmt.Sprintf(" AND status = $%d", len(args))
+	}
+	if narrowed {
+		args = append(args, ids)
+		where += fmt.Sprintf(" AND student_id = ANY($%d)", len(args))
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
@@ -206,6 +220,13 @@ func (s *Service) GetConcession(ctx context.Context, auth *identity.AuthContext,
 			return Concession{}, errNotFound("Concession")
 		}
 		return Concession{}, err
+	}
+	visible, err := s.studentVisible(ctx, tenant, auth, c.StudentID)
+	if err != nil {
+		return Concession{}, err
+	}
+	if !visible {
+		return Concession{}, errNotFound("Concession")
 	}
 	return c, nil
 }
@@ -352,6 +373,16 @@ func (s *Service) ListScholarships(ctx context.Context, auth *identity.AuthConte
 	if studentID != "" && !validUUID(studentID) {
 		return ScholarshipListResponse{}, errValidation("student_id must be a valid UUID")
 	}
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return ScholarshipListResponse{}, err
+	}
+	if narrowed && len(ids) == 0 {
+		return ScholarshipListResponse{Data: []Scholarship{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
+	if narrowed && studentID != "" && !containsID(ids, studentID) {
+		return ScholarshipListResponse{Data: []Scholarship{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
 	where := "WHERE tenant_id = $1"
 	args := []any{tenant}
 	if studentID != "" {
@@ -361,6 +392,10 @@ func (s *Service) ListScholarships(ctx context.Context, auth *identity.AuthConte
 	if status != "" {
 		args = append(args, status)
 		where += fmt.Sprintf(" AND status = $%d", len(args))
+	}
+	if narrowed {
+		args = append(args, ids)
+		where += fmt.Sprintf(" AND student_id = ANY($%d)", len(args))
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
@@ -403,6 +438,13 @@ func (s *Service) GetScholarship(ctx context.Context, auth *identity.AuthContext
 			return Scholarship{}, errNotFound("Scholarship")
 		}
 		return Scholarship{}, err
+	}
+	visible, err := s.studentVisible(ctx, tenant, auth, sc.StudentID)
+	if err != nil {
+		return Scholarship{}, err
+	}
+	if !visible {
+		return Scholarship{}, errNotFound("Scholarship")
 	}
 	return sc, nil
 }
@@ -704,7 +746,21 @@ func (s *Service) ListPayments(ctx context.Context, auth *identity.AuthContext, 
 	if err != nil {
 		return PaymentListResponse{}, err
 	}
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return PaymentListResponse{}, err
+	}
+	if narrowed && len(ids) == 0 {
+		return PaymentListResponse{Data: []Payment{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
+	if narrowed && studentID != "" && !containsID(ids, studentID) {
+		return PaymentListResponse{Data: []Payment{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
 	where, args := paymentFilter(tenant, invoiceID, studentID, status)
+	if narrowed {
+		args = append(args, ids)
+		where += fmt.Sprintf(" AND student_id = ANY($%d)", len(args))
+	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
 		`SELECT count(*) FROM finance_payments `+where, args...).Scan(&total); err != nil {
@@ -765,6 +821,13 @@ func (s *Service) GetPayment(ctx context.Context, auth *identity.AuthContext, pa
 		}
 		return Payment{}, err
 	}
+	visible, err := s.studentVisible(ctx, tenant, auth, p.StudentID)
+	if err != nil {
+		return Payment{}, err
+	}
+	if !visible {
+		return Payment{}, errNotFound("Payment")
+	}
 	return p, nil
 }
 
@@ -773,6 +836,16 @@ func (s *Service) ListReceipts(ctx context.Context, auth *identity.AuthContext, 
 	tenant, err := requirePermission(auth, permPaymentRead)
 	if err != nil {
 		return ReceiptListResponse{}, err
+	}
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return ReceiptListResponse{}, err
+	}
+	if narrowed && len(ids) == 0 {
+		return ReceiptListResponse{Data: []Receipt{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
+	if narrowed && studentID != "" && !containsID(ids, studentID) {
+		return ReceiptListResponse{Data: []Receipt{}, Pagination: paginate(page, pageSize, 0)}, nil
 	}
 	where := "WHERE tenant_id = $1"
 	args := []any{tenant}
@@ -783,6 +856,10 @@ func (s *Service) ListReceipts(ctx context.Context, auth *identity.AuthContext, 
 	if studentID != "" {
 		args = append(args, studentID)
 		where += fmt.Sprintf(" AND student_id = $%d", len(args))
+	}
+	if narrowed {
+		args = append(args, ids)
+		where += fmt.Sprintf(" AND student_id = ANY($%d)", len(args))
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
@@ -838,6 +915,13 @@ func (s *Service) GetReceipt(ctx context.Context, auth *identity.AuthContext, re
 		return Receipt{}, err
 	}
 	r.Amount = MinorToMajor(minor)
+	visible, err := s.studentVisible(ctx, tenant, auth, r.StudentID)
+	if err != nil {
+		return Receipt{}, err
+	}
+	if !visible {
+		return Receipt{}, errNotFound("Receipt")
+	}
 	return r, nil
 }
 
@@ -1264,6 +1348,16 @@ func (s *Service) ListWaivers(ctx context.Context, auth *identity.AuthContext, p
 	if err != nil {
 		return WaiverListResponse{}, err
 	}
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return WaiverListResponse{}, err
+	}
+	if narrowed && len(ids) == 0 {
+		return WaiverListResponse{Data: []Waiver{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
+	if narrowed && studentID != "" && !containsID(ids, studentID) {
+		return WaiverListResponse{Data: []Waiver{}, Pagination: paginate(page, pageSize, 0)}, nil
+	}
 	where := "WHERE tenant_id = $1"
 	args := []any{tenant}
 	if studentID != "" {
@@ -1273,6 +1367,10 @@ func (s *Service) ListWaivers(ctx context.Context, auth *identity.AuthContext, p
 	if status != "" {
 		args = append(args, status)
 		where += fmt.Sprintf(" AND status = $%d", len(args))
+	}
+	if narrowed {
+		args = append(args, ids)
+		where += fmt.Sprintf(" AND student_id = ANY($%d)", len(args))
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
@@ -1315,6 +1413,13 @@ func (s *Service) GetWaiver(ctx context.Context, auth *identity.AuthContext, wai
 			return Waiver{}, errNotFound("Waiver")
 		}
 		return Waiver{}, err
+	}
+	visible, err := s.studentVisible(ctx, tenant, auth, w.StudentID)
+	if err != nil {
+		return Waiver{}, err
+	}
+	if !visible {
+		return Waiver{}, errNotFound("Waiver")
 	}
 	return w, nil
 }

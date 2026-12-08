@@ -133,3 +133,95 @@ edited or deleted. Deletion still needs the user's explicit word.
   (shell, mobile deep links, web redirects, backend permission
   presets and endpoints); the coordinator's own verification and
   the overall gate verdict.
+
+## Follow-up — fix-up of the 4 open items (2026-12-08)
+
+User-approved 2026-12-08 10:29 IST ("Fix the 4 open items now").
+Scope was exactly the 4 open §9 items: (1) back navigation,
+(7) invoice deep link, (5) backend parent-scope narrowing,
+(10) teacher dashboard. The 9 U6 backend gaps and the missing
+endpoints stayed out of scope unless one blocked an item, in
+which case the fix-up reports it and does not build it.
+
+Units (all landed on main; coordinator-owned verification below,
+not worker claims): U1 pilot — PostgreSQL re-provision after the
+11th VM replacement + baseline re-verify (commit `8d6df74`);
+U1b — `helpers.ts` seed ids after the `scratch_web` re-seed
+(commit `1b33829`); U2 item 3 — backend parent scope (commit
+`5898867`, merged `0d191a5`); U3 item 1 — back navigation
+(commit `490e671`, merged `e607b17`); U5 item 4 — teacher
+dashboard (commit `03a676f`); U4 item 2 — invoice deep link
+(commit `1f9aa36`, merged `31f1563`). A 12th VM replacement
+hit mid-verification (~11:41 IST, uptime 3 min); the coordinator
+re-provisioned PostgreSQL directly and rebuilt `scratch_web`
+again (see `docs/database/POSTGRES_SETUP.md`, 12th note), and
+`helpers.ts` was updated to the new seed ids
+(`0136bb41-...` / `35d9a21e-...`) as part of this gate unit.
+
+### New verdicts
+
+| # | Brief §9 item | Verdict | Evidence |
+|---|---|---|---|
+| 1 | From Home, every tile reaches its detail screen in 1 tap, and back returns to Home | MET | `flutter test` 259 pass / 4 skipped on merged main. All 7 parent tiles assert tap → detail → back → Home. Root cause was `context.go(destination)` in the tile handler, which rebuilds the stack as tab root + detail; the fix is one behavior line, `context.push(destination)`, keeping Home underneath. The trip detail keeps its top-level route and gains its back via push, not a move inside the shell. In-tab back still returns to the tab root (proven). Behavior note, not a defect: a pushed detail leaves the go_router location at `/home` (imperative pushes are not reflected in the URL); detail assertions use the page on screen. Headless widget tests only. |
+| 5 | A parent session never renders school-wide or other-class figures | MET | Go 368/0/0 (both TZs). The linkage already existed (migration 0005: `guardians.user_id` + `guardian_relationships` + `students.user_id`); the fix adds the two missing enforcements: `identity.MembershipIsOwnScoped` (a membership is own-scoped only when every role normalizes to `parent` or `student`) and a published `students.VisibleStudentIDs` interface consumed via `WithStudentScope` by attendance, assessment and finance. 4 new tests pass (`TestUnlinkedParentSeesNothing`, `TestParentAttendanceSummaryNarrowing`, `TestParentReportCardsNarrowing`, `TestParentFinanceNarrowing`); cross-family reads return 404, never 403; lists return only linked children; an unlinked parent sees nothing (fail closed). Conversations/inbox were already membership/user scoped. Limits, honestly: transport assignments/routes and timetable reads were NOT own-scoped — a parent preset holds no `transport.*` / `academics.*` permission, so the API refuses those reads with 403 today, but a future custom role granting them would read tenant-wide. Finance refunds/ledger/balances/overdue likewise rely on the parent preset lacking those permissions. Custom guardian-like roles need a permission-level marker, not a role-name check. No RLS change; own-scope is service-layer. |
+| 7 | Deep link `/finance/invoices/INV-2026-0114` opens the same invoice on iOS, Android and web | MET | Flutter 259/4; Playwright 58 passed / 0 skipped. `DeepLink.parse` gains an `invoiceDetail` kind for both `finance/invoices/:id` and `fees/invoices/:id` (custom scheme + https app links; id from `segments[2]`); `locationForDeepLink` maps it to `/fees/invoices/:id`. Web `/fees/invoices/:id` now redirects to `/finance/invoices/:id` preserving the id (`FeesInvoiceRedirect` + `useParams`). The skipped gate 9.7 test is un-skipped on both surfaces and green. The literal `INV-2026-0114` still has no live record; the tests use the real seeded `INV-000001` (`35d9a21e-...`). No real-device check exists; the mobile half is proven by unit/router tests only. |
+| 10 | Every screen has loading, empty, error and offline states | PARTIAL | Playwright 58/0. The teacher dashboard renders its KPI row (gap 10 fixed at UI level): Attendance unmarked (attendance sessions), Marks due (`marks_open` assessments), Messages (inbox) — each with a live value and a drill-down; today's timetable and heatmap sections present; the generic error state is load-failure-only (retry + correlation ID); loading skeleton, empty and API-offline states proven in the spec. PARTIAL because: My classes today stays a dash naming the missing permission and the timetable section shows the permission error — the timetable list still 403s for teachers on backend gap 3 (`academics.timetable.manage`), which was out of scope and is NOT fixed here; the heatmap table path (Marked / Not marked cells) is unproven against real session data (zero sessions seeded); and "every screen" was not exhaustively proven — mobile `ScreenStates` were not covered in this unit and web per-screen coverage is the teacher dashboard plus the destinations' empty states. Contrast remains token-level only (`check.py` PASS: worst light 5.21:1, dark 5.68:1, high-contrast 6.26:1). |
+
+Items 2 (no mock labels), 3 (≤5 tabs), 4 (web SideNav permitted
+items), 6 (no duplicated value on Home), 8 (contrast, tokens),
+9 (dynamic type 200%, Home) keep their part-2 verdicts; nothing
+in the fix-up changed them, and the suites covering them are
+green on merged main.
+
+### Overall gate verdict: PARTIAL, not MET
+
+Three of the four open items are MET (1, 5, 7). Item 10 stays
+PARTIAL: the teacher dashboard is no longer a generic error
+state, but My classes today + the timetable section are blocked
+on backend gap 3, the heatmap table path is unproven, and
+per-screen states are not exhaustively proven. For a MET gate
+the remaining work is: (a) backend gap 3 — grant the teacher
+preset a timetable read (a backend preset decision, out of
+scope here); (b) seed attendance sessions and prove the
+heatmap table path; (c) an exhaustive per-screen
+loading/empty/error/offline proof (mobile `ScreenStates` +
+remaining web screens).
+
+### Coordinator verification numbers (merged main `0d191a5` + `helpers.ts` seed ids)
+
+- Go: `gofmt -l .` clean, `go vet ./...` pass.
+- Go with a real DB (fresh `scratch_verify`): **368 pass / 0
+  fail / 0 skip under `TZ=Asia/Kolkata`, 368 / 0 / 0 under
+  `TZ=UTC`** (`go test -count=1 -p 1 -v ./...`). The known
+  `TestWSReadEventBroadcast` timing flake did not appear in
+  either run.
+- Go without `TEST_DATABASE_URL`: **141 pass / 227 skip /
+  0 fail** (the +4 skips are U2's 4 new DB tests).
+- The 4 new parent-scope tests pass by name in the IST run.
+- Flutter mobile: `flutter analyze` no issues;
+  `flutter test` **259 pass / 4 skipped**.
+- Flutter explorations (archive-marked, untouched):
+  `flutter analyze` no issues; `flutter test` **121/121**.
+- Web: `npm run build` green.
+- Playwright (headless shell 1248, live Go backend on :8080
+  against rebuilt `scratch_web`): **58 passed, 0 skipped**.
+- Tokens: `check.py` PASS.
+- Live smoke on a built binary from the module root (:18099
+  `/health/ready` 200, db ready, 18 modules; unauthenticated
+  finance invoices 401; unauthenticated WS 401).
+
+### Done / In progress / Left (fix-up close)
+
+- Done: all 4 items worked; 3 MET (1, 5, 7), 1 PARTIAL (10);
+  `helpers.ts` seed ids updated for the rebuilt `scratch_web`;
+  `tests/README.md` gap-10 text + seed ids updated;
+  `POSTGRES_SETUP.md` 12th re-provision note; this follow-up
+  section; full verification numbers above.
+- In progress: none. No workers running.
+- Left: backend gap 3 (teacher timetable read) as the blocker
+  for item 10's last KPI; heatmap table proof with seeded
+  sessions; exhaustive per-screen states proof; the 9 U6
+  backend gaps (incl. `/institution/config` open to all
+  authenticated users) and the missing endpoints (live
+  trip/position, rooms list, report-card by id) remain
+  out of scope, as before.

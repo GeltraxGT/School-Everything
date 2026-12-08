@@ -40,9 +40,10 @@ const (
 
 // Service owns assessment persistence and rules.
 type Service struct {
-	db     *database.DB
-	outbox *database.PostgresOutbox
-	auth   *identity.Service
+	db           *database.DB
+	outbox       *database.PostgresOutbox
+	auth         *identity.Service
+	studentScope StudentScope
 }
 
 // NewService returns a Service bound to db. auth resolves sessions
@@ -50,6 +51,54 @@ type Service struct {
 // migrations applied.
 func NewService(db *database.DB, auth *identity.Service) *Service {
 	return &Service{db: db, outbox: database.NewPostgresOutbox(db), auth: auth}
+}
+
+// StudentScope is the students-domain interface this module
+// consumes to narrow own-scope (parent/student) callers to their
+// linked children. It is optional: with no scope wired,
+// own-scope callers see nothing (fail closed) and staff readers
+// are unaffected. The *students.Service satisfies it.
+type StudentScope interface {
+	VisibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error)
+}
+
+// WithStudentScope wires the students-domain scope used to narrow
+// parent and student callers to their linked children.
+func (s *Service) WithStudentScope(sc StudentScope) *Service {
+	s.studentScope = sc
+	return s
+}
+
+// visibleStudentIDs returns the student ids the caller may see,
+// and whether the caller is narrowed at all. Unrestricted
+// callers see everything; narrowed callers see only the ids
+// returned, and an empty set means they see nothing.
+func (s *Service) visibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error) {
+	if s.studentScope != nil {
+		return s.studentScope.VisibleStudentIDs(ctx, tenant, auth)
+	}
+	if auth != nil && auth.ActiveMembership != nil && identity.MembershipIsOwnScoped(*auth.ActiveMembership) {
+		return []string{}, true, nil
+	}
+	return nil, false, nil
+}
+
+// studentVisible reports whether a narrowed caller may see this
+// student id. Unrestricted callers see everything.
+func (s *Service) studentVisible(ctx context.Context, tenant string, auth *identity.AuthContext, studentID string) (bool, error) {
+	ids, narrowed, err := s.visibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return false, err
+	}
+	if !narrowed {
+		return true, nil
+	}
+	for _, id := range ids {
+		if id == studentID {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // Auth exposes the identity service the handlers authenticate with.
@@ -1277,6 +1326,13 @@ func (s *Service) ReportCards(ctx context.Context, auth *identity.AuthContext, s
 	if !validUUID(studentID) || !validUUID(termID) {
 		return ReportCardListResponse{}, errAssessment("assessment.validation_failed", 400, "student_id and term_id are required and must be valid UUIDs")
 	}
+	visible, err := s.studentVisible(ctx, tenant, auth, studentID)
+	if err != nil {
+		return ReportCardListResponse{}, err
+	}
+	if !visible {
+		return ReportCardListResponse{}, errAssessment("assessment.not_found", 404, "Student was not found.")
+	}
 	marks, assessments, err := s.publishedMarksForStudent(ctx, tenant, studentID, &termID)
 	if err != nil {
 		return ReportCardListResponse{}, err
@@ -1397,10 +1453,10 @@ func (s *Service) competitionRank(ctx context.Context, tenant, structureID, term
 // and an assessment without a scheme counts because no year can
 // be attributed to it. This is a documented limitation until the
 // institution academic-calendar tables exist (no terms or
-// academic-year table in this branch yet). No students table
-// exists in this branch either, so an unknown student id returns
-// an empty transcript rather than a 404; the students domain
-// adds the existence check when it lands.
+// academic-year table in this branch yet). An own-scope caller
+// (parent/student) asking for another family's child gets 404;
+// other callers still get an empty transcript for an unknown
+// student id.
 func (s *Service) Transcript(ctx context.Context, auth *identity.AuthContext, studentID, academicYearID string) (*Transcript, error) {
 	tenant, err := requirePermission(auth, permStudentRecordRead)
 	if err != nil {
@@ -1411,6 +1467,13 @@ func (s *Service) Transcript(ctx context.Context, auth *identity.AuthContext, st
 	}
 	if !validUUID(academicYearID) {
 		return nil, errAssessment("assessment.validation_failed", 400, "academic_year_id is required and must be a valid UUID")
+	}
+	visible, err := s.studentVisible(ctx, tenant, auth, studentID)
+	if err != nil {
+		return nil, err
+	}
+	if !visible {
+		return nil, errAssessment("assessment.not_found", 404, "Student was not found.")
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT m.assessment_id::text, a.subject_id::text, a.title, a.max_marks,

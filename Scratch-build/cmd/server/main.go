@@ -77,12 +77,13 @@ func main() {
 		identitySvc := identity.NewService(db)
 		reg.Register(identity.ModuleWithService(identitySvc))
 		reg.Register(institution.ModuleWithService(institution.NewService(db, identitySvc)))
-		reg.Register(students.ModuleWithService(students.NewService(db), identitySvc))
+		studentsSvc := students.NewService(db)
+		reg.Register(students.ModuleWithService(studentsSvc, identitySvc))
 		reg.Register(admissions.ModuleWithService(admissions.NewService(db), identitySvc))
 		reg.Register(academics.ModuleWithService(academics.NewService(db.Pool(), identitySvc)))
 		reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()), identitySvc))
-		reg.Register(attendance.ModuleWithService(attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())), identitySvc))
-		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc)))
+		reg.Register(attendance.ModuleWithService(attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())).WithStudentScope(studentsSvc), identitySvc))
+		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc).WithStudentScope(studentsSvc)))
 		reg.Register(hostel.ModuleWithService(hostel.NewService(db, identitySvc)))
 		reg.Register(library.ModuleWithService(library.NewService(db, identitySvc)))
 		reg.Register(transport.ModuleWithService(transport.NewService(db, identitySvc)))
@@ -90,7 +91,7 @@ func main() {
 		// Phase 5: finance (fake payment adapter only — no real
 		// gateway credentials), analytics, and the audit/log
 		// analyzer product domain.
-		reg.Register(finance.ModuleWithService(finance.NewService(db, identitySvc)))
+		reg.Register(finance.ModuleWithService(finance.NewService(db, identitySvc).WithStudentScope(studentsSvc)))
 		reg.Register(analytics.ModuleWithService(analytics.NewService(db, identitySvc)))
 		reg.Register(loganalyzer.ModuleWithService(loganalyzer.NewService(db, identitySvc)))
 		commSvc := communication.NewService(db, identitySvc)

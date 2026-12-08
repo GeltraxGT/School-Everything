@@ -21,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/identity"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/students"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
 )
@@ -834,4 +835,117 @@ func mustAuth(t *testing.T, env *testEnv, c *client) *identity.AuthContext {
 		t.Fatalf("LoadSession for test client: %v", err)
 	}
 	return auth
+}
+
+// TestParentReportCardsNarrowing proves report cards and
+// transcripts are own-scoped: a parent reads only a linked
+// child's results, another family's child is 404, an unlinked
+// parent sees nothing, and staff still read any child.
+func TestParentReportCardsNarrowing(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.login(t, "admin-a@example.test")
+	teacher := env.login(t, "teacher-a@example.test")
+	coord := env.login(t, "coord-a@example.test")
+	ctx := context.Background()
+
+	studentsSvc := students.NewService(env.db)
+	env.svc.WithStudentScope(studentsSvc)
+
+	seedParent := func(email string) *identity.User {
+		ensureTenant(t, env.db, env.tenantA)
+		u, err := env.identity.CreateUser(ctx, email, "test-only-password", "Test User")
+		if err != nil {
+			t.Fatalf("seed user %s: %v", email, err)
+		}
+		roles := []identity.RoleAssignment{{Role: "parent", ScopeType: "tenant", ScopeID: env.tenantA, Permissions: []string{"students.record.read"}}}
+		if _, err := env.identity.CreateMembership(ctx, u.ID, env.tenantA, roles, u.ID); err != nil {
+			t.Fatalf("seed membership %s: %v", email, err)
+		}
+		return u
+	}
+	parent := seedParent("parent-a@example.test")
+	_ = seedParent("parent-none-a@example.test")
+
+	seedStudent := func() string {
+		id := uuidString()
+		if _, err := env.db.Pool().Exec(ctx,
+			`INSERT INTO students (id, tenant_id, admission_number, first_name, last_name,
+				date_of_birth, structure_id, academic_year_id)
+			 VALUES ($1, $2, $3, 'First', 'Last', '2010-05-01', $4, $5)`,
+			id, env.tenantA, "ADM-"+id[:8], env.structA, env.yearA); err != nil {
+			t.Fatalf("seed student %s: %v", id, err)
+		}
+		return id
+	}
+	child1 := seedStudent()
+	child2 := seedStudent()
+
+	// Link the parent to child1 only, seeding the guardian and
+	// relationship rows directly: the assessment env's admin
+	// holds no students.record.manage, so the students service
+	// would refuse the link call.
+	var guardianID string
+	if err := env.db.Pool().QueryRow(ctx,
+		`INSERT INTO guardians (tenant_id, user_id, first_name, last_name)
+		 VALUES ($1, $2, 'Parent', 'A') RETURNING id::text`,
+		env.tenantA, parent.ID).Scan(&guardianID); err != nil {
+		t.Fatalf("seed parent guardian: %v", err)
+	}
+	if _, err := env.db.Pool().Exec(ctx,
+		`INSERT INTO guardian_relationships (tenant_id, guardian_id, student_id, relationship_type)
+		 VALUES ($1, $2, $3, 'mother')`, env.tenantA, guardianID, child1); err != nil {
+		t.Fatalf("seed parent link: %v", err)
+	}
+
+	scheme := env.mustScheme(t, admin)
+	a := env.mustAssessment(t, teacher, scheme.ID)
+	env.enterMarks(t, teacher, a.ID, []map[string]any{
+		{"student_id": child1, "marks": 81},
+		{"student_id": child2, "marks": 65},
+	})
+	env.lifecycle(t, coord, a.ID)
+
+	parentClient := env.login(t, "parent-a@example.test")
+	unlinkedClient := env.login(t, "parent-none-a@example.test")
+
+	res := env.do(t, http.MethodGet,
+		"/api/v1/assessment/report-cards?student_id="+child1+"&term_id="+env.termA, nil, parentClient, false)
+	if res.Code != http.StatusOK {
+		t.Fatalf("parent reading linked child report card = %d, want 200: %s", res.Code, res.Body.String())
+	}
+	var cards ReportCardListResponse
+	_ = json.Unmarshal(res.Body.Bytes(), &cards)
+	if len(cards.Data) != 1 || len(cards.Data[0].Assessments) != 1 || cards.Data[0].OverallPercentage == nil || *cards.Data[0].OverallPercentage != 81 {
+		t.Fatalf("linked child report card = %+v, want 1 assessment at 81%%", cards.Data)
+	}
+	res = env.do(t, http.MethodGet,
+		"/api/v1/assessment/report-cards?student_id="+child2+"&term_id="+env.termA, nil, parentClient, false)
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("parent reading another family's report card = %d, want 404", res.Code)
+	}
+	res = env.do(t, http.MethodGet,
+		"/api/v1/assessment/transcripts/"+child1+"?academic_year_id="+env.yearA, nil, parentClient, false)
+	if res.Code != http.StatusOK {
+		t.Fatalf("parent reading linked child transcript = %d, want 200: %s", res.Code, res.Body.String())
+	}
+	var tr Transcript
+	_ = json.Unmarshal(res.Body.Bytes(), &tr)
+	if len(tr.Assessments) != 1 {
+		t.Fatalf("linked child transcript = %+v, want 1 assessment", tr.Assessments)
+	}
+	res = env.do(t, http.MethodGet,
+		"/api/v1/assessment/transcripts/"+child2+"?academic_year_id="+env.yearA, nil, parentClient, false)
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("parent reading another family's transcript = %d, want 404", res.Code)
+	}
+	res = env.do(t, http.MethodGet,
+		"/api/v1/assessment/report-cards?student_id="+child1+"&term_id="+env.termA, nil, unlinkedClient, false)
+	if res.Code != http.StatusNotFound {
+		t.Fatalf("unlinked parent reading a report card = %d, want 404", res.Code)
+	}
+	res = env.do(t, http.MethodGet,
+		"/api/v1/assessment/report-cards?student_id="+child2+"&term_id="+env.termA, nil, admin, false)
+	if res.Code != http.StatusOK {
+		t.Fatalf("admin reading a report card = %d, want 200: %s", res.Code, res.Body.String())
+	}
 }
