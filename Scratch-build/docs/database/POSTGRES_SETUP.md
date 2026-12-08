@@ -264,6 +264,70 @@ new value in the `DATABASE_URL` for the `:8080` backend.
 Deviation from the documented procedure: none in the install
 itself.
 
+**Re-provisioned again 2026-12-08 after a thirteenth VM
+replacement (~15:52 IST, uptime ~17 min).** The replacement again
+wiped the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and every test database (test
+data only, nothing real lost). The eight `.deb` files at
+`~/pgsql-binaries/debs/` survived, as did Go 1.24.0 at
+`~/go-dist/go` and the Flutter SDK at `~/flutter-sdk`. The
+gate10-U1 pilot re-provisioned in worktree
+`~/workspace/work-scratch-pg13` (branch `pg-reprovision13`,
+base local main `acd775a`, remote main `93513871`): re-ran
+`dpkg -i` on the eight files in the order listed below,
+`pg_ctlcluster 16 main start`, recreated the `scratch_test`
+role and database plus a fresh `scratch_verify` database, and
+re-verified the full fix-up baseline:
+`go test -count=1 -p 1 -v ./...` with `TEST_DATABASE_URL` set
+gives **368 pass, 0 fail, 0 skip** under `TZ=Asia/Kolkata`;
+under `TZ=UTC` the first run gave 367 pass / 1 fail
+(`TestPhase3TenantIsolationAllPaths`, `timed out waiting for
+matching event` at `qa_gate_phase3_test.go:998`, the same
+event-wait timing flake the fix-up recorded on that test),
+which passed in isolation (2.77s) and the full UTC re-run
+gives **368 pass, 0 fail, 0 skip**; without
+`TEST_DATABASE_URL` it gives 141 pass, 0 fail, 227 skip (the
+227 database tests skip `BLOCKED`, never counted as
+passing). `gofmt -l .` clean, `go vet ./...` pass.
+`flutter analyze` in `apps/mobile` gives no issues;
+`flutter test` gives **259 pass, 4 skipped, 0 fail**.
+`flutter analyze` in `apps/ui-explorations` gives no issues;
+`flutter test` gives **121 pass, 0 skipped, 0 fail**. Web
+`npm run build` green (853.23 kB JS, chunk-size warning as
+before; the worktree had no `node_modules`, so it symlinked
+the main checkout copy as U1b did, no installs). The known
+`TestWSReadEventBroadcast` flake did not appear in any Go
+run. `scratch_web` also had to be rebuilt again (role
+`web_smoke` + database + the six smoke users via a throwaway
+`cmd/seed-web-tmp` seeder using the repo's own
+`identity.CreateUser` / `CreateMembership` calls, deleted
+after the run; admin carries one explicit 94-permission grant
+— the union of the `perm*` constants and the
+`rolePermissions` map plus the inline
+`platform.tenant.create`, recomputed from the code at
+re-provision time; parent user id pinned to the value
+`seed-smoke-data.mjs` hard-codes,
+`15d49bc6-b499-4f64-ac5c-a2fb320e9675`, before its membership
+existed; display names restored incl. `Smoke Parent`).
+Seed data recreated student SMK-0001
+(`023008a1-...`) with invoices INV-000001 (`fb141a50-...`)
+and INV-000002 (`697816eb-...`); `helpers.ts` updated to the
+new ids (same 2-line change as U1b). Full Playwright after
+the rebuild: **58 passed, 0 skipped** (headless shell 1248).
+Live smoke on the built binary from the module root
+(`/health/ready` 200, db ready, 18 modules; unauthenticated
+`/api/v1/finance/invoices` 401, unauthenticated `/api/v1/ws`
+401) passes; the server was stopped afterwards. Note for the
+next re-provision: the `web_smoke` role password is reset each
+time (test-only value, not recorded in the repo); reset it
+with `ALTER ROLE web_smoke LOGIN PASSWORD '...'` and use the
+new value in the `DATABASE_URL` for the `:8080` backend.
+Deviation from the documented procedure: the `psql -v`
+variable form `PASSWORD :'pw'` did not interpolate inside
+the `su postgres -c` quoting and errored, so the role was
+created from a mode-600 temp SQL file owned by postgres and
+deleted right after; nothing else.
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in

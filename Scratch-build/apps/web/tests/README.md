@@ -58,9 +58,9 @@ install chromium` succeeds.
 ## Seeded data
 
 Academic year 2026-27, Grade 8, student Asha Smoke (`SMK-0001`,
-`0136bb41-dcce-55f2-f12a-285f47c0a1a2`), guardian Smoke Parent
+`023008a1-be3c-fa25-bb84-6b49d4a101f3`), guardian Smoke Parent
 linked to `parent@smoke.test`, invoices `INV-000001` (issued, due
-2027-01-15, `35d9a21e-896f-4263-a4e5-c884c69490d1`) and `INV-000002`
+2027-01-15, `fb141a50-2191-47d7-b427-3ab2597ad5d2`) and `INV-000002`
 (due 2026-06-15; stored status flips to `overdue` when the
 `/finance/overdue` endpoint runs, which the accountant dashboard
 calls on load — see the overdue test's comment).

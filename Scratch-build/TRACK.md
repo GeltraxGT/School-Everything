@@ -780,6 +780,49 @@ selected design system) starts only after the user selects.**
   seeded sessions for the heatmap table proof, exhaustive
   per-screen states proof. Push + remote verification
   next.**
+- 2026-12-08 ~15:51 IST: User chose GO with option (i), the
+  narrower read, for backend gap 3. Final gate-work
+  coordinator spawned. Scope is exactly (a) gap 3 option
+  (i): timetable READ accepts `academics.structure.read`
+  (teachers already hold it); writes stay on
+  `academics.timetable.manage`; option (ii) NOT chosen;
+  (b) heatmap proof: seed attendance sessions, prove the
+  Marked / Not marked cells in the Playwright suite;
+  (c) exhaustive per-screen loading/empty/error/offline
+  proof on both surfaces. Out of scope: the other 8
+  backend gaps (incl. /institution/config open to all
+  authenticated users), missing endpoints (live
+  trip/position, rooms list, report-card by id), option
+  (ii), any teacher-dashboard redesign beyond (a)-(c).
+  13th VM replacement wiped PostgreSQL again (~15:35
+  IST). U1 pilot (re-provision + scratch_web rebuild +
+  baseline re-verify) spawns first; then U2 gap-3 fix;
+  then U3 heatmap + U4 states proofs in parallel; then
+  U5 gate unit (PHASE6_GATE.md follow-up, final
+  verification, push).
+- 2026-12-08 ~16:38 IST: Gate-10 U1 PILOT LANDED +
+  VERIFIED + MERGED. Worker commit `edba98f`
+  (POSTGRES_SETUP.md +64, 13th re-provision note;
+  helpers.ts 2-line seed-id update). PostgreSQL 16.15
+  re-provisioned after the 13th VM replacement;
+  scratch_web rebuilt (role web_smoke + six smoke users,
+  admin 94-permission grant, parent id pinned to the seed
+  script value); new seed ids SMK-0001 `023008a1-...`,
+  INV-000001 `fb141a50-...`, INV-000002 `697816eb-...`.
+  Baselines reproduced: Go 368/0/0 under TZ=Asia/Kolkata
+  and (on re-run) under TZ=UTC — UTC first run 367/1
+  (the known TestPhase3TenantIsolationAllPaths event-wait
+  flake, passed in isolation and on full re-run);
+  141/0/227 without DB; gofmt clean, vet pass; Flutter
+  mobile analyze clean 259/4; explorations analyze clean
+  121/121; web build green; Playwright 58 passed / 0
+  skipped (4.5m); live smoke 200 / 18 modules / 401 /
+  401. Coordinator spot-checked the receipts (DB holds
+  the new ids, 6 smoke users) and merged fast-forward;
+  worktree pruned. tests/README.md seed ids updated to
+  the 13th-round values on landing (coordinator commit
+  `daf820f`). No system security notice this run. U2
+  gap-3 fix spawns next.
 
 ## Phase 5 plan (units)
 
