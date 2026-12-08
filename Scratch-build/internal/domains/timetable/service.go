@@ -129,6 +129,27 @@ func requirePermission(auth *identity.AuthContext, permission string) (string, e
 	return tenant, nil
 }
 
+// requireAnyPermission returns the session tenant when the
+// membership holds any one of the listed permissions. Timetable
+// reads accept either the manage permission or the structure
+// read permission, so a teacher (who holds
+// academics.structure.read but not academics.timetable.manage)
+// can read slots; writes still require manage alone. A caller
+// with none of the permissions is refused naming every listed
+// permission.
+func requireAnyPermission(auth *identity.AuthContext, permissions ...string) (string, error) {
+	tenant, err := requireTenant(auth)
+	if err != nil {
+		return "", err
+	}
+	for _, p := range permissions {
+		if identity.HasPermission(*auth.ActiveMembership, p) {
+			return tenant, nil
+		}
+	}
+	return "", errForbidden(strings.Join(permissions, " or "))
+}
+
 func paginate(page, pageSize, total int) PaginationMeta {
 	totalPages := 0
 	if pageSize > 0 {
@@ -383,7 +404,7 @@ func (s *Service) slotByID(ctx context.Context, q querier, tenantID, slotID stri
 
 // GetSlot returns one slot of the session tenant.
 func (s *Service) GetSlot(ctx context.Context, auth *identity.AuthContext, slotID string) (*TimetableSlot, error) {
-	tenant, err := requirePermission(auth, "academics.timetable.manage")
+	tenant, err := requireAnyPermission(auth, "academics.timetable.manage", "academics.structure.read")
 	if err != nil {
 		return nil, err
 	}
@@ -397,7 +418,7 @@ func (s *Service) GetSlot(ctx context.Context, auth *identity.AuthContext, slotI
 // ListSlots lists slots of the session tenant, with the contract
 // filters. An empty filter value means no filter on that field.
 func (s *Service) ListSlots(ctx context.Context, auth *identity.AuthContext, structureID, staffUserID, room string, dayOfWeek int, page, pageSize int) (TimetableSlotListResponse, error) {
-	tenant, err := requirePermission(auth, "academics.timetable.manage")
+	tenant, err := requireAnyPermission(auth, "academics.timetable.manage", "academics.structure.read")
 	if err != nil {
 		return TimetableSlotListResponse{}, err
 	}

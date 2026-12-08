@@ -459,9 +459,16 @@ func TestSlotListIsolationAndAuth(t *testing.T) {
 	if res.Code != http.StatusUnauthorized || decodeError(t, res) != "identity.unauthenticated" {
 		t.Fatalf("list without session = %d %s, want 401 identity.unauthenticated", res.Code, res.Body.String())
 	}
+	// Gap 3, option (i): a teacher holds academics.structure.read,
+	// so the timetable read now accepts it. The teacher lists the
+	// tenant slots (200), scoped to the session tenant.
 	res = env.do(t, http.MethodGet, "/api/v1/timetable", nil, teacher, false)
-	if res.Code != http.StatusForbidden || decodeError(t, res) != "identity.forbidden" {
-		t.Fatalf("teacher listing slots = %d %s, want 403 identity.forbidden", res.Code, res.Body.String())
+	if res.Code != http.StatusOK {
+		t.Fatalf("teacher listing slots = %d %s, want 200", res.Code, res.Body.String())
+	}
+	_ = json.Unmarshal(res.Body.Bytes(), &list)
+	if len(list.Data) != 1 || list.Data[0].TenantID != env.tenantA {
+		t.Fatalf("teacher list = %+v, want exactly the tenant A slot", list)
 	}
 	res = env.do(t, http.MethodPost, "/api/v1/timetable/slots",
 		slotBody(newUUID(), newUUID(), env.teacherA.ID, 1, "09:00", "10:00", "Room 1"), admin, false)

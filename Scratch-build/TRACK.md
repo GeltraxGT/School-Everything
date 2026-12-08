@@ -823,6 +823,106 @@ selected design system) starts only after the user selects.**
   the 13th-round values on landing (coordinator commit
   `daf820f`). No system security notice this run. U2
   gap-3 fix spawns next.
+- 2026-12-08 ~16:48 IST: Gate-10 U2 GAP-3 DONE (worker
+  commit `3083572`, branch gap3-timetable-read, base
+  local main `6664696`). requireAnyPermission added;
+  ListSlots + GetSlot accept either
+  academics.timetable.manage or academics.structure.read;
+  all 7 write paths stay manage-only (verified by grep).
+  4 new Go tests pass (teacher list own slots 200,
+  teacher GetSlot 200, teacher writes 403 incl.
+  substitutions, admin unchanged); full suite 372/0/0
+  on a fresh DB, 141/0/231 without DB; gofmt clean, vet
+  pass; web build green. Live curl as teacher@smoke.test:
+  GET /api/v1/timetable 200 (total_items 0 — scratch_web
+  has zero slots), POST slot 403 identity.forbidden.
+  Dashboard.tsx gap-3 copy updated; OpenAPI read
+  descriptions updated (x-required-permission fields
+  still say manage — stale, U2b owns them). Playwright
+  kpi-teacher.spec.ts: 9 passed / 2 failed — the 2
+  failures are the spec's pre-fix assertions (dash +
+  manage text); the fixed rendering is a live 0 and a
+  live empty state. Coordinator decision: the 2 stale
+  assertions + the client permission mirror (nav.ts
+  Timetable perms, permissions.ts comment) + the OpenAPI
+  permission fields are direct consequences of the
+  server change, not new scope — U2b (branch
+  gap3-timetable-read-spec, stacked on 3083572) owns
+  them, including strengthening the drill-down assertion
+  so the destination page must render for the teacher.
+  Base note resolved by the coordinator: worker flagged
+  remote a88446aa absent from local log — expected,
+  remote SHAs differ from local (GitHub date
+  normalisation); branch base 6664696 IS local main
+  HEAD. U2 not yet merged; U2+U2b land together so main
+  stays green. No system security notice this run.
+- 2026-12-08 ~16:55 IST: Gate-10 U2b DONE (worker commit
+  `afbc01a`, branch gap3-timetable-read-spec, stacked on
+  3083572). 4 files, +26/-19: kpi-teacher.spec.ts now
+  expects the live count 0 + live empty state and a
+  strengthened drill-down asserting the rendered
+  Timetable page (no NoPermission guard); nav.ts
+  Timetable perms any-of; permissions.ts comment
+  updated; openapi.json x-required-permission on the two
+  read paths set to the either-permission wording.
+  kpi-teacher.spec.ts 11 passed / 0 failed; Go 372/0/0;
+  web build green. The SideNav test in that spec also
+  had to change (nav-timetable now visible for
+  teachers) — named by the worker, required for 11/0.
+  Two leftovers flagged by U2b: (1) phase6-gate.spec.ts
+  still expects nav-timetable hidden for the teacher, so
+  its teacher nav test will now fail; (2) the 403
+  description strings on the two read paths still name
+  manage only (out of U2b's scope). Coordinator
+  decision: both are direct consequences of the server
+  change — U2c (branch gap3-timetable-read-gate-spec,
+  stacked on afbc01a) owns them, and must run the FULL
+  Playwright suite green before the U2+U2b+U2c stack
+  lands. No system security notice this run. U2b left
+  test DB scratch_test_gap3b for reuse.
+- 2026-12-08 ~17:11 IST: Gate-10 U2c DONE (worker commit
+  `7bcd63e`, branch gap3-timetable-read-gate-spec, stacked
+  on afbc01a). 2 files, +12/-9: nav-timetable moved to
+  the teacher visible list (other roles untouched); the
+  gate 9.10 stale gap-3 assertion replaced with the live
+  count assertion; the 403 strings on the two read paths
+  set to the either-permission wording (write paths
+  untouched). Go 372/0/0; web build green; full
+  Playwright 58 passed / 0 skipped (2.8m) — first run
+  57/1 on the stale 9.10 assertion, fixed, second run
+  green. Coordinator RATIFIES the 9.10 hunk: same file,
+  same gap-3 category, required for 58/0; the alternative
+  (revert) would leave the suite red. One leftover
+  flagged by U2c: the runtime 403 body still names
+  manage only (requireAnyPermission returns
+  errForbidden(permissions[0])) while the OpenAPI now
+  documents either-permission. Coordinator decision: a
+  direct consequence of this stack, not new scope — U2d
+  (branch gap3-timetable-read-403body, stacked on
+  7bcd63e) owns the one-line error fix + assertion. The
+  U2+U2b+U2c+U2d stack lands together after U2d. No
+  system security notice this run.
+- 2026-12-08 ~17:20 IST: Gate-10 U2d DONE (worker commit
+  `32c0f00`, branch gap3-timetable-read-403body, stacked
+  on 7bcd63e). One line: requireAnyPermission now joins
+  the listed permissions with " or " in the 403 body,
+  matching the OpenAPI strings character for character;
+  new test TestReadForbiddenNamesBothPermissions asserts
+  the exact 403 body + identity.forbidden on both read
+  paths and that teacher writes still name manage alone.
+  Full suite 373/0/0 (372 + 1); first full run hit the
+  known TestPhase4GatewayDedupStillHolds event-wait
+  flake, passed in isolation and on re-run. Live curl:
+  parent 403 with the both-permissions body, teacher
+  list 200, teacher write 403 naming manage alone.
+  Coordinator merged the 4-commit stack fast-forward
+  (9 files, +315/-41), pruned all 4 worktrees, deleted
+  the branches. GAP 3 COMPLETE: teacher preset reads
+  its own timetable (200), writes stay manage-gated,
+  KPI shows a live count, drill-down renders, nav shows
+  Timetable for teachers, contract and runtime agree.
+  U3 heatmap + U4 states proofs spawn next, in
+  parallel.
 
 ## Phase 5 plan (units)
 

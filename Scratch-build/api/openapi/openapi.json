@@ -49591,7 +49591,7 @@
     },
     "/api/v1/timetable": {
       "get": {
-        "description": "Lists timetable slots of the session tenant, optionally for one structure, teacher, or room. Requires permission academics.timetable.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "description": "Lists timetable slots of the session tenant, optionally for one structure, teacher, or room. Requires permission academics.timetable.manage or academics.structure.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
         "parameters": [
           {
             "$ref": "#/components/parameters/CorrelationIdHeader"
@@ -49677,7 +49677,7 @@
                 "example": {
                   "error": {
                     "code": "identity.forbidden",
-                    "message": "Permission academics.timetable.manage is required.",
+                    "message": "Permission academics.timetable.manage or academics.structure.read is required.",
                     "module": "identity"
                   }
                 },
@@ -49686,7 +49686,7 @@
                 }
               }
             },
-            "description": "Permission academics.timetable.manage is required."
+            "description": "Permission academics.timetable.manage or academics.structure.read is required."
           }
         },
         "summary": "List timetable slots",
@@ -49695,7 +49695,7 @@
         ],
         "x-domain": "timetable",
         "x-phase": 2,
-        "x-required-permission": "academics.timetable.manage"
+        "x-required-permission": "academics.timetable.manage or academics.structure.read"
       }
     },
     "/api/v1/timetable/conflicts": {
@@ -50003,7 +50003,7 @@
         "x-required-permission": "academics.timetable.manage"
       },
       "get": {
-        "description": "Reads one timetable slot of the session tenant. Requires permission academics.timetable.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "description": "Reads one timetable slot of the session tenant. Requires permission academics.timetable.manage or academics.structure.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
         "parameters": [
           {
             "$ref": "#/components/parameters/CorrelationIdHeader"
@@ -50053,7 +50053,7 @@
                 "example": {
                   "error": {
                     "code": "identity.forbidden",
-                    "message": "Permission academics.timetable.manage is required.",
+                    "message": "Permission academics.timetable.manage or academics.structure.read is required.",
                     "module": "identity"
                   }
                 },
@@ -50062,7 +50062,7 @@
                 }
               }
             },
-            "description": "Permission academics.timetable.manage is required."
+            "description": "Permission academics.timetable.manage or academics.structure.read is required."
           },
           "404": {
             "content": {
@@ -50088,7 +50088,7 @@
         ],
         "x-domain": "timetable",
         "x-phase": 2,
-        "x-required-permission": "academics.timetable.manage"
+        "x-required-permission": "academics.timetable.manage or academics.structure.read"
       },
       "patch": {
         "description": "Updates allowlisted fields of a timetable slot of the session tenant. Conflicting changes are rejected. Requires permission academics.timetable.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",

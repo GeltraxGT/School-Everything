@@ -202,11 +202,11 @@ function TeacherDashboard() {
   // live). The dashboard is therefore built ONLY from endpoints
   // the teacher preset can read, and no query gates the whole
   // page: a failed section degrades in place instead of failing
-  // the dashboard. The one exception is the timetable: the
-  // teacher preset also holds no academics.timetable.manage, so
-  // ListSlots 403s for the teacher's own slots (backend gap 3).
-  // That KPI and section show a dash with the reason named, the
-  // WardenDashboard pattern, instead of failing the page.
+  // the dashboard. The timetable read accepts
+  // academics.structure.read (backend gap 3, fixed with option
+  // (i)), which the teacher preset holds, so the teacher's own
+  // slots load; timetable writes still require
+  // academics.timetable.manage.
   const classes = useApiQuery<ListResponse<TimetableSlot>>(
     ['timetable', 'mine', dayOfWeek],
     '/api/v1/timetable',
@@ -254,7 +254,7 @@ function TeacherDashboard() {
   const unmarked = (sessionsToday.data?.data ?? []).filter((s) => s.status !== 'closed').length;
   const marksDueCount = marksDue.data?.pagination.total_items ?? 0;
   const kpis: Kpi[] = [
-    { testId: 'kpi-my-classes-today', label: 'My classes today', value: classCount === null || classCount === undefined ? '—' : formatCount(classCount), sub: classes.isError ? 'Your role cannot read the timetable (academics.timetable.manage)' : 'Timetable for today', to: '/academics/timetable' },
+    { testId: 'kpi-my-classes-today', label: 'My classes today', value: classCount === null || classCount === undefined ? '—' : formatCount(classCount), sub: classes.isError ? 'Timetable read failed; the read accepts academics.structure.read' : 'Timetable for today', to: '/academics/timetable' },
     { testId: 'kpi-attendance-unmarked', label: 'Attendance unmarked', value: formatCount(unmarked), sub: 'Sessions today not yet closed', to: '/academics/attendance' },
     { testId: 'kpi-marks-due', label: 'Marks due', value: formatCount(marksDueCount), sub: 'Assessments awaiting marks', to: '/academics/assessments?status=marks_open', tone: marksDueCount > 0 ? 'warning' : 'default' },
     { testId: 'kpi-messages', label: 'Messages', value: formatCount(unread.data?.pagination.total_items ?? 0), sub: 'Unread notifications', to: '/messages' },
@@ -269,7 +269,7 @@ function TeacherDashboard() {
         ) : classes.isError ? (
           <div>
             <p style={{ color: 'var(--color-textSecondary)' }}>
-              The timetable could not be loaded: your role cannot read it (academics.timetable.manage). Ask an administrator to grant it.
+              The timetable could not be loaded. The timetable read accepts academics.structure.read, so this is a load failure, not a missing permission. Try again, or ask an administrator if it keeps failing.
             </p>
             {classes.error instanceof ApiError && classes.error.correlationId ? (
               <p style={{ color: 'var(--color-textMuted)', fontSize: 'var(--text-caption-size)' }}>

@@ -37,7 +37,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Academics',
     items: [
       { label: 'Classes & Sections', to: '/academics/classes', testId: 'nav-classes', perms: ['academics.structure.read'] },
-      { label: 'Timetable', to: '/academics/timetable', testId: 'nav-timetable', perms: ['academics.timetable.manage'] },
+      { label: 'Timetable', to: '/academics/timetable', testId: 'nav-timetable', perms: ['academics.timetable.manage', 'academics.structure.read'] },
       { label: 'Attendance', to: '/academics/attendance', testId: 'nav-attendance', perms: ['attendance.mark', 'attendance.correct', 'students.record.read', 'students.record.manage'] },
       { label: 'Assessments', to: '/academics/assessments', testId: 'nav-assessments', perms: ['assessment.marks.enter'] },
       { label: 'Results', to: '/academics/results', testId: 'nav-results', perms: ['students.record.read'] },

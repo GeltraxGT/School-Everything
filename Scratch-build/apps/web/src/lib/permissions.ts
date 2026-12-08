@@ -5,7 +5,8 @@ import type { MeResponse } from './types';
 // shown only when the session's roles in the active tenant carry
 // one of the permissions the corresponding read endpoint actually
 // enforces (checked against the Go services, not guessed from URL
-// segments: ListSlots requires academics.timetable.manage, list
+// segments: ListSlots and GetSlot accept academics.timetable.manage
+// or academics.structure.read, list
 // attendance sessions requires attendance.mark, report cards
 // require students.record.read). Items a role cannot access are
 // hidden, not greyed out. The server still enforces every

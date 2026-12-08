@@ -103,6 +103,7 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
       'nav-students',
       'nav-guardians',
       'nav-classes',
+      'nav-timetable',
       'nav-attendance',
       'nav-assessments',
       'nav-results',
@@ -115,7 +116,6 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
     for (const item of [
       'nav-staff',
       'nav-admissions',
-      'nav-timetable',
       'nav-fee-plans',
       'nav-invoices',
       'nav-payments',
@@ -264,10 +264,13 @@ test.describe('gate 9.10: the teacher dashboard renders its KPI row (gap 10 fixe
     await expect(page.getByTestId('kpi-attendance-unmarked')).toBeVisible();
     await expect(page.getByTestId('kpi-marks-due')).toBeVisible();
     await expect(page.getByTestId('kpi-messages')).toBeVisible();
-    // The timetable itself still 403s (gap 3), so its tile and
-    // section name the missing permission instead of failing the
-    // page.
-    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('academics.timetable.manage');
+    // Gap 3 fixed: the timetable read accepts
+    // academics.structure.read, so the KPI shows the live count
+    // instead of the missing-permission copy.
+    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('My classes today');
+    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('0');
+    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('Timetable for today');
+    await expect(page.getByTestId('kpi-my-classes-today')).not.toContainText('academics.timetable.manage');
     await expect(page.getByTestId('today-timetable')).toBeVisible();
     await expect(page.getByTestId('attendance-heatmap')).toBeVisible();
   });

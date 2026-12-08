@@ -1,14 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { clickKpi, expectNavHidden, expectNoPermission, loginAs } from './helpers';
+import { clickKpi, expectNavHidden, expectNavVisible, loginAs } from './helpers';
 
 // Teacher dashboard (brief section 5.3, fix-up item 4). The
 // dashboard no longer calls the academic analytics dashboard,
 // which 403s for teachers (no analytics.dashboard.read), so the
 // page renders its KPI row instead of a generic error state. Each
-// KPI is sourced only from endpoints the teacher preset can read,
-// except My classes today: the timetable list still 403s (gap 3,
-// academics.timetable.manage), so that tile shows a dash naming
-// the missing permission, the WardenDashboard pattern.
+// KPI is sourced only from endpoints the teacher preset can read.
+// My classes today reads the timetable list, which accepts either
+// academics.timetable.manage or academics.structure.read (gap 3
+// fixed), so the teacher preset reads it and the tile shows the
+// live count, not a dash.
 
 test.describe('teacher dashboard (fixed: KPI row, timetable, heatmap)', () => {
   test.beforeEach(async ({ page }) => {
@@ -18,8 +19,9 @@ test.describe('teacher dashboard (fixed: KPI row, timetable, heatmap)', () => {
   test('dashboard renders the KPI row with all four KPIs', async ({ page }) => {
     await expect(page.getByTestId('kpi-row')).toBeVisible();
     await expect(page.getByTestId('kpi-my-classes-today')).toContainText('My classes today');
-    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('—');
-    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('academics.timetable.manage');
+    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('0');
+    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('Timetable for today');
+    await expect(page.getByTestId('kpi-my-classes-today')).not.toContainText('academics.timetable.manage');
     await expect(page.getByTestId('kpi-attendance-unmarked')).toContainText('Attendance unmarked');
     await expect(page.getByTestId('kpi-attendance-unmarked')).toContainText('0');
     await expect(page.getByTestId('kpi-marks-due')).toContainText('Marks due');
@@ -29,9 +31,12 @@ test.describe('teacher dashboard (fixed: KPI row, timetable, heatmap)', () => {
     await expect(page.getByTestId('error-state')).toHaveCount(0);
   });
 
-  test('My classes today drills down to the timetable (gap 3: guard refuses it)', async ({ page }) => {
+  test('My classes today drills down to the rendered timetable page (gap 3 fixed)', async ({ page }) => {
     await clickKpi(page, 'kpi-my-classes-today', /\/academics\/timetable$/);
-    await expectNoPermission(page);
+    await expect(page.getByTestId('no-permission')).toHaveCount(0);
+    await expect(page.getByTestId('page-title').first()).toHaveText('Timetable');
+    await expect(page.getByTestId('empty-state')).toBeVisible();
+    await expect(page.getByTestId('empty-state')).toContainText('No timetable slots');
   });
 
   test('Attendance unmarked drills down to /academics/attendance', async ({ page }) => {
@@ -52,11 +57,12 @@ test.describe('teacher dashboard (fixed: KPI row, timetable, heatmap)', () => {
     await expect(page.getByTestId('empty-state')).toBeVisible();
   });
 
-  test('today timetable section names the missing permission with retry and reference', async ({ page }) => {
+  test('today timetable section shows the live empty state (gap 3 fixed)', async ({ page }) => {
     await expect(page.getByTestId('today-timetable')).toBeVisible();
-    await expect(page.getByTestId('today-timetable')).toContainText('academics.timetable.manage');
-    await expect(page.getByTestId('timetable-retry')).toBeVisible();
-    await expect(page.getByTestId('today-timetable')).toContainText('Reference:');
+    await expect(page.getByTestId('today-timetable')).toContainText("Today's timetable");
+    await expect(page.getByTestId('today-timetable')).toContainText('No classes scheduled for today.');
+    await expect(page.getByTestId('today-timetable')).not.toContainText('academics.timetable.manage');
+    await expect(page.getByTestId('timetable-retry')).toHaveCount(0);
   });
 
   test('class attendance heatmap section is present', async ({ page }) => {
@@ -69,8 +75,8 @@ test.describe('teacher dashboard (fixed: KPI row, timetable, heatmap)', () => {
     await expect(page.getByTestId('attendance-heatmap').getByTestId('empty-state')).toContainText('No attendance sessions yet');
   });
 
-  test('teacher SideNav hides Timetable (gap 3) and Campus (gap 1)', async ({ page }) => {
-    await expectNavHidden(page, 'nav-timetable');
+  test('teacher SideNav shows Timetable (gap 3 fixed) and hides Campus (gap 1)', async ({ page }) => {
+    await expectNavVisible(page, 'nav-timetable');
     await expectNavHidden(page, 'nav-hostel');
     await expectNavHidden(page, 'nav-invoices');
   });
