@@ -5,6 +5,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../academics/academic_repository.dart';
+import '../home/screen_states.dart';
 
 /// Staff approvals: the pending queues that have an endpoint.
 ///
@@ -50,6 +51,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
   String? _substitutionsError;
   String? _assessmentsError;
   String? _applicationsError;
+  ApiError? _loadError;
   bool _loading = true;
 
   @override
@@ -69,12 +71,15 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     String? substitutionsError;
     String? assessmentsError;
     String? applicationsError;
+    ApiError? firstError;
     try {
       corrections = await _repo.fetchCorrections(status: 'requested');
     } on ApiError catch (e) {
       correctionsError = e.message;
+      firstError ??= toApiError(e);
     } on TransportException catch (e) {
       correctionsError = e.message;
+      firstError ??= toApiError(e);
     }
     try {
       final all = await _repo.fetchSubstitutions();
@@ -82,15 +87,19 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
           all.where((s) => s.isRequested).toList(growable: false);
     } on ApiError catch (e) {
       substitutionsError = e.message;
+      firstError ??= toApiError(e);
     } on TransportException catch (e) {
       substitutionsError = e.message;
+      firstError ??= toApiError(e);
     }
     try {
       assessments = await _repo.fetchAssessments(status: 'moderated');
     } on ApiError catch (e) {
       assessmentsError = e.message;
+      firstError ??= toApiError(e);
     } on TransportException catch (e) {
       assessmentsError = e.message;
+      firstError ??= toApiError(e);
     }
     try {
       final all = await _repo.fetchApplications();
@@ -98,8 +107,10 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
           all.where((a) => a.isDecidable).toList(growable: false);
     } on ApiError catch (e) {
       applicationsError = e.message;
+      firstError ??= toApiError(e);
     } on TransportException catch (e) {
       applicationsError = e.message;
+      firstError ??= toApiError(e);
     }
     if (!mounted) return;
     setState(() {
@@ -111,6 +122,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       _substitutionsError = substitutionsError;
       _assessmentsError = assessmentsError;
       _applicationsError = applicationsError;
+      _loadError = firstError;
       _loading = false;
     });
   }
@@ -147,7 +159,14 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return ScreenStates.loading();
+    if (_loadError != null &&
+        _correctionsError != null &&
+        _substitutionsError != null &&
+        _assessmentsError != null &&
+        _applicationsError != null) {
+      return ScreenStates.error(_loadError!, onRetry: _load);
+    }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(

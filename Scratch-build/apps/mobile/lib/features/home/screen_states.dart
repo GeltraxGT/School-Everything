@@ -23,10 +23,14 @@ class ScreenStates {
     );
   }
 
-  static Widget error(ApiError error, {required VoidCallback onRetry}) {
+  static Widget error(
+    ApiError error, {
+    required VoidCallback onRetry,
+    String? title,
+  }) {
     if (error.isForbidden || error.statusCode == 403) {
       return PermissionDeniedState(
-        title: 'Not available for your role',
+        title: title ?? 'Not available for your role',
         body: error.message,
       );
     }
@@ -46,7 +50,7 @@ class ScreenStates {
       );
     }
     return ErrorState(
-      title: 'Could not load this page',
+      title: title ?? 'Could not load this page',
       message: error.message,
       correlationId: error.correlationId,
       onRetry: onRetry,

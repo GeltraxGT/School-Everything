@@ -86,6 +86,19 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return ScreenStates.loading();
+    if (_errors.length == 5) {
+      return ScreenStates.error(_errors.values.first, onRetry: _load);
+    }
+    if (_enrollment == null &&
+        _attendance == null &&
+        _academic == null &&
+        _finance == null &&
+        _hostel == null) {
+      return ScreenStates.empty(
+        title: 'No summary available yet',
+        body: 'Analytics summaries will appear here once the backend serves them.',
+      );
+    }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(

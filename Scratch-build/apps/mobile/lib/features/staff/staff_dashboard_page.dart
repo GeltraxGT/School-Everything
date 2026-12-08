@@ -5,6 +5,7 @@ import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../academics/academic_repository.dart';
 import '../chat/conversations_repository.dart';
+import '../home/screen_states.dart';
 
 /// Staff home dashboard: today's attendance sessions, pending
 /// correction decisions, and notices. Each card loads
@@ -28,6 +29,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   String? _correctionsNote;
   List<ConversationSummary> _notices = const [];
   String? _noticesNote;
+  ApiError? _loadError;
   bool _loading = true;
 
   String _today() {
@@ -49,16 +51,21 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     setState(() => _loading = true);
     List<AttendanceSession> sessions = const [];
     String? sessionsNote;
+    ApiError? sessionsFailure;
     int pendingCorrections = 0;
     String? correctionsNote;
+    ApiError? correctionsFailure;
     List<ConversationSummary> notices = const [];
     String? noticesNote;
+    ApiError? noticesFailure;
     try {
       sessions = await _academics.fetchAttendanceSessions(date: _today());
     } on ApiError catch (e) {
       sessionsNote = e.message;
+      sessionsFailure = e;
     } on TransportException catch (e) {
       sessionsNote = e.message;
+      sessionsFailure = toApiError(e);
     }
     try {
       final corrections =
@@ -66,8 +73,10 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
       pendingCorrections = corrections.length;
     } on ApiError catch (e) {
       correctionsNote = e.message;
+      correctionsFailure = e;
     } on TransportException catch (e) {
       correctionsNote = e.message;
+      correctionsFailure = toApiError(e);
     }
     try {
       final result = await _conversations.fetchConversations(
@@ -80,8 +89,10 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
       }
     } on ApiError catch (e) {
       noticesNote = e.message;
+      noticesFailure = e;
     } on TransportException catch (e) {
       noticesNote = e.message;
+      noticesFailure = toApiError(e);
     }
     if (!mounted) return;
     setState(() {
@@ -91,13 +102,22 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
       _correctionsNote = correctionsNote;
       _notices = notices;
       _noticesNote = noticesNote;
+      _loadError =
+          sessionsFailure != null &&
+                  correctionsFailure != null &&
+                  noticesFailure != null
+              ? sessionsFailure
+              : null;
       _loading = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return ScreenStates.loading();
+    if (_loadError != null) {
+      return ScreenStates.error(_loadError!, onRetry: _load);
+    }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(

@@ -7,6 +7,7 @@ import '../../core/network/api_client.dart';
 import '../academics/academic_repository.dart';
 import '../academics/student_picker.dart';
 import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import 'campus_repository.dart';
 import 'campus_widgets.dart';
 
@@ -226,25 +227,21 @@ class _HostelPageState extends State<HostelPage>
   @override
   Widget build(BuildContext context) {
     if (_loading && _students.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ScreenStates.loading();
     }
     final studentError = _sectionErrors['students'];
     if (studentError != null && _students.isEmpty) {
-      return SectionPlaceholder(
+      return ScreenStates.error(
+        studentError,
         title: 'Could not load hostel',
-        body: studentError.message,
-        state: studentError.code == 'platform.offline'
-            ? SectionState.offline
-            : SectionState.error,
         onRetry: _load,
       );
     }
     if (_students.isEmpty) {
-      return const SectionPlaceholder(
+      return ScreenStates.empty(
         title: 'No students linked',
         body: 'No student record is visible to this account yet. '
             'Ask your institution to link a student to this account.',
-        state: SectionState.empty,
       );
     }
     return Column(

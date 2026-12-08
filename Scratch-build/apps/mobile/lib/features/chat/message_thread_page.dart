@@ -5,7 +5,8 @@ import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/storage/outbox.dart';
-import '../home/section_placeholder.dart';
+import '../../core/components/states.dart';
+import '../home/screen_states.dart';
 import 'chat_controller.dart';
 import 'conversations_repository.dart';
 
@@ -310,12 +311,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
     if (_conversationError != null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Conversation')),
-        body: SectionPlaceholder(
+        body: ScreenStates.error(
+          _conversationError!,
           title: 'Could not load conversation',
-          body: _conversationError!.message,
-          state: _conversationError!.code == 'platform.offline'
-              ? SectionState.offline
-              : SectionState.error,
           onRetry: _fetchConversation,
         ),
       );
@@ -351,12 +349,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
             return const _ThreadSkeleton();
           }
           if (_chat.error != null && _chat.messages.isEmpty) {
-            return SectionPlaceholder(
+            return ScreenStates.error(
+              _chat.error!,
               title: 'Could not load messages',
-              body: _chat.error!.message,
-              state: _chat.error!.code == 'platform.offline'
-                  ? SectionState.offline
-                  : SectionState.error,
               onRetry: _chat.load,
             );
           }
@@ -378,10 +373,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
               Expanded(
                 child: _chat.messages.isEmpty &&
                         _chat.pending.isEmpty
-                    ? const SectionPlaceholder(
+                    ? ScreenStates.empty(
                         title: 'No messages yet',
                         body: 'Say hello — the first message starts the conversation.',
-                        state: SectionState.empty,
                       )
                     : ListView.builder(
                         padding: const EdgeInsets.all(16),
@@ -636,14 +630,9 @@ class _SkeletonBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: right ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        width: 220,
-        height: 48,
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(vertical: 6),
+        child: Skeleton(width: 220, height: 48, borderRadius: 12),
       ),
     );
   }

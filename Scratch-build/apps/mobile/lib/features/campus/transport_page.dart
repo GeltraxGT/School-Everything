@@ -7,6 +7,7 @@ import '../../core/network/api_client.dart';
 import '../academics/academic_repository.dart';
 import '../academics/student_picker.dart';
 import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import 'campus_repository.dart';
 import 'campus_widgets.dart';
 
@@ -165,25 +166,22 @@ class _TransportPageState extends State<TransportPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading && _students.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ScreenStates.loading();
     }
     if (_error != null && _students.isEmpty) {
-      final denied = _error!.statusCode == 403 || _error!.isForbidden;
-      return SectionPlaceholder(
-        title: denied ? 'Not allowed: transport' : 'Could not load transport',
-        body: _error!.message,
-        state: _error!.code == 'platform.offline'
-            ? SectionState.offline
-            : SectionState.error,
+      return ScreenStates.error(
+        _error!,
+        title: _error!.isForbidden
+            ? 'Not allowed: transport'
+            : 'Could not load transport',
         onRetry: _load,
       );
     }
     if (_students.isEmpty) {
-      return const SectionPlaceholder(
+      return ScreenStates.empty(
         title: 'No students linked',
         body: 'No student record is visible to this account yet. '
             'Ask your institution to link a student to this account.',
-        state: SectionState.empty,
       );
     }
     final items = _mine;

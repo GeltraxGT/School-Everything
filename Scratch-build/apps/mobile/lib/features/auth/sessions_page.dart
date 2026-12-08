@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/auth_repository.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
+import '../home/screen_states.dart';
 
 /// Device / session list with revoke (addendum §3 item 9).
 ///
@@ -106,15 +107,17 @@ class _SessionsPageState extends State<SessionsPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Devices and sessions')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? ScreenStates.loading()
           : _error != null
-              ? _SessionsError(error: _error!, onRetry: _load)
+              ? ScreenStates.error(
+                  _error!,
+                  title: 'Could not load sessions',
+                  onRetry: _load,
+                )
               : _sessions == null || _sessions!.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text('No sessions found.'),
-                      ),
+                  ? ScreenStates.empty(
+                      title: 'No sessions found',
+                      body: 'No devices are signed in to this account yet.',
                     )
                   : RefreshIndicator(
                       onRefresh: _load,
@@ -158,29 +161,5 @@ class _SessionsPageState extends State<SessionsPage> {
     return '${local.year}-${local.month.toString().padLeft(2, '0')}-'
         '${local.day.toString().padLeft(2, '0')} '
         '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-class _SessionsError extends StatelessWidget {
-  const _SessionsError({required this.error, required this.onRetry});
-
-  final ApiError error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(error.message, textAlign: TextAlign.center),
-            const SizedBox(height: 16),
-            FilledButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
-        ),
-      ),
-    );
   }
 }

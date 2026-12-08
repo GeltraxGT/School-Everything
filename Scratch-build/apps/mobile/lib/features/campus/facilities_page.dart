@@ -4,6 +4,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
 import '../../core/network/api_client.dart';
 import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import 'campus_repository.dart';
 import 'campus_widgets.dart';
 
@@ -142,7 +143,7 @@ class _FacilitiesPageState extends State<FacilitiesPage>
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return ScreenStates.loading();
     }
     return Column(
       children: [
@@ -168,12 +169,9 @@ class _FacilitiesPageState extends State<FacilitiesPage>
     final error = _sectionErrors[key];
     if (error == null) return const SizedBox.shrink();
     final denied = error.statusCode == 403 || error.isForbidden;
-    return SectionPlaceholder(
+    return ScreenStates.error(
+      error,
       title: denied ? 'Not allowed: $title' : 'Could not load $title',
-      body: error.message,
-      state: error.code == 'platform.offline'
-          ? SectionState.offline
-          : SectionState.error,
       onRetry: _load,
     );
   }

@@ -6,6 +6,7 @@ import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/notifications/notification_service.dart';
 import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import 'inbox_repository.dart';
 import 'preferences_page.dart';
 
@@ -165,14 +166,11 @@ class _InboxPageState extends State<InboxPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return ScreenStates.loading();
     if (_error != null) {
-      return SectionPlaceholder(
+      return ScreenStates.error(
+        _error!,
         title: 'Could not load notifications',
-        body: _error!.message,
-        state: _error!.code == 'platform.offline'
-            ? SectionState.offline
-            : SectionState.error,
         onRetry: _load,
       );
     }
@@ -223,10 +221,9 @@ class _InboxPageState extends State<InboxPage> {
         ),
         Expanded(
           child: items.isEmpty
-              ? const SectionPlaceholder(
+              ? ScreenStates.empty(
                   title: 'No notifications',
                   body: 'When your institution sends you a notice, it will show up here.',
-                  state: SectionState.empty,
                 )
               : RefreshIndicator(
                   onRefresh: _load,

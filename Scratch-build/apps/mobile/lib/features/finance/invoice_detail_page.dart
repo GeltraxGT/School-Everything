@@ -7,7 +7,6 @@ import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
 import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
-import '../home/section_placeholder.dart';
 import 'finance_repository.dart';
 
 /// Parses a typed amount into integer minor units without float
@@ -243,12 +242,9 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? SectionPlaceholder(
+              ? ScreenStates.error(
+                  _error!,
                   title: 'Could not load invoice',
-                  body: _error!.message,
-                  state: _error!.code == 'platform.offline'
-                      ? SectionState.offline
-                      : SectionState.error,
                   onRetry: _load,
                 )
               : RefreshIndicator(

@@ -4,7 +4,6 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../home/screen_states.dart';
-import '../home/section_placeholder.dart';
 import 'academic_repository.dart';
 import 'student_picker.dart';
 
@@ -117,21 +116,17 @@ class _AttendancePageState extends State<AttendancePage> {
       return ScreenStates.loading();
     }
     if (_error != null && _students.isEmpty) {
-      return SectionPlaceholder(
+      return ScreenStates.error(
+        _error!,
         title: 'Could not load attendance',
-        body: _error!.message,
-        state: _error!.code == 'platform.offline'
-            ? SectionState.offline
-            : SectionState.error,
         onRetry: _load,
       );
     }
     if (_students.isEmpty) {
-      return const SectionPlaceholder(
+      return ScreenStates.empty(
         title: 'No students linked',
         body: 'No student record is visible to this account yet. '
             'Ask your institution to link a student to this account.',
-        state: SectionState.empty,
       );
     }
     final summary = _summary;
@@ -156,10 +151,9 @@ class _AttendancePageState extends State<AttendancePage> {
               ),
             ),
           if (summary == null)
-            const SectionPlaceholder(
+            ScreenStates.empty(
               title: 'No attendance yet',
               body: 'No sessions in the last 30 days for this student.',
-              state: SectionState.empty,
             )
           else ...[
             Padding(

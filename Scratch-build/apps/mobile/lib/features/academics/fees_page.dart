@@ -8,6 +8,7 @@ import '../academics/academic_repository.dart';
 import '../academics/student_picker.dart';
 import '../campus/campus_widgets.dart';
 import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import '../finance/finance_repository.dart';
 import '../finance/invoice_detail_page.dart';
 import '../finance/receipt_detail_page.dart';
@@ -169,25 +170,21 @@ class _FeesPageState extends State<FeesPage>
   @override
   Widget build(BuildContext context) {
     if (_loading && _students.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ScreenStates.loading();
     }
     final studentError = _sectionErrors['students'];
     if (studentError != null && _students.isEmpty) {
-      return SectionPlaceholder(
+      return ScreenStates.error(
+        studentError,
         title: 'Could not load fees',
-        body: studentError.message,
-        state: studentError.code == 'platform.offline'
-            ? SectionState.offline
-            : SectionState.error,
         onRetry: _load,
       );
     }
     if (_students.isEmpty) {
-      return const SectionPlaceholder(
+      return ScreenStates.empty(
         title: 'No students linked',
         body: 'No student record is visible to this account yet. '
             'Ask your institution to link a student to this account.',
-        state: SectionState.empty,
       );
     }
     return Column(

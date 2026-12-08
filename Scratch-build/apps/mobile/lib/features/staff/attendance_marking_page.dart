@@ -5,7 +5,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../academics/academic_repository.dart';
-import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 
 /// Staff attendance marking: pick a structure, pick one of
 /// today's sessions, mark every roster student, submit.
@@ -222,23 +222,19 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
   @override
   Widget build(BuildContext context) {
     if (_loading && _structures.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return ScreenStates.loading();
     }
     if (_error != null && _structures.isEmpty) {
-      return SectionPlaceholder(
+      return ScreenStates.error(
+        _error!,
         title: 'Could not load attendance marking',
-        body: _error!.message,
-        state: _error!.code == 'platform.offline'
-            ? SectionState.offline
-            : SectionState.error,
         onRetry: _loadStructures,
       );
     }
     if (_structures.isEmpty) {
-      return const SectionPlaceholder(
+      return ScreenStates.empty(
         title: 'No classes assigned',
         body: 'No academic structures are visible to this account yet.',
-        state: SectionState.empty,
       );
     }
     return ListView(

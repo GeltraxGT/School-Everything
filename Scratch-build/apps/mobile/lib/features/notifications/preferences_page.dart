@@ -7,7 +7,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/notifications/notification_service.dart';
-import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import 'inbox_repository.dart';
 
 /// Notification preference categories the server recognises
@@ -248,21 +248,17 @@ class _NotificationPreferencesPageState
     return Scaffold(
       appBar: AppBar(title: const Text('Notification preferences')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? ScreenStates.loading()
           : _error != null
-              ? SectionPlaceholder(
+              ? ScreenStates.error(
+                  _error!,
                   title: 'Could not load preferences',
-                  body: _error!.message,
-                  state: _error!.code == 'platform.offline'
-                      ? SectionState.offline
-                      : SectionState.error,
                   onRetry: _load,
                 )
               : _prefs == null
-                  ? const SectionPlaceholder(
+                  ? ScreenStates.empty(
                       title: 'No preferences',
                       body: 'Your notification preferences could not be loaded.',
-                      state: SectionState.empty,
                     )
                   : ListView(
                       padding: const EdgeInsets.all(16),

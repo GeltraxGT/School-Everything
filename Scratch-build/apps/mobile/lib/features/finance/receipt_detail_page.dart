@@ -4,7 +4,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
 import '../campus/campus_widgets.dart';
-import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import 'finance_repository.dart';
 import 'invoice_detail_page.dart';
 
@@ -86,14 +86,11 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
     return Scaffold(
       appBar: AppBar(title: Text('Receipt ${_receipt.receiptNumber}')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? ScreenStates.loading()
           : _error != null
-              ? SectionPlaceholder(
+              ? ScreenStates.error(
+                  _error!,
                   title: 'Could not load receipt',
-                  body: _error!.message,
-                  state: _error!.code == 'platform.offline'
-                      ? SectionState.offline
-                      : SectionState.error,
                   onRetry: _load,
                 )
               : RefreshIndicator(

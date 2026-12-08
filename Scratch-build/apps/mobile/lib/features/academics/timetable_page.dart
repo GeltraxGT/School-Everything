@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
-import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import 'academic_repository.dart';
 
 /// Timetable page: slots grouped by day, with a day filter.
@@ -73,25 +73,13 @@ class _TimetablePageState extends State<TimetablePage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return ScreenStates.loading();
     if (_error != null) {
-      if (_error!.isForbidden) {
-        return const SectionPlaceholder(
-          title: 'Timetable is not available for your role',
-          body: 'Reading the timetable needs the '
-              'academics.timetable.manage permission, which your '
-              'account does not have. Only institution administrators '
-              'and academic coordinators can read it today. Ask your '
-              'institution to grant read access or widen the role.',
-          state: SectionState.error,
-        );
-      }
-      return SectionPlaceholder(
-        title: 'Could not load timetable',
-        body: _error!.message,
-        state: _error!.code == 'platform.offline'
-            ? SectionState.offline
-            : SectionState.error,
+      return ScreenStates.error(
+        _error!,
+        title: _error!.isForbidden
+            ? 'Timetable is not available for your role'
+            : 'Could not load timetable',
         onRetry: _load,
       );
     }
@@ -121,19 +109,17 @@ class _TimetablePageState extends State<TimetablePage> {
         ),
         Expanded(
           child: _slots.isEmpty
-              ? const SectionPlaceholder(
+              ? ScreenStates.empty(
                   title: 'No timetable slots',
                   body: 'No slots are scheduled for this institution yet.',
-                  state: SectionState.empty,
                 )
               : shown.isEmpty
-                  ? SectionPlaceholder(
+                  ? ScreenStates.empty(
                       title:
                           'Nothing on ${TimetableSlot.dayNames[_dayFilter]}',
                       body: days.isEmpty
                           ? 'No slots are scheduled.'
                           : 'Try another day.',
-                      state: SectionState.empty,
                     )
                   : RefreshIndicator(
                       onRefresh: _load,

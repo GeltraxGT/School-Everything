@@ -923,6 +923,49 @@ selected design system) starts only after the user selects.**
   Timetable for teachers, contract and runtime agree.
   U3 heatmap + U4 states proofs spawn next, in
   parallel.
+- 2026-12-08 ~17:22 IST: Gap-3 stack LANDED + PUSHED.
+  Coordinator merged the 4-commit stack fast-forward
+  (9 files, +315/-41), pruned all 4 worktrees, deleted
+  the branches, pushed via the incremental script:
+  remote main `43ed4c03`, 1,160 files (1159 + the new
+  timetable_gap3_test.go), no old-repos. GAP 3 IS MET:
+  teacher reads its own timetable, writes stay
+  manage-gated, KPI live, drill-down renders, nav shows
+  Timetable, contract and runtime agree (live 403 body
+  names both permissions).
+- 2026-12-08 ~17:25 IST: U3 heatmap + U4a mobile
+  states spawned in parallel. U3 owns seed-smoke-data.mjs
+  (session seeding, idempotent past the SMK-0001 early
+  exit) + phase6-gate.spec.ts gate 9.10 heatmap
+  assertions; U4a owns apps/mobile lib + test (per-screen
+  loading/empty/error/offline proof via shared
+  ScreenStates). U4b web states spawns AFTER U3 lands:
+  both need :8080/:5173 for Playwright and would fight
+  over the ports, so they run sequentially, not in
+  parallel. U5 gate unit follows all three.
+- 2026-12-08 ~17:37 IST: Gate-10 U4a LANDED. Worker
+  commit `c68cd6d` (21 files, +751/-192):
+  screen_states_proof_test.dart, 109 new tests (30
+  loading-skeleton, 30 error, 30 offline, 19 empty);
+  20 lib files converted to shared states; bare page
+  spinners gone (only in-button action spinners
+  remain); Approvals/StaffDashboard/Analytics gain
+  all-failed error states. Coordinator re-ran the suite
+  in the worktree: analyze clean, 368 pass / 4 skipped
+  (259 + 109) — matches the worker's report. Merged
+  fast-forward, worktree pruned. Honest inventory left:
+  Login/Lock inline banners unproven, TenantSelect
+  empty plain text, RolePicker empty unproven,
+  NotificationPreferences + SessionsPage converted but
+  unproven, 3 dead unreachable empty branches,
+  per-section SectionPlaceholder states without
+  correlation IDs, no per-screen 403 tests. U4a2
+  spawned (Flutter-only, parallel with U3) to close the
+  5 provable rows: NotificationPreferences + SessionsPage
+  tests, RolePicker empty test, TenantSelect empty
+  conversion + test, Login/Lock banner tests. Per-section
+  states, dead branches and per-screen 403 tests stay
+  recorded limitations for the gate judgment.
 
 ## Phase 5 plan (units)
 

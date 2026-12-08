@@ -8,6 +8,7 @@ import '../../core/network/api_client.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/storage/outbox.dart';
 import '../home/section_placeholder.dart';
+import '../home/screen_states.dart';
 import 'conversations_repository.dart';
 import 'message_thread_page.dart';
 
@@ -236,16 +237,11 @@ class _ConversationsPageState extends State<ConversationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
+    if (_loading) return ScreenStates.loading();
     if (_error != null && _result == null) {
-      return SectionPlaceholder(
+      return ScreenStates.error(
+        _error!,
         title: 'Could not load conversations',
-        body: _error!.message,
-        state: _error!.code == 'platform.offline'
-            ? SectionState.offline
-            : _error!.isForbidden
-                ? SectionState.error
-                : SectionState.error,
         onRetry: _load,
       );
     }
@@ -331,14 +327,13 @@ class _ConversationsPageState extends State<ConversationsPage> {
           child: _searching
               ? _searchBody()
               : items.isEmpty
-                  ? SectionPlaceholder(
+                  ? ScreenStates.empty(
                       title: widget.announcementsOnly
                           ? 'No notices yet'
                           : 'No conversations yet',
                       body: widget.announcementsOnly
                           ? 'Announcements from your institution will show up here.'
                           : 'Your conversations with teachers, parents, and staff will show up here.',
-                      state: SectionState.empty,
                     )
                   : RefreshIndicator(
                       onRefresh: _load,
@@ -387,13 +382,12 @@ class _ConversationsPageState extends State<ConversationsPage> {
   Widget _searchBody() {
     final results = _searchResults;
     if (results == null) {
-      return const Center(child: CircularProgressIndicator());
+      return ScreenStates.loading();
     }
     if (results.isEmpty) {
-      return SectionPlaceholder(
+      return ScreenStates.empty(
         title: 'No messages match “$_searchQuery”',
         body: 'Search covers only conversations you are a member of.',
-        state: SectionState.empty,
       );
     }
     return ListView.separated(
