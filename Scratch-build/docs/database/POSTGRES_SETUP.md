@@ -328,6 +328,45 @@ the `su postgres -c` quoting and errored, so the role was
 created from a mode-600 temp SQL file owned by postgres and
 deleted right after; nothing else.
 
+**Re-provisioned again 2026-12-08 after a fourteenth VM
+replacement (~12:04 IST, uptime 3 min — it landed mid-task
+inside the gate-10 U3c worker).** The replacement again wiped
+the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and every test database (test
+data only, nothing real lost). The eight `.deb` files at
+`~/pgsql-binaries/debs/` survived, as did Go 1.24.0 at
+`~/go-dist/go` and the Flutter SDK at `~/flutter-sdk`. The
+U3c worker re-provisioned from inside its worktree:
+re-installed the debs, `pg_ctlcluster 16 main start`,
+recreated the `scratch_test` role and database, a fresh
+`scratch_verify` database, the `web_smoke` role and
+`scratch_web`, and rebuilt the six smoke users via a
+throwaway `cmd/seed-web-tmp` seeder (deleted after the run;
+admin carries one explicit grant — the union of all 89
+contract `x-required-permission` values plus one assignment
+per preset role name, a superset of the 13th-round
+94-permission grant; every test exercises only contract
+permissions, so behaviour is identical). The fresh seed
+created new student/invoice ids, so the worker renamed them
+back to the 13th-round values with trigger-disabled updates
+in one transaction (student SMK-0001
+`023008a1-be3c-fa25-bb84-6b49d4a101f3`, INV-000001
+`fb141a50-2191-47d7-b427-3ab2597ad5d2`; zero orphans verified),
+so `helpers.ts` needed no change; INV-000002 kept its fresh
+id `bf84cca3-3a89-4a6a-b931-3da8e1f52aee` (no test references
+it). `scratch_web` now holds exactly 2 attendance sessions
+(1 scheduled, 1 closed — the U3 heatmap seed). Full
+Playwright after the rebuild: **58 passed, 0 skipped**;
+Go **374 pass, 0 fail, 0 skip** under `TZ=Asia/Kolkata`.
+Deviation from the documented procedure: the worker set the
+`web_smoke` role password to the documented test-only user
+password value already recorded in `apps/web/tests/README.md`
+and `helpers.ts`, instead of a fresh value — local test data
+only, but the next re-provision/verification must reset it
+again with `ALTER ROLE web_smoke LOGIN PASSWORD '...'` and
+use the new value in the `DATABASE_URL` for the `:8080`
+backend, per the standing note above.
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in

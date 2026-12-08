@@ -273,6 +273,20 @@ test.describe('gate 9.10: the teacher dashboard renders its KPI row (gap 10 fixe
     await expect(page.getByTestId('kpi-my-classes-today')).not.toContainText('academics.timetable.manage');
     await expect(page.getByTestId('today-timetable')).toBeVisible();
     await expect(page.getByTestId('attendance-heatmap')).toBeVisible();
+    // Heatmap table path, proven against the sessions seeded by
+    // tests/seed-smoke-data.mjs: the Grade 8 row renders one cell
+    // per day of the last five, and the two seeded sessions read
+    // exactly one "Marked" (yesterday, closed through the HTTP
+    // close endpoint) and one "Not marked" (the day before, left
+    // scheduled). The cell text is matched exactly: "Not marked"
+    // contains "Marked" as a substring, so the Marked count uses
+    // an anchored match.
+    const heatmap = page.getByTestId('attendance-heatmap');
+    await expect(heatmap.getByTestId('empty-state')).toHaveCount(0);
+    const grade8Row = heatmap.locator('tr', { hasText: 'Grade 8' });
+    await expect(grade8Row).toBeVisible();
+    await expect(grade8Row.locator('td', { hasText: /^Marked$/ })).toHaveCount(1);
+    await expect(grade8Row.locator('td', { hasText: /^Not marked$/ })).toHaveCount(1);
   });
 });
 

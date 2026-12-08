@@ -1013,6 +1013,16 @@ selected design system) starts only after the user selects.**
   record — left as is), api/openapi/README.md and
   TRACK.md (flagged; U3c owns the README counts if they
   describe the current document). U3c spawns next.
+- 2026-12-08 ~18:05 IST: Gate-10 U3c spawned (branch
+  gate10-heatmap2, worktree from U3's gate10-heatmap +
+  main merged in). Owns: seed script closes the
+  2026-12-07 session via HTTP (idempotent), gate 9.10
+  asserts 1 Marked + 1 Not marked cell, the 2
+  kpi-teacher empty-state tests updated to the seeded
+  reality, README counts if they describe the current
+  document. Must run the FULL Playwright suite green
+  (58/0) before the U3 stack lands. U4b web states
+  spawns after U3c lands (port sequencing).
 - 2026-12-08 ~17:37 IST: Gate-10 U4a LANDED. Worker
   commit `c68cd6d` (21 files, +751/-192):
   screen_states_proof_test.dart, 109 new tests (30
@@ -1058,6 +1068,41 @@ selected design system) starts only after the user selects.**
   judgment. Login/Lock loading stays the submit-button
   spinner, proven mid-flight, deliberately not a
   skeleton.
+- 2026-12-08 ~18:20 IST: Gate-10 U3+U3c LANDED — heatmap
+  proof (b) is now PROVEN. Worker commit `0e61efc` (3 files,
+  +49/-22): `seed-smoke-data.mjs` closes the 2026-12-07
+  Grade 8 session via the HTTP close endpoint (idempotent,
+  skips an already-closed session), gate 9.10 asserts exactly
+  1 Marked + 1 Not marked cell (anchored matches, since "Not
+  marked" contains "Marked"), the 2 `kpi-teacher` empty-state
+  tests updated to the seeded reality (attendance drill-down
+  renders the sessions table with 2 rows, closed + scheduled;
+  heatmap section renders 1 Marked + 1 Not marked). Worker
+  evidence: Go 374/0/0 under TZ=Asia/Kolkata, web build green,
+  full Playwright 58/0, seed re-runs exact no-ops, live smoke
+  /health/ready 200 with 18 modules. Coordinator verified:
+  branch clean, U3 commit `5fe52c7` an ancestor,
+  `scratch_web` holds exactly 2 sessions (1 scheduled, 1
+  closed); merged fast-forward, both worktrees pruned, both
+  branches deleted. A 14th VM replacement hit mid-task
+  (~12:04 IST, uptime 3 min); the worker re-provisioned
+  PostgreSQL from the debs and rebuilt `scratch_web` + the
+  six smoke users, renaming the fresh student/invoice ids
+  back to the 13th-round values so `helpers.ts` stayed valid
+  (INV-000002 kept its fresh id `bf84cca3-...`; no test
+  references it) — recorded in POSTGRES_SETUP.md. Two
+  deviations flagged for the next verification: the worker
+  set the `web_smoke` role password to the documented
+  test-only user password value instead of a fresh value
+  (local test data only; reset again with ALTER ROLE at the
+  next re-provision/verification), and the rebuilt admin
+  grant is the union of the 89 contract permissions + one
+  assignment per preset role name (superset of the 13th-round
+  94-permission grant; behaviour identical, tests exercise
+  only contract permissions). README counts left unchanged:
+  the 274/400 text in `api/openapi/README.md` line 365 sits
+  in the historical "What is Phase 5" section, the same call
+  U3b2 made. U4b web states spawns next (ports free now).
 
 ## Phase 5 plan (units)
 

@@ -6,7 +6,14 @@
 // student Asha Smoke (SMK-0001), guardian Smoke Parent linked to
 // parent@smoke.test, and two invoices: INV-000001 (issued, due
 // 2027-01-15) and INV-000002 (overdue by due date 2026-06-15).
+// Then seeds attendance sessions for Grade 8 (see seedSessions):
+// that step runs on every invocation, not behind the student
+// early exit, because the heatmap proof needs sessions even on a
+// database where the student was seeded by an earlier run.
 // Nothing here touches the app code or any production data.
+
+// The one seeded student (helpers.ts SEEDED_STUDENT_ID).
+const SEEDED_STUDENT_ID = '023008a1-be3c-fa25-bb84-6b49d4a101f3';
 
 const BASE = process.env.SMOKE_API_BASE ?? 'http://127.0.0.1:8080';
 const PASSWORD = process.env.SMOKE_PASSWORD ?? 'smoke-test-only';
@@ -38,10 +45,8 @@ const call = (path, opts = {}) => req(path, { token: cookie, csrf, ...opts });
 
 const students = await call('/api/v1/students?page_size=20');
 if (students.json.data.some((s) => s.admission_number === 'SMK-0001')) {
-  console.log('seed-smoke-data: SMK-0001 already exists, nothing to do.');
-  process.exit(0);
-}
-
+  console.log('seed-smoke-data: SMK-0001 already exists, keeping student and invoices.');
+} else {
 const year = await call('/api/v1/institution/academic-years', {
   method: 'POST',
   body: { name: '2026-27', starts_on: '2026-04-01', ends_on: '2027-03-31' },
@@ -90,3 +95,76 @@ for (const [key, due] of [['seed-inv-1', '2027-01-15'], ['seed-inv-2', '2026-06-
   });
 }
 console.log(`seed-smoke-data: student ${student.json.id} with 2 invoices.`);
+}
+
+await seedSessions();
+
+// Attendance sessions for the teacher-dashboard heatmap. Two
+// sessions are seeded for Grade 8 on days before today, so the
+// "Attendance unmarked" KPI (which counts only today's sessions)
+// stays 0: yesterday, marked open with the seeded student
+// present and then closed through the HTTP close endpoint, so
+// the heatmap renders one "Marked" cell; and the day before,
+// left scheduled, so it renders "Not marked". Existing sessions
+// are matched on structure + date + starts_at and never
+// recreated, and an already-closed session is never re-closed,
+// so re-running the script is a no-op.
+async function seedSessions() {
+  const structures = await call('/api/v1/academics/structures?page_size=20');
+  const g8 = structures.json.data.find((s) => s.code === 'G8')
+    ?? structures.json.data.find((s) => s.name === 'Grade 8');
+  if (!g8) throw new Error('seed-smoke-data: Grade 8 structure not found');
+  const daysAgo = (n) => {
+    const d = new Date();
+    d.setDate(d.getDate() - n);
+    return d.toISOString().slice(0, 10);
+  };
+  const wanted = [
+    { date: daysAgo(1), starts_at: '09:00', mark: true, close: true },
+    { date: daysAgo(2), starts_at: '09:00', mark: false, close: false },
+  ];
+  const existing = await call('/api/v1/attendance/sessions?page_size=100');
+  const have = new Map(existing.json.data.map((s) => [`${s.structure_id}|${s.date}|${s.starts_at}`, s]));
+  // Marking needs attendance.mark, which the teacher preset
+  // holds; the admin login is used for creation only.
+  const teacherLogin = await req('/api/v1/identity/auth/login', {
+    method: 'POST',
+    body: { identifier: 'teacher@smoke.test', password: PASSWORD, device_label: 'seed-smoke-data' },
+  });
+  const teacherCookie = (teacherLogin.setCookie ?? '').split(';')[0];
+  const teacherCall = (path, opts = {}) => req(path, { token: teacherCookie, csrf: teacherLogin.json.csrf_token, ...opts });
+  for (const w of wanted) {
+    const key = `${g8.id}|${w.date}|${w.starts_at}`;
+    let sess = have.get(key);
+    if (!sess) {
+      const created = await call('/api/v1/attendance/sessions', {
+        method: 'POST',
+        body: { structure_id: g8.id, date: w.date, starts_at: w.starts_at },
+      });
+      sess = created.json;
+      console.log(`seed-smoke-data: session ${sess.id} ${w.date} ${w.starts_at} scheduled.`);
+    } else {
+      console.log(`seed-smoke-data: session ${sess.id} ${w.date} ${w.starts_at} already exists (${sess.status}).`);
+    }
+    if (w.mark && sess.status === 'scheduled') {
+      await teacherCall(`/api/v1/attendance/sessions/${sess.id}/mark`, {
+        method: 'POST',
+        body: { records: [{ student_id: SEEDED_STUDENT_ID, status: 'present' }] },
+      });
+      sess = { ...sess, status: 'open' };
+      console.log(`seed-smoke-data: session ${sess.id} marked open.`);
+    }
+    // Closing finalises the session, so the heatmap renders a
+    // "Marked" cell for it. The close endpoint accepts scheduled
+    // and open sessions and 409s on an already-closed one, so a
+    // session that is already closed is skipped, never re-closed.
+    // The admin login is used: admin@smoke.test holds the
+    // explicit permission grant, which includes attendance.mark.
+    if (w.close && sess.status !== 'closed') {
+      await call(`/api/v1/attendance/sessions/${sess.id}/close`, { method: 'POST' });
+      console.log(`seed-smoke-data: session ${sess.id} closed.`);
+    } else if (w.close) {
+      console.log(`seed-smoke-data: session ${sess.id} already closed, nothing to do.`);
+    }
+  }
+}

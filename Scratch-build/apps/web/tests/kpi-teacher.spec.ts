@@ -42,7 +42,14 @@ test.describe('teacher dashboard (fixed: KPI row, timetable, heatmap)', () => {
   test('Attendance unmarked drills down to /academics/attendance', async ({ page }) => {
     await clickKpi(page, 'kpi-attendance-unmarked', /\/academics\/attendance$/);
     await expect(page.getByTestId('page-title').first()).toHaveText('Attendance');
-    await expect(page.getByTestId('empty-state')).toBeVisible();
+    // Sessions are seeded (see tests/seed-smoke-data.mjs), so the
+    // drill-down renders the sessions table, not the empty state:
+    // one closed session and one scheduled session.
+    await expect(page.getByTestId('attendance-table')).toBeVisible();
+    await expect(page.getByTestId('attendance-table').getByTestId('table-row')).toHaveCount(2);
+    await expect(page.getByTestId('attendance-table')).toContainText('closed');
+    await expect(page.getByTestId('attendance-table')).toContainText('scheduled');
+    await expect(page.getByTestId('empty-state')).toHaveCount(0);
   });
 
   test('Marks due drills down to the filtered assessments list', async ({ page }) => {
@@ -68,11 +75,18 @@ test.describe('teacher dashboard (fixed: KPI row, timetable, heatmap)', () => {
   test('class attendance heatmap section is present', async ({ page }) => {
     await expect(page.getByTestId('attendance-heatmap')).toBeVisible();
     await expect(page.getByTestId('attendance-heatmap')).toContainText('Class attendance heatmap');
-    // No sessions exist in the seeded data, so the heatmap shows
-    // the shared empty state with its next action, not a table of
-    // fabricated figures.
-    await expect(page.getByTestId('attendance-heatmap').getByTestId('empty-state')).toBeVisible();
-    await expect(page.getByTestId('attendance-heatmap').getByTestId('empty-state')).toContainText('No attendance sessions yet');
+    // Sessions are seeded (see tests/seed-smoke-data.mjs), so the
+    // heatmap renders its table, not the empty state: the Grade 8
+    // row has one "Marked" cell (yesterday's session, closed
+    // through the HTTP close endpoint) and one "Not marked" cell
+    // (the day before, left scheduled). The cell text is matched
+    // exactly: "Not marked" contains "Marked" as a substring, so
+    // the Marked count uses an anchored match.
+    await expect(page.getByTestId('attendance-heatmap').getByTestId('empty-state')).toHaveCount(0);
+    const grade8Row = page.getByTestId('attendance-heatmap').locator('tr', { hasText: 'Grade 8' });
+    await expect(grade8Row).toBeVisible();
+    await expect(grade8Row.locator('td', { hasText: /^Marked$/ })).toHaveCount(1);
+    await expect(grade8Row.locator('td', { hasText: /^Not marked$/ })).toHaveCount(1);
   });
 
   test('teacher SideNav shows Timetable (gap 3 fixed) and hides Campus (gap 1)', async ({ page }) => {
