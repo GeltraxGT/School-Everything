@@ -367,6 +367,83 @@ again with `ALTER ROLE web_smoke LOGIN PASSWORD '...'` and
 use the new value in the `DATABASE_URL` for the `:8080`
 backend, per the standing note above.
 
+**Re-provisioned again 2026-12-08 after a fifteenth VM
+replacement (~19:32 IST, uptime 1 min at 19:33 — it landed
+mid-task inside the gate-10 coordinator's full Playwright run,
+killing it with SIGTERM at ~16.6 min).** The replacement again
+wiped the installed packages, the cluster data in
+`/var/lib/postgresql/16/main`, and every test database (test
+data only, nothing real lost). The eight `.deb` files at
+`~/pgsql-binaries/debs/` survived, as did Go 1.24.0 at
+`~/go-dist/go` and the Flutter SDK at `~/flutter-sdk`, and all
+workspace files (the U4c branch had landed cleanly before the
+replacement). The gate10-U5a worker re-provisioned in worktree
+`~/workspace/work-scratch-pg15` (branch `pg-reprovision15`,
+base local main `9c54b88`, remote main
+`b23c694da74d27e87c7151bb8c0805e76ef56844`): re-ran `dpkg -i`
+on the eight files in the order listed below,
+`pg_ctlcluster 16 main start`, recreated the `scratch_test`
+role and database plus a fresh `scratch_verify` database, and
+re-verified the full gate-10 baseline:
+`go test -count=1 -p 1 -v ./...` with `TEST_DATABASE_URL` set
+gives **374 pass, 0 fail, 0 skip** under `TZ=Asia/Kolkata`
+and again **374 pass, 0 fail, 0 skip** under `TZ=UTC` (20
+packages ok in each run); without `TEST_DATABASE_URL` it gives
+141 pass, 0 fail, 233 skip (the 233 database tests skip
+`BLOCKED`, never counted as passing). `gofmt -l .` clean,
+`go vet ./...` pass. The known `TestWSReadEventBroadcast`
+flake did not appear in either Go run. `flutter analyze` in
+`apps/mobile` gives no issues; `flutter test` gives **389
+pass, 4 skipped, 0 fail**. `flutter analyze` in
+`apps/ui-explorations` gives no issues; `flutter test` gives
+**121 pass, 0 skipped, 0 fail**. Web `npm run build` green
+(1.54s, chunk-size warning as before; the worktree had no
+`node_modules`, so it symlinked the main checkout copy, no
+installs). `scratch_web` also had to be rebuilt again (role
+`web_smoke` with a fresh password — run-time use only, not
+recorded in the repo — + database + the six smoke users via a
+throwaway `cmd/seed-web-tmp` seeder using the repo's own
+`identity.CreateUser` / `CreateMembership` calls, deleted
+after the run; admin carries one explicit 95-permission grant
+— the union of the `perm*` constants and the
+`rolePermissions` map plus the inline
+`platform.tenant.create`, recomputed from the code at
+re-provision time, one more than the 13th round's 94 because
+the set grew; parent user id pinned to the value
+`seed-smoke-data.mjs` hard-codes,
+`15d49bc6-b499-4f64-ac5c-a2fb320e9675`, before its membership
+existed; display names restored incl. `Smoke Parent`). The
+fresh seed created new student/invoice ids, so the worker
+renamed them back to the 13th-round values with
+trigger-disabled updates in one transaction (student SMK-0001
+`023008a1-be3c-fa25-bb84-6b49d4a101f3`, INV-000001
+`fb141a50-2191-47d7-b427-3ab2597ad5d2`; zero orphans verified
+across all 42 referencing-column checks), so `helpers.ts`
+needed no change; INV-000002 kept its fresh id
+`9236af77-dd94-4500-8081-b1ac0e17e808` (no test references
+it). `scratch_web` now holds exactly 2 attendance sessions
+(2026-12-07 09:00 closed, 2026-12-06 09:00 scheduled — the U3
+heatmap seed). Full Playwright after the rebuild: **93
+passed, 0 failed** (19.0m — 58 pre-existing + 35 in
+`screen-states.spec.ts`). Live smoke on the built binary from
+the module root (`/health/ready` 200, db ready, 18 modules;
+unauthenticated `/api/v1/finance/invoices` 401,
+unauthenticated `/api/v1/ws` 401; authenticated admin login
+reads student SMK-0001 Asha Smoke and invoice INV-000001
+issued) passes; the server was stopped afterwards. Note for
+the next re-provision: the `web_smoke` role password is reset
+each time (test-only value, not recorded in the repo); reset
+it with `ALTER ROLE web_smoke LOGIN PASSWORD '...'` and use
+the new value in the `DATABASE_URL` for the `:8080` backend.
+Deviation from the documented procedure: the rename temp SQL
+files were first created mode 660 under this shell's umask
+0007, so the postgres user could not read them and the first
+rename run silently did nothing (old ids still in place);
+`chmod 644` and a re-run applied all 44 updates — verify the
+new ids are actually in the tables after any rename run, and
+prefer creating such temp files mode 644 (they hold test-only
+UUIDs, no secrets).
+
 ## What was tried
 
 1. `apt-get update` — started, then made almost no progress in

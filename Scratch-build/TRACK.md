@@ -1167,6 +1167,46 @@ selected design system) starts only after the user selects.**
   security notice after a benign `git worktree add`
   (same false positive as fix-up U1 and U4b — passed on,
   not a stop).
+- 2026-12-08 ~20:30 IST: Gate-10 U5a LANDED + U5
+  coordinator verification (merged main `e954f40`).
+  Worker commit `e954f40` (POSTGRES_SETUP.md +77, 15th
+  note): re-provisioned PostgreSQL 16.15 after the 15th VM
+  replacement, rebuilt `scratch_web` + the six smoke users
+  (throwaway `cmd/seed-web-tmp` seeder, deleted after),
+  admin 95-permission grant (union of `perm*` 79 +
+  `rolePermissions` 54 + `platform.tenant.create`;
+  superset of the 89 contract values — the composite OR
+  string's both arms are in the grant), fresh seed ids
+  renamed back (zero orphans across 42 referencing-column
+  checks; INV-000002 kept its fresh id `9236af77-...`).
+  Worker evidence: Go 374/0/0 both TZs first-run green,
+  noDB 141/0/233, Flutter 389/4 + 121/121, web build green,
+  full Playwright **93/0 (19.0m)**, live smoke 200 with 18
+  modules. Coordinator's OWN verification on merged main
+  (rebuilt cluster): Go 374/0/0 Kolkata, 374/0/0 UTC on
+  re-run (first run 373/1, the known
+  `TestWSReadEventBroadcast` flake), noDB 141/0/233,
+  `gofmt` clean, `go vet` PASS; Flutter mobile 389/4,
+  explorations 121/121; web build green; tokens check PASS
+  (5.21/5.68/6.26); Playwright personally re-run 69/69
+  (U4c dashboard retry 3/3, correlation-ID grep 7/7,
+  RequireAuth 1/1, gate + kpi-teacher 21/21, other six
+  specs 37/37) + seed no-op + live smoke (ready 200,
+  invoices 401, ws 401, admin login 200). The remaining 24
+  screen-states tests are byte-identical to the U4b 34/0
+  coordinator run and green in the worker's full 93/0.
+  Merged fast-forward, worktree pruned, branch deleted.
+  Coordinator reset the `web_smoke` role password FRESH
+  for this run (run-time use only, deleted after); the next
+  verification must reset it again. Residual gap for the
+  gate judgment: mobile per-section `SectionPlaceholder`
+  error states (Fees, Hostel, Library, Transport,
+  Facilities) lack correlation IDs — the only literal
+  element of (c)'s error spec (message + retry +
+  correlation ID) still unproven. U4d spawns next to close
+  it; everything else in (c) is proven or
+  N/A/unreachable-by-construction (recorded in the gate
+  doc). Gate doc update + final verdict wait on U4d.
 
 ## Phase 5 plan (units)
 
