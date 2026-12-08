@@ -74,6 +74,9 @@ func moduleWithHandler(h *handler) registry.Module {
 			mux.HandleFunc("GET /api/v1/attendance/sessions/{sessionId}", func(w http.ResponseWriter, r *http.Request) {
 				h.getSession(w, r)
 			})
+			mux.HandleFunc("POST /api/v1/attendance/sessions/{sessionId}/close", func(w http.ResponseWriter, r *http.Request) {
+				h.closeSession(w, r)
+			})
 			mux.HandleFunc("POST /api/v1/attendance/sessions/{sessionId}/mark", func(w http.ResponseWriter, r *http.Request) {
 				h.markSession(w, r)
 			})

@@ -401,6 +401,82 @@ func TestMarkClosedSessionRequiresCorrection(t *testing.T) {
 	}
 }
 
+func TestCloseSession(t *testing.T) {
+	env := newTestEnv(t)
+	teacher := env.login(t, env.teacherAEmail)
+	admin := env.login(t, env.adminAEmail)
+	teacherB := env.login(t, env.teacherBEmail)
+	structure := newUUID()
+	student := newUUID()
+
+	close := func(c *client, sessionID string, csrf bool) *httptest.ResponseRecorder {
+		return env.do(t, http.MethodPost, "/api/v1/attendance/sessions/"+sessionID+"/close", nil, c, csrf)
+	}
+	// Scheduled -> closed.
+	sess := env.createSession(t, teacher, structure, "2026-12-07", "09:00", nil)
+	res := close(teacher, sess.ID, true)
+	if res.Code != http.StatusOK {
+		t.Fatalf("close scheduled session = %d: %s", res.Code, res.Body.String())
+	}
+	var closed AttendanceSession
+	if err := json.Unmarshal(res.Body.Bytes(), &closed); err != nil {
+		t.Fatalf("decode closed session: %v", err)
+	}
+	if closed.ID != sess.ID || closed.Status != "closed" {
+		t.Fatalf("closed session = %+v, want the session closed", closed)
+	}
+	// Closing twice is a conflict.
+	res = close(teacher, sess.ID, true)
+	if res.Code != http.StatusConflict || decodeError(t, res) != "attendance.session_closed" {
+		t.Fatalf("close twice = %d %s, want 409 attendance.session_closed", res.Code, res.Body.String())
+	}
+	// Marking a session closed through the endpoint still needs
+	// a correction.
+	res = env.do(t, http.MethodPost, "/api/v1/attendance/sessions/"+sess.ID+"/mark",
+		map[string]any{"records": []map[string]any{{"student_id": student, "status": "present"}}}, teacher, true)
+	if res.Code != http.StatusConflict || decodeError(t, res) != "attendance.session_closed" {
+		t.Fatalf("mark after close = %d %s, want 409 attendance.session_closed", res.Code, res.Body.String())
+	}
+	// Open -> closed.
+	sess2 := env.createSession(t, teacher, structure, "2026-12-08", "09:00", nil)
+	env.mark(t, teacher, sess2.ID, []map[string]any{{"student_id": student, "status": "present"}})
+	res = close(teacher, sess2.ID, true)
+	if res.Code != http.StatusOK {
+		t.Fatalf("close open session = %d: %s", res.Code, res.Body.String())
+	}
+	_ = json.Unmarshal(res.Body.Bytes(), &closed)
+	if closed.Status != "closed" {
+		t.Fatalf("closed open session status = %q, want closed", closed.Status)
+	}
+	// No attendance.mark means no close: the plain admin role is
+	// forbidden.
+	sess3 := env.createSession(t, teacher, structure, "2026-12-09", "09:00", nil)
+	res = close(admin, sess3.ID, true)
+	if res.Code != http.StatusForbidden || decodeError(t, res) != "identity.forbidden" {
+		t.Fatalf("admin close = %d %s, want 403 identity.forbidden", res.Code, res.Body.String())
+	}
+	// Cross-tenant close is 404, and the session is untouched.
+	res = close(teacherB, sess3.ID, true)
+	if res.Code != http.StatusNotFound || decodeError(t, res) != "attendance.not_found" {
+		t.Fatalf("cross-tenant close = %d %s, want 404 attendance.not_found", res.Code, res.Body.String())
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/attendance/sessions/"+sess3.ID, nil, teacher, false)
+	_ = json.Unmarshal(res.Body.Bytes(), &closed)
+	if closed.Status != "scheduled" {
+		t.Fatalf("session after cross-tenant close = %q, want scheduled", closed.Status)
+	}
+	// An unknown session is 404.
+	res = close(teacher, newUUID(), true)
+	if res.Code != http.StatusNotFound || decodeError(t, res) != "attendance.not_found" {
+		t.Fatalf("close unknown session = %d %s, want 404 attendance.not_found", res.Code, res.Body.String())
+	}
+	// Closing without CSRF is refused.
+	res = close(teacher, sess3.ID, false)
+	if res.Code != http.StatusForbidden || decodeError(t, res) != "identity.csrf_invalid" {
+		t.Fatalf("close without CSRF = %d %s, want 403 identity.csrf_invalid", res.Code, res.Body.String())
+	}
+}
+
 func TestCorrectionsApprovalTrail(t *testing.T) {
 	env := newTestEnv(t)
 	teacher := env.login(t, env.teacherAEmail)

@@ -195,6 +195,22 @@ func (h *handler) markSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
+func (h *handler) closeSession(w http.ResponseWriter, r *http.Request) {
+	auth := h.requireAuth(w, r)
+	if auth == nil {
+		return
+	}
+	if !h.requireCSRF(w, r, auth) {
+		return
+	}
+	sess, err := h.svc.Close(r.Context(), auth, r.PathValue("sessionId"), correlationID(r))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, sess)
+}
+
 func (h *handler) listRecords(w http.ResponseWriter, r *http.Request) {
 	auth := h.requireAuth(w, r)
 	if auth == nil {

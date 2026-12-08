@@ -21730,6 +21730,119 @@
         "x-required-permission": "attendance.mark"
       }
     },
+    "/api/v1/attendance/sessions/{sessionId}/close": {
+      "post": {
+        "description": "Closes an attendance session of the session tenant. A scheduled session and an open session may both close; closing finalises the session, so a closed session cannot be closed again and cannot be marked directly (a correction is the path for closed sessions). Requires permission attendance.mark. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          },
+          {
+            "description": "Session identifier.",
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttendanceSession"
+                }
+              }
+            },
+            "description": "Attendance session closed."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission attendance.mark is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission attendance.mark is required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "attendance.not_found",
+                    "message": "Attendance session was not found.",
+                    "module": "attendance"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Attendance session was not found."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "attendance.session_closed",
+                    "message": "Attendance session is already closed.",
+                    "module": "attendance"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Attendance session is already closed."
+          }
+        },
+        "summary": "Close attendance session",
+        "tags": [
+          "Attendance"
+        ],
+        "x-domain": "attendance",
+        "x-phase": 2,
+        "x-required-permission": "attendance.mark"
+      }
+    },
     "/api/v1/attendance/sessions/{sessionId}/mark": {
       "post": {
         "description": "Marks attendance for a session of the session tenant. Only assigned teachers may mark their own sessions. Requires permission attendance.mark. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",

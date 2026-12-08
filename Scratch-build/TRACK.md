@@ -1002,6 +1002,17 @@ selected design system) starts only after the user selects.**
   the mechanical 274→275 / 400→401 bump in the 4 test
   files + comments/Logf strings, then re-runs the suite
   to 374/0/0. No system security notice this run.
+- 2026-12-08 ~18:00 IST: Gate-10 U3b+U3b2 LANDED.
+  Coordinator merged branch gate10-count-bump into
+  main (merge commit `c495e03`, 9 files, +256/-17),
+  pruned both worktrees, deleted both branches, dropped
+  the throwaway scratch_test_gap3b + scratch_test_countbump
+  databases. U3b2's bump was verified on its report
+  (374/0/0 with DB, 141/0/233 without). Stale 274/400
+  counts remain in docs/qa/PHASE5_GATE.md (historical
+  record — left as is), api/openapi/README.md and
+  TRACK.md (flagged; U3c owns the README counts if they
+  describe the current document). U3c spawns next.
 - 2026-12-08 ~17:37 IST: Gate-10 U4a LANDED. Worker
   commit `c68cd6d` (21 files, +751/-192):
   screen_states_proof_test.dart, 109 new tests (30

@@ -1324,8 +1324,8 @@ func TestPhase4ContractSpotCheck(t *testing.T) {
 	}
 	components, _ := doc["components"].(map[string]any)
 	schemas, _ := components["schemas"].(map[string]any)
-	if len(paths) != 274 {
-		t.Fatalf("openapi paths = %d, want 274", len(paths))
+	if len(paths) != 275 {
+		t.Fatalf("openapi paths = %d, want 275", len(paths))
 	}
 	if len(schemas) != 383 {
 		t.Fatalf("openapi schemas = %d, want 383", len(schemas))

@@ -626,6 +626,37 @@ func (s *Service) Mark(ctx context.Context, auth *identity.AuthContext, sessionI
 	return AttendanceRecordListResponse{Data: data, Pagination: paginate(1, pageSize, len(data))}, nil
 }
 
+// Close closes an attendance session. A scheduled session and an
+// open session may both close; closing finalises the session, so
+// a closed session cannot be closed again and cannot be marked
+// directly (a correction is the path for closed sessions).
+// Closing touches no record and no marked_by: a session closed
+// without marking stays unmarked.
+func (s *Service) Close(ctx context.Context, auth *identity.AuthContext, sessionID string, correlationID string) (*AttendanceSession, error) {
+	tenant, err := requirePermission(auth, "attendance.mark")
+	if err != nil {
+		return nil, err
+	}
+	_ = correlationID
+	sess, err := s.sessionByID(ctx, s.pool, tenant, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if sess.Status == "closed" {
+		return nil, errAttendance("attendance.session_closed", 409, "Attendance session is already closed.")
+	}
+	now := time.Now().UTC()
+	closed, err := scanSession(s.pool.QueryRow(ctx,
+		`UPDATE attendance_sessions SET status = 'closed',
+		 updated_at = $1, updated_by_user_id = $2 WHERE id = $3
+		 RETURNING `+sessionColumns,
+		now, auth.User.ID, sessionID))
+	if err != nil {
+		return nil, fmt.Errorf("attendance: close session: %w", err)
+	}
+	return &closed, nil
+}
+
 // ListRecords lists the records of one session of the tenant.
 func (s *Service) ListRecords(ctx context.Context, auth *identity.AuthContext, sessionID string, page, pageSize int) (AttendanceRecordListResponse, error) {
 	tenant, err := requirePermission(auth, "attendance.mark")
