@@ -282,6 +282,7 @@ class _FeesPageState extends State<FeesPage>
       state: error.code == 'platform.offline'
           ? SectionState.offline
           : SectionState.error,
+      correlationId: error.correlationId,
       onRetry: _load,
     );
   }

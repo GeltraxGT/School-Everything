@@ -244,6 +244,7 @@ class _LibraryPageState extends State<LibraryPage>
       state: error.code == 'platform.offline'
           ? SectionState.offline
           : SectionState.error,
+      correlationId: error.correlationId,
       onRetry: _load,
     );
   }

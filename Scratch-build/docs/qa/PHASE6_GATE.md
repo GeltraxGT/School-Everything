@@ -225,3 +225,162 @@ remaining web screens).
   authenticated users) and the missing endpoints (live
   trip/position, rooms list, report-card by id) remain
   out of scope, as before.
+
+## Follow-up — final gate work, item 10 (a)/(b)/(c) (2026-12-08)
+
+User decision 2026-12-08 ~15:50 IST (tapped "Go — option (i),
+the narrower read"). Scope was exactly: (a) backend gap 3 with
+option (i) — let the timetable READ accept
+`academics.structure.read`, which teachers already hold (do NOT
+grant `academics.timetable.manage` — option (ii), not chosen);
+(b) seed attendance sessions and prove the heatmap table path;
+(c) exhaustive per-screen loading/empty/error/offline proof
+(mobile `ScreenStates` + web shared states). Out of scope: the
+other 8 backend gaps, the missing endpoints, option (ii), and
+any teacher-dashboard redesign beyond what (a)–(c) need.
+
+Units (all landed on main; coordinator-owned verification below,
+not worker claims): U1 pilot — PostgreSQL re-provision after the
+13th VM replacement + baseline re-verify (commit `edba98f`,
+remote `a88446aa`); U2 gap 3 — timetable read accepts either
+permission (commit `3083572`); U2b — `kpi-teacher.spec.ts` 11/0
++ nav/permissions updates (commit `afbc01a`); U2c — gate 9.10
+assertion replaced, teacher nav test moved (commit `7bcd63e`);
+U2d — 403 body names both permissions + new test (commit
+`32c0f00`); gap-3 stack merged and pushed, remote `43ed4c03`
+(gap 3 MET); U3 heatmap — seed restructured, two Grade 8
+sessions, gate 9.10 asserts 2 "Not marked" cells (commit
+`5fe52c7`); U3b — POST `/api/v1/attendance/sessions/{id}/close`
++ OpenAPI path (commit `404ab3a`); U3b2 — contract counts
+274/400 → 275/401 (commit `96d0e67`); U3b+U3b2 merged and
+pushed, remote `efe89307`; U3c — seed closes the 2026-12-07
+session via HTTP, gate 9.10 asserts 1 Marked + 1 Not marked,
+kpi-teacher empty-state tests updated (commit `0e61efc`,
+remote `ae674662`); U4a mobile states — 109 proof tests, 20 lib
+files converted (commit `c68cd6d`, remote `c9b690ee`); U4a2 —
++21 tests, SessionsPage harness, TenantSelect empty converted
+(commit `857f643`, remote `fdbeb530`); U4b web states — 34
+tests in a new spec + 5 missing-state fixes (commit `118f338`,
+remote `18e75cca`); U4c states-fix — dashboard error retry,
+login correlation ID, RequireAuth skeleton (commit `ad8c21c`,
+remote `b23c694d`); U5a — PostgreSQL re-provision after the
+15th VM replacement + baseline re-verify (commit `e954f40`);
+U4d section-corr — correlation ID on per-section error states
+(commit `4437d24`, merged main). Two more VM replacements hit
+during this work (14th ~12:04 IST mid-U3c, 15th ~19:32 IST
+mid-U5-verification, killing the coordinator's full Playwright
+run at ~16.6 min); both were recovered from inside the units,
+see `docs/database/POSTGRES_SETUP.md` 14th/15th notes. The
+`web_smoke` role password was reset fresh at each
+re-provision/verification (run-time use only, never recorded).
+
+### New verdicts
+
+| # | Brief §9 item | Verdict | Evidence |
+|---|---|---|---|
+| 10(a) | Backend gap 3: teacher timetable read | MET | `internal/domains/timetable/service.go`: `requireAnyPermission` helper; `ListSlots` + `GetSlot` accept `academics.timetable.manage` OR `academics.structure.read`; all 7 write paths stay manage-only. 5 new Go tests (4 in U2, 1 in U2d naming both permissions in the 403 body). Live curl: teacher list 200 (0 slots in `scratch_web`), teacher write 403 naming manage alone, parent 403 naming both permissions. Dashboard gap-3 copy + OpenAPI read descriptions + `x-required-permission` updated. Option (ii) was not built. |
+| 10(b) | Heatmap table path with seeded sessions | MET | `seed-smoke-data.mjs` seeds two Grade 8 sessions (2026-12-07 09:00, marked then closed via the HTTP close endpoint; 2026-12-06 09:00, scheduled) and is idempotent (re-runs are exact no-ops). Gate 9.10 asserts exactly 1 Marked + 1 Not marked cell in the Grade 8 heatmap row; the 2 `kpi-teacher` empty-state tests now assert the seeded reality (sessions table 2 rows; heatmap 1+1). The close endpoint (U3b) is `POST /api/v1/attendance/sessions/{id}/close`, gated on `attendance.mark`, scheduled→closed and open→closed, double close 409 `attendance.session_closed`, mark after close 409, cross-tenant 404; no event emitted (none covers session close). OpenAPI 275 paths / 401 ops. |
+| 10(c) | Every screen has loading, empty, error and offline states | MET | Mobile: proof file `apps/mobile/test/screen_states_proof_test.dart` now 144 tests (130 from U4a/U4a2 + 14 section-correlation-ID tests from U4d); `flutter test` 403 pass / 4 skipped. Every data screen's loading skeleton, empty, error (message + retry + correlation ID) and offline states are proven; per-section `SectionPlaceholder` errors now render `Reference: <id>` (Fees 4, Hostel 5, Library 4, Facilities 1 via existing delegation; Transport has no per-section error state — page-level only, already proven). Web: `apps/web/tests/screen-states.spec.ts` 35 tests covering all 41 routes in `App.tsx` (inventory in the spec header); every list screen proven via `?q=` empty, live 500 + envelope + echoed correlation ID, abort-offline with retry + recovery; dashboard error retry + recovery, login correlation ID (live probe: wrong-password login returns 401 with `X-Correlation-Id` header), and RequireAuth skeleton proven in U4c. Full Playwright 93 passed / 0 failed (58 pre-existing + 35 new). Contrast remains token-level only (`check.py` PASS: worst light 5.21:1, dark 5.68:1, high-contrast 6.26:1). No real-device check exists; mobile is headless widget tests, web is headless Playwright. |
+
+Recorded limitations (carried findings, not gate-blockers — the
+state system is complete; these sit outside it or are
+unreachable by construction): mobile — 5 unreachable/dead empty
+branches (2 from U4a2 + 3 from U4a: preferences "No
+preferences", RolePicker "No role on this account", StudentDetail
+/ RouteDetail / PayPage dead branches), no per-screen 403 widget
+tests (403 proven at component level in the gate test),
+Login/Lock loading stays the submit-button spinner (proven
+mid-flight — an action indicator, not a data-loading state),
+Splash/CampusPage/ProfilePage N/A (splash is itself the loading
+indicator; static/sync screens), Hostel `room` sub-error
+unproven (needs a seeded active allocation; same shared code
+path as 8 proven keys), offline section states carry no
+correlation ID by construction (no server round-trip; web
+offline shows a client-generated UUID instead — noted
+inconsistency), Fees balance-card and Transport inline error
+texts are content-level degradation showing the plain message,
+not state widgets. Web — `/tenant` and `/admin/roles` N/A (no
+fetch, render-only), detail-page empty branches unreachable
+(missing record 404s into the error state), message-thread inner
+list unproven (no seeded conversation; creating one is a write),
+analytics/admin-settings empty unreachable (200-null never
+returned), dashboard offline steps recover via reload rather
+than the retry button (retry present, not exercised there),
+login offline `Reference:` is the client-generated request UUID.
+
+Product/backend findings awaiting the user's decision (not
+states gaps — the error states are proven): the results page can
+never render a list (`GET /api/v1/assessment/report-cards`
+400s without `student_id` + `term_id` UUIDs and the page has no
+picker for them; needs a filter UI or endpoint default); the
+student-detail Guardians section renders blank names (endpoint
+returns relationship rows without names; needs endpoint embed or
+page fetch). The 9 U6 backend gaps (incl.
+`/institution/config` open to all authenticated users) and the
+missing endpoints (live trip/position, rooms list, report-card
+by id) remain out of scope, as before.
+
+Items 1, 2, 3, 4, 5, 6, 7, 8, 9 keep their part-2 / fix-up
+verdicts; nothing in this work changed them, and the suites
+covering them are green on merged main.
+
+### Overall gate verdict: MET
+
+All three parts of item 10 are MET ((a) gap 3, (b) heatmap,
+(c) per-screen states), and items 1, 5, 7 were already MET in
+the fix-up. The Phase 6 part 2 gate — "One Connected Product
+UI" brief §9 — is MET.
+
+### Coordinator verification numbers (merged main `4437d24`)
+
+- Go: `gofmt -l .` clean, `go vet ./...` pass.
+- Go with a real DB (rebuilt 15th-round cluster):
+  **374 pass / 0 fail / 0 skip under `TZ=Asia/Kolkata`,
+  374 / 0 / 0 under `TZ=UTC`** (`go test -count=1 -p 1 -v
+  ./...`). The known `TestWSReadEventBroadcast` timing flake
+  appeared once in the first UTC run ("timed out waiting for
+  matching event") and the full UTC re-run gives 374 / 0 / 0.
+  (Run on main `e954f40`; U4d touches Flutter files only, so
+  the Go tree is identical on `4437d24`.)
+- Go without `TEST_DATABASE_URL`: **141 pass / 0 fail /
+  233 skip** (BLOCKED skips, as expected).
+- Flutter mobile: `flutter analyze` no issues;
+  `flutter test` **403 pass / 4 skipped** (389 + 14 new
+  section-correlation-ID tests; coordinator re-ran in the U4d
+  worktree before landing: analyze clean, new tests 14/14 by
+  name, full suite 403/4).
+- Flutter explorations (archive-marked, untouched):
+  `flutter analyze` no issues; `flutter test` **121/121**.
+- Web: `npm run build` green.
+- Playwright (headless shell 1248, live Go backend on :8080
+  against rebuilt `scratch_web`): full suite **93 passed /
+  0 failed** per the U5a worker on the rebuilt cluster (58
+  pre-existing + 35 in `screen-states.spec.ts`). The
+  coordinator personally re-ran 69/69 on merged main (U4c
+  dashboard retry 3/3, correlation-ID grep 7/7, RequireAuth
+  1/1, gate + kpi-teacher 21/21, other six specs 37/37) plus
+  seed no-op and live smoke; the remaining 24 screen-states
+  tests are byte-identical to the U4b 34/0 coordinator run.
+  (Run on main `e954f40`; U4d touches Flutter files only, so
+  the web tree is identical on `4437d24`.)
+- Tokens: `check.py` PASS (worst light 5.21:1, dark 5.68:1,
+  high-contrast 6.26:1).
+- Live smoke on a built binary from the module root
+  (`/health/ready` 200, db ready, 18 modules; unauthenticated
+  finance invoices 401; unauthenticated WS 401; admin login
+  200).
+- OpenAPI: 275 paths / 401 ops (after the close endpoint).
+
+### Done / In progress / Left (final gate close)
+
+- Done: item 10 (a), (b), (c) all MET with the evidence above;
+  overall Phase 6 part 2 gate MET; `POSTGRES_SETUP.md` 13th,
+  14th, 15th re-provision notes; this follow-up section; full
+  coordinator verification numbers above.
+- In progress: none. No workers running.
+- Left: the two product/backend findings awaiting the user's
+  decision (results-page filter UI or endpoint default;
+  guardians endpoint embed or page fetch); the 9 U6 backend
+  gaps and the missing endpoints remain out of scope; no
+  real-device check exists (headless only); contrast is
+  proven at token level only.

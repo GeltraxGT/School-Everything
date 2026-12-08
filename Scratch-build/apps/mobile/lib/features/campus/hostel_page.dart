@@ -282,6 +282,7 @@ class _HostelPageState extends State<HostelPage>
       state: error.code == 'platform.offline'
           ? SectionState.offline
           : SectionState.error,
+      correlationId: error.correlationId,
       onRetry: _load,
     );
   }

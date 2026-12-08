@@ -1207,6 +1207,40 @@ selected design system) starts only after the user selects.**
   it; everything else in (c) is proven or
   N/A/unreachable-by-construction (recorded in the gate
   doc). Gate doc update + final verdict wait on U4d.
+- 2026-12-08 ~20:40 IST: Gate-10 U4d LANDED — the residual
+  (c) gap is closed. Worker commit `4437d24` (5 files,
+  +241): `SectionPlaceholder` gains an optional
+  `correlationId` param rendering `Reference: <id>` (same
+  convention as page-level `ErrorState`); Fees/Hostel/
+  Library `_sectionError` thread `error.correlationId`
+  through (one line each — the `ApiError` was already
+  stored whole, only the ID was not rendered). Grep
+  settled the affected set: only Fees, Hostel, Library
+  render a `SectionPlaceholder` error; Facilities already
+  delegated to `ScreenStates.error` (proven by a new test
+  through the section path); Transport has no per-section
+  error state (page-level only, already proven).
+  14 new tests in the proof file, one per section-error
+  key (Fees 4, Hostel 5, Library 4, Facilities 1), each
+  failing a real endpoint through `LenientFakeClient` with
+  a deterministic `x-correlation-id` header and asserting
+  that exact server-sent ID. Coordinator re-ran in the
+  worktree: analyze clean, new tests 14/14 by name, full
+  mobile suite **403 pass / 4 skipped** (389 + 14).
+  Merged fast-forward, worktree pruned, branch deleted.
+  One system security notice after a benign `git worktree
+  add` (same false positive — passed on, not a stop).
+  Flagged for the gate judgment (not blockers — see the
+  gate doc): Fees balance-card and Transport inline error
+  texts are content-level degradation, not state widgets,
+  and show the plain message without an ID; Hostel `room`
+  sub-error unproven (needs a seeded active allocation;
+  same shared code path as 8 proven keys); offline section
+  states carry no ID by construction (no server
+  round-trip; web offline shows a client-generated UUID
+  instead — noted inconsistency). With U4d landed, item 10
+  (c) has no known residual gap in the state system; the
+  gate doc follow-up section + final verdict are next.
 
 ## Phase 5 plan (units)
 

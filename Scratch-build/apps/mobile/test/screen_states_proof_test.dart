@@ -46,6 +46,7 @@ import 'package:school_platform/features/finance/invoice_receipt_page.dart';
 import 'package:school_platform/features/finance/pay_page.dart';
 import 'package:school_platform/features/finance/receipt_detail_page.dart';
 import 'package:school_platform/features/home/dashboard_page.dart';
+import 'package:school_platform/features/home/section_placeholder.dart';
 import 'package:school_platform/features/notifications/inbox_page.dart';
 import 'package:school_platform/features/notifications/preferences_page.dart';
 import 'package:school_platform/features/staff/approvals_page.dart';
@@ -1133,5 +1134,223 @@ void main() {
       expect(auth.status, AuthStatus.failure);
       expect(find.text('Something broke.'), findsOneWidget);
     });
+  });
+
+  group('screen states follow-up: per-section errors show the correlation ID', () {
+    /// An API whose students load and every section loads empty,
+    /// except [failedPath], which fails 500 carrying [correlationId]
+    /// as its `x-correlation-id` header. The ApiClient echoes that
+    /// header onto the ApiError, so the test asserts the exact ID
+    /// the server sent — the same fake-error mechanism the
+    /// page-level 500 group uses, with the server echo made
+    /// deterministic instead of the client's generated UUID.
+    ApiClient sectionApi({
+      required String failedPath,
+      required String correlationId,
+    }) {
+      final handlers = emptyHandlers();
+      handlers['/api/v1/students'] = (_) =>
+          jsonResponse(pageOf([studentJson()]), 200);
+      handlers[failedPath] = (_) => jsonResponse(
+        errorBody('platform.internal', 'Something broke.'),
+        500,
+        headers: {'x-correlation-id': correlationId},
+      );
+      return apiWithClient(LenientFakeClient(handlers));
+    }
+
+    /// Pumps [build] with only [failedPath] failing, opens [tab]
+    /// when the section is not the default tab, and proves the
+    /// section error shows the server's correlation ID with retry.
+    /// [placeholder] is false for Facilities, whose section error
+    /// delegates to the page-level ErrorState instead of a
+    /// SectionPlaceholder.
+    Future<void> checkSectionError(
+      WidgetTester tester, {
+      required Widget Function(ApiClient) build,
+      required String failedPath,
+      required String correlationId,
+      required String title,
+      String? tab,
+      bool placeholder = true,
+    }) async {
+      final api = sectionApi(
+        failedPath: failedPath,
+        correlationId: correlationId,
+      );
+      await tester.pumpWidget(wrap(build(api)));
+      await tester.pumpAndSettle();
+      if (tab != null) {
+        await tester.tap(find.text(tab));
+        await tester.pumpAndSettle();
+      }
+      if (placeholder) {
+        expect(find.byType(SectionPlaceholder), findsWidgets);
+      } else {
+        expect(find.byType(ErrorState), findsWidgets);
+      }
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('Reference: $correlationId'), findsOneWidget);
+      expect(find.text('Retry'), findsWidgets);
+    }
+
+    // One case per section-error key. Where several guards share a
+    // key, the failing endpoint is the last guard for that key: a
+    // later guard's success clears the key, so failing an earlier
+    // guard would not leave the error standing. Fees structure
+    // (heads, plans, schedules) fails fee-schedules; library loans
+    // (loans, overdue) fails overdue; hostel mess (menus,
+    // meal-attendance) fails meal-attendance.
+    final cases = <({
+      String name,
+      Widget Function(ApiClient) build,
+      String failedPath,
+      String correlationId,
+      String title,
+      String? tab,
+      bool placeholder,
+    })>[
+      (
+        name: 'fees invoices',
+        build: (api) => FeesPage(apiClient: api),
+        failedPath: '/api/v1/finance/invoices',
+        correlationId: 'corr-fees-invoices',
+        title: 'Could not load invoices',
+        tab: null,
+        placeholder: true,
+      ),
+      (
+        name: 'fees receipts',
+        build: (api) => FeesPage(apiClient: api),
+        failedPath: '/api/v1/finance/receipts',
+        correlationId: 'corr-fees-receipts',
+        title: 'Could not load receipts',
+        tab: 'Receipts',
+        placeholder: true,
+      ),
+      (
+        name: 'fees structure',
+        build: (api) => FeesPage(apiClient: api),
+        failedPath: '/api/v1/finance/fee-schedules',
+        correlationId: 'corr-fees-structure',
+        title: 'Could not load fee structure',
+        tab: 'Fee structure',
+        placeholder: true,
+      ),
+      (
+        name: 'fees payments',
+        build: (api) => FeesPage(apiClient: api),
+        failedPath: '/api/v1/finance/payments',
+        correlationId: 'corr-fees-payments',
+        title: 'Could not load payments',
+        tab: 'Payments',
+        placeholder: true,
+      ),
+      (
+        name: 'hostel applications',
+        build: (api) => HostelPage(apiClient: api),
+        failedPath: '/api/v1/hostel/applications',
+        correlationId: 'corr-hostel-applications',
+        title: 'Could not load applications',
+        tab: null,
+        placeholder: true,
+      ),
+      (
+        name: 'hostel room',
+        build: (api) => HostelPage(apiClient: api),
+        failedPath: '/api/v1/hostel/allocations',
+        correlationId: 'corr-hostel-room',
+        title: 'Could not load allocations',
+        tab: 'My room',
+        placeholder: true,
+      ),
+      (
+        name: 'hostel out-passes',
+        build: (api) => HostelPage(apiClient: api),
+        failedPath: '/api/v1/hostel/out-passes',
+        correlationId: 'corr-hostel-out-passes',
+        title: 'Could not load out-passes',
+        tab: 'Out-passes',
+        placeholder: true,
+      ),
+      (
+        name: 'hostel visitors',
+        build: (api) => HostelPage(apiClient: api),
+        failedPath: '/api/v1/hostel/visitors',
+        correlationId: 'corr-hostel-visitors',
+        title: 'Could not load visitors',
+        tab: 'Visitors',
+        placeholder: true,
+      ),
+      (
+        name: 'hostel mess',
+        build: (api) => HostelPage(apiClient: api),
+        failedPath: '/api/v1/hostel/mess/meal-attendance',
+        correlationId: 'corr-hostel-mess',
+        title: 'Could not load mess menu',
+        tab: 'Mess',
+        placeholder: true,
+      ),
+      (
+        name: 'library catalogue',
+        build: (api) => LibraryPage(apiClient: api),
+        failedPath: '/api/v1/library/catalogue',
+        correlationId: 'corr-library-catalogue',
+        title: 'Could not load catalogue',
+        tab: null,
+        placeholder: true,
+      ),
+      (
+        name: 'library loans',
+        build: (api) => LibraryPage(apiClient: api),
+        failedPath: '/api/v1/library/overdue',
+        correlationId: 'corr-library-loans',
+        title: 'Could not load loans',
+        tab: 'My loans',
+        placeholder: true,
+      ),
+      (
+        name: 'library reservations',
+        build: (api) => LibraryPage(apiClient: api),
+        failedPath: '/api/v1/library/reservations',
+        correlationId: 'corr-library-reservations',
+        title: 'Could not load reservations',
+        tab: 'Reservations',
+        placeholder: true,
+      ),
+      (
+        name: 'library fines',
+        build: (api) => LibraryPage(apiClient: api),
+        failedPath: '/api/v1/library/fines',
+        correlationId: 'corr-library-fines',
+        title: 'Could not load fines',
+        tab: 'Fines',
+        placeholder: true,
+      ),
+      (
+        name: 'facilities bookings',
+        build: (api) => FacilitiesPage(apiClient: api),
+        failedPath: '/api/v1/facilities/bookings',
+        correlationId: 'corr-facilities-bookings',
+        title: 'Could not load bookings',
+        tab: null,
+        placeholder: false,
+      ),
+    ];
+    for (final c in cases) {
+      testWidgets('${c.name} section error shows its correlation ID', (
+        tester,
+      ) async {
+        await checkSectionError(
+          tester,
+          build: c.build,
+          failedPath: c.failedPath,
+          correlationId: c.correlationId,
+          title: c.title,
+          tab: c.tab,
+          placeholder: c.placeholder,
+        );
+      });
+    }
   });
 }

@@ -24,18 +24,29 @@ enum SectionState {
 /// inventing its own empty screen, so the states stay consistent
 /// across the app (spec §14: every direction shows realistic empty,
 /// loading, error, permission-denied, offline, and success states).
+///
+/// An error state shows the failure's correlation ID as
+/// `Reference: <id>` when one is carried, exactly as the
+/// page-level ErrorState does, so support gets the same ID from a
+/// section failure as from a page failure. The ID is shown, not
+/// hidden, because support needs it verbatim.
 class SectionPlaceholder extends StatelessWidget {
   const SectionPlaceholder({
     super.key,
     required this.title,
     required this.body,
     this.state = SectionState.planned,
+    this.correlationId,
     this.onRetry,
   });
 
   final String title;
   final String body;
   final SectionState state;
+
+  /// Echoed `X-Correlation-ID` of the failed request, for support.
+  /// Only rendered for error states; null renders nothing.
+  final String? correlationId;
   final VoidCallback? onRetry;
 
   @override
@@ -58,6 +69,14 @@ class SectionPlaceholder extends StatelessWidget {
             Text(title, style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             Text(body, textAlign: TextAlign.center),
+            if (correlationId != null) ...[
+              const SizedBox(height: 8),
+              SelectableText(
+                'Reference: $correlationId',
+                style: Theme.of(context).textTheme.bodySmall,
+                textAlign: TextAlign.center,
+              ),
+            ],
             if (onRetry != null) ...[
               const SizedBox(height: 16),
               FilledButton(onPressed: onRetry, child: const Text('Retry')),
