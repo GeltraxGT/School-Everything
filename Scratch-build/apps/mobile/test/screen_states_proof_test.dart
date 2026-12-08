@@ -4,13 +4,18 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:school_platform/core/auth/auth_repository.dart';
+import 'package:school_platform/core/auth/auth_state.dart';
 import 'package:school_platform/core/auth/biometric_unlock.dart';
 import 'package:school_platform/core/components/states.dart';
+import 'package:school_platform/core/errors/api_error.dart';
 import 'package:school_platform/core/models/finance_models.dart';
+import 'package:school_platform/core/models/models.dart';
 import 'package:school_platform/core/navigation/navigation_scope.dart';
 import 'package:school_platform/core/network/api_client.dart';
 import 'package:school_platform/core/realtime/chat_socket.dart';
 import 'package:school_platform/core/storage/outbox.dart';
+import 'package:school_platform/core/storage/secure_credential_store.dart';
 import 'package:school_platform/features/academics/attendance_page.dart';
 import 'package:school_platform/features/academics/child_picker_page.dart';
 import 'package:school_platform/features/academics/fees_page.dart';
@@ -28,6 +33,11 @@ import 'package:school_platform/features/campus/rooms_page.dart';
 import 'package:school_platform/features/campus/route_detail_page.dart';
 import 'package:school_platform/features/campus/transport_page.dart';
 import 'package:school_platform/features/campus/trip_detail_page.dart';
+import 'package:school_platform/features/auth/lock_screen.dart';
+import 'package:school_platform/features/auth/login_page.dart';
+import 'package:school_platform/features/auth/role_picker_page.dart';
+import 'package:school_platform/features/auth/sessions_page.dart';
+import 'package:school_platform/features/auth/tenant_select_page.dart';
 import 'package:school_platform/features/chat/conversations_page.dart';
 import 'package:school_platform/features/chat/message_thread_page.dart';
 import 'package:school_platform/features/finance/analytics_dashboard_page.dart';
@@ -37,6 +47,7 @@ import 'package:school_platform/features/finance/pay_page.dart';
 import 'package:school_platform/features/finance/receipt_detail_page.dart';
 import 'package:school_platform/features/home/dashboard_page.dart';
 import 'package:school_platform/features/notifications/inbox_page.dart';
+import 'package:school_platform/features/notifications/preferences_page.dart';
 import 'package:school_platform/features/staff/approvals_page.dart';
 import 'package:school_platform/features/staff/attendance_marking_page.dart';
 import 'package:school_platform/features/staff/marks_entry_page.dart';
@@ -44,12 +55,16 @@ import 'package:school_platform/features/staff/staff_dashboard_page.dart';
 
 import 'academic_repository_test.dart' show studentJson;
 import 'app_router_test.dart' show LenientFakeClient;
+import 'auth_state_test.dart' show repositoryFor;
 import 'campus_pages_widget_test.dart' show wrap;
 import 'campus_repository_test.dart' show pageOf;
 import 'chat_controller_test.dart' show offlineApi;
 import 'chat_repository_test.dart' show conversationJson;
+import 'fake_auth_repository.dart';
 import 'finance_repository_test.dart'
     show invoiceJson, receiptJson;
+import 'inbox_repository_test.dart' show deviceJson, preferencesJson;
+import 'models_test.dart' show loginJson, meJson, membershipJson, sessionJson;
 import 'test_client.dart';
 
 /// Per-screen proof for gate item 10 (exhaustive part): every data
@@ -59,9 +74,23 @@ import 'test_client.dart';
 /// the second group below. Headless widget tests only: no
 /// real-device or live-network claim is made here.
 ///
-/// Screens with no async load (splash, login, lock, role picker,
-/// tenant select, profile, campus hub) have no such state to prove
-/// and are recorded in the inventory in the handoff, not here.
+/// Screens with no async load (splash, profile, campus hub) have no
+/// such state to prove and are recorded in the inventory in the
+/// handoff, not here. The follow-up groups below prove the states
+/// U4a left unproven: notification preferences and sessions (shared
+/// states, via HTTP and via the [FakeAuthRepository] harness),
+/// tenant select (empty, converted to the shared state here), and
+/// login and lock (inline error banner on failure and on offline
+/// failure; their loading is the submit-button spinner, an action
+/// spinner rather than a page skeleton, so no skeleton assertion
+/// applies there). Two shared empty branches are unreachable by
+/// construction and are recorded as such in the handoff instead of
+/// faked into a test: the preferences `No preferences` branch
+/// (fetchPreferences returns an object on every success) and the
+/// role picker `No role on this account` branch (availableRoles
+/// falls back to Family when nothing matches). What is proven for
+/// those two screens is the behaviour a user can actually reach:
+/// the empty devices list, and the Family fallback.
 
 /// A client whose requests wait on a gate: the page stays in its
 /// loading state until the test releases the gate, so the test can
@@ -109,6 +138,17 @@ ApiClient apiWithClient(http.BaseClient client) {
   );
   api.csrfToken = 'csrf-1';
   return api;
+}
+
+/// An [AuthRepository] over the given client, with the 401 hook
+/// wired to its own refresh, as the app wires it.
+AuthRepository authRepoWithClient(ApiClient api) {
+  final repo = AuthRepository(
+    apiClient: api,
+    credentialStore: InMemoryCredentialStore(),
+  );
+  api.onUnauthorized = () => repo.tryRefresh();
+  return repo;
 }
 
 /// Every list endpoint answers with an empty page; the unread
@@ -593,6 +633,505 @@ void main() {
         find.text('No applications awaiting a decision.'),
         findsOneWidget,
       );
+    });
+  });
+
+  group('screen states follow-up: notification preferences', () {
+    testWidgets('shows a skeleton while loading', (tester) async {
+      final gated = GatedHttpClient();
+      await tester.pumpWidget(
+        wrap(NotificationPreferencesPage(apiClient: apiWithClient(gated))),
+      );
+      await tester.pump();
+      expect(find.byType(Skeleton), findsWidgets);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      gated.release(
+        jsonResponse(errorBody('platform.internal', 'Released.'), 500),
+      );
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('shows its error state on a failed load', (tester) async {
+      await tester.pumpWidget(
+        wrap(NotificationPreferencesPage(apiClient: apiWithClient(FailHttpClient()))),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ErrorState), findsOneWidget);
+      expect(find.text('Could not load preferences'), findsOneWidget);
+      expect(find.textContaining('Reference:'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+
+    testWidgets('shows the offline state', (tester) async {
+      await tester.pumpWidget(
+        wrap(NotificationPreferencesPage(apiClient: offlineApi())),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(OfflineBanner), findsOneWidget);
+      expect(find.text('You are offline'), findsOneWidget);
+    });
+
+    testWidgets('loaded with no devices names the empty devices list', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final api = apiWithClient(
+        LenientFakeClient({
+          '/api/v1/notifications/preferences': (_) =>
+              jsonResponse(preferencesJson(), 200),
+          '/api/v1/notifications/devices': (_) =>
+              jsonResponse(pageOf([]), 200),
+        }),
+      );
+      await tester.pumpWidget(
+        wrap(NotificationPreferencesPage(apiClient: api)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Push notifications'), findsOneWidget);
+      expect(find.text('No devices registered yet.'), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+    });
+
+    testWidgets('loaded with a device lists it', (tester) async {
+      tester.view.physicalSize = const Size(800, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final api = apiWithClient(
+        LenientFakeClient({
+          '/api/v1/notifications/preferences': (_) =>
+              jsonResponse(preferencesJson(), 200),
+          '/api/v1/notifications/devices': (_) =>
+              jsonResponse(pageOf([deviceJson()]), 200),
+        }),
+      );
+      await tester.pumpWidget(
+        wrap(NotificationPreferencesPage(apiClient: api)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('android — Pixel 8'), findsOneWidget);
+    });
+  });
+
+  group('screen states follow-up: sessions', () {
+    testWidgets('shows a skeleton while loading', (tester) async {
+      final gate = Completer<List<SessionInfo>>();
+      await tester.pumpWidget(
+        wrap(
+          SessionsPage(
+            repository: FakeAuthRepository(onSessions: () => gate.future),
+            onSignedOut: () {},
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.byType(Skeleton), findsWidgets);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      gate.complete(const []);
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('shows its error state on a failed load', (tester) async {
+      final repo = FakeAuthRepository(
+        onSessions: () => Future.error(
+          const ApiError(
+            code: 'platform.internal',
+            module: 'platform',
+            message: 'Something broke.',
+            correlationId: 'corr-sessions-1',
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        wrap(SessionsPage(repository: repo, onSignedOut: () {})),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ErrorState), findsOneWidget);
+      expect(find.text('Could not load sessions'), findsOneWidget);
+      expect(find.text('Reference: corr-sessions-1'), findsOneWidget);
+      expect(find.text('Retry'), findsOneWidget);
+    });
+
+    testWidgets('shows the offline state', (tester) async {
+      final repo = FakeAuthRepository(
+        onSessions: () => Future.error(
+          const TransportException(
+            'Could not reach the server. Check your connection.',
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        wrap(SessionsPage(repository: repo, onSignedOut: () {})),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(OfflineBanner), findsOneWidget);
+      expect(find.text('You are offline'), findsOneWidget);
+    });
+
+    testWidgets('shows No sessions found when the list is empty', (
+      tester,
+    ) async {
+      final repo = FakeAuthRepository(
+        onSessions: () => Future.value(const []),
+      );
+      await tester.pumpWidget(
+        wrap(SessionsPage(repository: repo, onSignedOut: () {})),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(EmptyState), findsOneWidget);
+      expect(find.text('No sessions found'), findsOneWidget);
+    });
+
+    testWidgets('lists a session when one exists', (tester) async {
+      final repo = FakeAuthRepository(
+        onSessions: () => Future.value([
+          SessionInfo.fromJson(sessionJson()),
+        ]),
+      );
+      await tester.pumpWidget(
+        wrap(SessionsPage(repository: repo, onSignedOut: () {})),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Pixel 8'), findsOneWidget);
+      expect(find.text('This device'), findsOneWidget);
+    });
+  });
+
+  group('screen states follow-up: role picker role fallback', () {
+    Future<AuthController> authWithRole(String role) async {
+      final store = InMemoryCredentialStore();
+      final login = {
+        ...loginJson(),
+        'memberships': [membershipJson(roles: [role])],
+      };
+      final me = {
+        ...meJson(),
+        'memberships': [membershipJson(roles: [role])],
+        'roles_in_active_tenant': [
+          {
+            'role': role,
+            'scope_type': 'tenant',
+            'scope_id': 't-1',
+            'permissions': <String>[],
+          },
+        ],
+      };
+      final repo = repositoryFor([
+        jsonResponse(login, 200),
+        jsonResponse(me, 200),
+      ], store);
+      final auth = AuthController(repository: repo);
+      await auth.login(identifier: 'riya@example.school', password: 'secret');
+      return auth;
+    }
+
+    testWidgets('falls back to Family when no role matches a shell', (
+      tester,
+    ) async {
+      final auth = await authWithRole('auditor');
+      await tester.pumpWidget(
+        wrap(RolePickerPage(auth: auth, scope: NavigationScope())),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Family'), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+    });
+
+    testWidgets('lists Family when the session holds a parent role', (
+      tester,
+    ) async {
+      final auth = await authWithRole('parent');
+      await tester.pumpWidget(
+        wrap(RolePickerPage(auth: auth, scope: NavigationScope())),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Family'), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+    });
+  });
+
+  group('screen states follow-up: tenant select empty', () {
+    Future<AuthController> authNeedingTenant({
+      List<Map<String, dynamic>> memberships = const [],
+    }) async {
+      final store = InMemoryCredentialStore();
+      final login = {
+        ...loginJson(activeTenantId: null),
+        'memberships': memberships,
+      };
+      final repo = repositoryFor([jsonResponse(login, 200)], store);
+      final auth = AuthController(repository: repo);
+      await auth.login(identifier: 'riya@example.school', password: 'secret');
+      return auth;
+    }
+
+    testWidgets('shows the shared empty state with no memberships', (
+      tester,
+    ) async {
+      final auth = await authNeedingTenant();
+      await tester.pumpWidget(wrap(TenantSelectPage(auth: auth)));
+      await tester.pumpAndSettle();
+      expect(find.byType(EmptyState), findsOneWidget);
+      expect(find.text('No active institution'), findsOneWidget);
+      expect(
+        find.text(
+          'Your account has no active institution membership yet. '
+          'Ask your institution administrator to invite you.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('lists the institution when a membership exists', (
+      tester,
+    ) async {
+      final auth = await authNeedingTenant(
+        memberships: [membershipJson()],
+      );
+      await tester.pumpWidget(wrap(TenantSelectPage(auth: auth)));
+      await tester.pumpAndSettle();
+      expect(find.text('Greenwood High'), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+    });
+  });
+
+  group('screen states follow-up: login inline error', () {
+    Future<void> submitLogin(
+      WidgetTester tester, {
+      String identifier = 'riya@example.school',
+      String password = 'wrong',
+    }) async {
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Email or username'),
+        identifier,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Password'),
+        password,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    }
+
+    testWidgets('shows the inline banner on a failed login', (
+      tester,
+    ) async {
+      final repo = repositoryFor([
+        jsonResponse(
+          errorBody(
+            'identity.invalid_credentials',
+            'Identifier or password is incorrect.',
+          ),
+          401,
+        ),
+      ], InMemoryCredentialStore());
+      final auth = AuthController(repository: repo);
+      await tester.pumpWidget(
+        wrap(
+          LoginPage(
+            auth: auth,
+            biometric: FakeBiometricUnlock(),
+            onBiometricEnrolled: () {},
+          ),
+        ),
+      );
+      await submitLogin(tester);
+      await tester.pumpAndSettle();
+      expect(auth.status, AuthStatus.failure);
+      expect(
+        find.text('Identifier or password is incorrect.'),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('shows the submit spinner while logging in, then the banner',
+        (tester) async {
+      final gated = GatedHttpClient();
+      final repo = authRepoWithClient(apiWithClient(gated));
+      final auth = AuthController(repository: repo);
+      await tester.pumpWidget(
+        wrap(
+          LoginPage(
+            auth: auth,
+            biometric: FakeBiometricUnlock(),
+            onBiometricEnrolled: () {},
+          ),
+        ),
+      );
+      await submitLogin(tester);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      gated.release(
+        jsonResponse(
+          errorBody(
+            'identity.invalid_credentials',
+            'Identifier or password is incorrect.',
+          ),
+          401,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Identifier or password is incorrect.'),
+        findsWidgets,
+      );
+    });
+
+    testWidgets('shows the banner when the login request is offline', (
+      tester,
+    ) async {
+      final repo = authRepoWithClient(offlineApi());
+      final auth = AuthController(repository: repo);
+      await tester.pumpWidget(
+        wrap(
+          LoginPage(
+            auth: auth,
+            biometric: FakeBiometricUnlock(),
+            onBiometricEnrolled: () {},
+          ),
+        ),
+      );
+      await submitLogin(tester);
+      await tester.pumpAndSettle();
+      expect(auth.status, AuthStatus.failure);
+      expect(
+        find.text('Could not reach the server. Check your connection.'),
+        findsWidgets,
+      );
+    });
+  });
+
+  group('screen states follow-up: lock screen inline error', () {
+    Future<void> submitUnlock(
+      WidgetTester tester, {
+      String password = 'wrong',
+    }) async {
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Password'),
+        password,
+      );
+      await tester.tap(find.text('Unlock with password'));
+    }
+
+    testWidgets('shows the inline message on a failed password unlock', (
+      tester,
+    ) async {
+      final repo = repositoryFor([
+        jsonResponse(
+          errorBody(
+            'identity.invalid_credentials',
+            'Identifier or password is incorrect.',
+          ),
+          401,
+        ),
+      ], InMemoryCredentialStore());
+      final auth = AuthController(repository: repo);
+      await tester.pumpWidget(
+        wrap(
+          LockScreen(
+            auth: auth,
+            biometric: FakeBiometricUnlock(),
+            store: InMemoryCredentialStore(),
+          ),
+        ),
+      );
+      await submitUnlock(tester);
+      await tester.pumpAndSettle();
+      expect(auth.status, AuthStatus.failure);
+      expect(
+        find.text('Identifier or password is incorrect.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows the submit spinner while unlocking, then the message',
+        (tester) async {
+      final gated = GatedHttpClient();
+      final repo = authRepoWithClient(apiWithClient(gated));
+      final auth = AuthController(repository: repo);
+      await tester.pumpWidget(
+        wrap(
+          LockScreen(
+            auth: auth,
+            biometric: FakeBiometricUnlock(),
+            store: InMemoryCredentialStore(),
+          ),
+        ),
+      );
+      await submitUnlock(tester);
+      await tester.pump();
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      gated.release(
+        jsonResponse(
+          errorBody(
+            'identity.invalid_credentials',
+            'Identifier or password is incorrect.',
+          ),
+          401,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Identifier or password is incorrect.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows the message when the unlock request is offline', (
+      tester,
+    ) async {
+      final repo = authRepoWithClient(offlineApi());
+      final auth = AuthController(repository: repo);
+      await tester.pumpWidget(
+        wrap(
+          LockScreen(
+            auth: auth,
+            biometric: FakeBiometricUnlock(),
+            store: InMemoryCredentialStore(),
+          ),
+        ),
+      );
+      await submitUnlock(tester);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Could not reach the server. Check your connection.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('shows the message when biometric unlock fails server-side',
+        (tester) async {
+      final store = InMemoryCredentialStore();
+      await store.writeBiometricEnabled(true);
+      final repo = repositoryFor([
+        jsonResponse(
+          errorBody('platform.internal', 'Something broke.'),
+          500,
+        ),
+        jsonResponse(
+          errorBody('platform.internal', 'Something broke.'),
+          500,
+        ),
+        jsonResponse(
+          errorBody('platform.internal', 'Something broke.'),
+          500,
+        ),
+      ], store);
+      final auth = AuthController(repository: repo);
+      await tester.pumpWidget(
+        wrap(
+          LockScreen(
+            auth: auth,
+            biometric: FakeBiometricUnlock(nextResult: true),
+            store: store,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(auth.status, AuthStatus.failure);
+      expect(find.text('Something broke.'), findsOneWidget);
     });
   });
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../../core/models/models.dart';
+import '../home/screen_states.dart';
 
 /// Tenant picker. Shown when the session has no active tenant,
 /// which happens when the user holds more than one active
@@ -25,15 +26,11 @@ class TenantSelectPage extends StatelessWidget {
           final memberships = me?.memberships ?? const <Membership>[];
           final active = memberships.where((m) => m.isActive).toList();
           if (active.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
+            return ScreenStates.empty(
+              title: 'No active institution',
+              body:
                   'Your account has no active institution membership yet. '
                   'Ask your institution administrator to invite you.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
             );
           }
           return ListView.separated(

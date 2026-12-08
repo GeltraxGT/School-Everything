@@ -942,7 +942,66 @@ selected design system) starts only after the user selects.**
   ScreenStates). U4b web states spawns AFTER U3 lands:
   both need :8080/:5173 for Playwright and would fight
   over the ports, so they run sequentially, not in
-  parallel. U5 gate unit follows all three.
+  U5 gate unit follows all three.
+- 2026-12-08 ~17:39 IST: Gate-10 U3 DONE with 2
+  blockers (worker report; coordinator committed the
+  work as `5fe52c7` on branch gate10-heatmap, NOT yet
+  landed). seed-smoke-data.mjs no longer exits early;
+  session seeding is idempotent on
+  structure+date+starts_at. Two Grade 8 sessions
+  seeded: 2026-12-07 09:00 open (marked, 1 present
+  record) and 2026-12-06 09:00 scheduled. Gate 9.10
+  asserts the heatmap table with exactly 2 Not marked
+  cells; gate spec alone 10 passed. Full Playwright
+  56 passed / 2 failed — the 2 failures are
+  kpi-teacher.spec.ts empty-state tests (Attendance
+  unmarked drill-down, heatmap section) that fail only
+  because sessions now exist. Go 372/1 on first run
+  (TestWSReplayLiveDedup event-wait flake, passes in
+  isolation + package re-run; no Go code changed).
+  BLOCKER 1 (verified by the coordinator by grep): no
+  close endpoint exists — sessions go scheduled → open
+  via HTTP only; closed is reachable only by direct SQL
+  (the db test does it in setup). The Marked cell was
+  proven only by a reverted SQL-flip probe, which is not
+  a durable proof and does not satisfy (b)'s "not a
+  one-off check" bar. Coordinator decision: a close
+  endpoint is required for (b) and is not on the
+  out-of-scope missing-endpoints list — U3b (Go unit,
+  branch gate10-attendance-close) adds POST
+  /api/v1/attendance/sessions/{id}/close gated on
+  attendance.mark. BLOCKER 2: the 2 kpi-teacher tests
+  need updating to the new seeded-data reality — U3c
+  (web unit, after U3b lands) owns them, plus closing
+  the 2026-12-07 session via HTTP in the seed script
+  and asserting 1 Marked + 1 Not marked cell. U3's
+  branch stays unlanded until U3c proves the full
+  suite green, so main stays green. U4a2 still
+  running.
+- 2026-12-08 ~17:52 IST: Gate-10 U3b DONE (worker
+  commit `404ab3a`, branch gate10-attendance-close,
+  base local main `6c67886`). POST
+  /api/v1/attendance/sessions/{sessionId}/close added:
+  attendance.mark gated, both scheduled → closed and
+  open → closed, double close 409
+  attendance.session_closed, mark after close 409,
+  cross-tenant 404, no-CSRF 403, no body. No event
+  emitted (none covers session close; inventing one
+  was out of scope — recorded for a possible
+  follow-up). OpenAPI path added (+113). Attendance
+  package 10/10 incl. new TestCloseSession. Live curl:
+  create 201 → mark 200 → close 200 (status closed)
+  → mark 409 → close again 409. Full suite 370/4/0 —
+  the 4 failures are ONLY the hardcoded contract-count
+  tests (TestPhase4Counts, TestPhase5Counts, both
+  contract spot checks) expecting 274 paths / 400 ops,
+  now 275/401 from the one new endpoint (schemas 383,
+  Phase 4 ops 159, Phase 5 ops 88 unchanged). The count
+  tests live in tests/, outside U3b's scope. U3b2
+  (branch gate10-count-bump, stacked on 404ab3a) owns
+  the mechanical 274→275 / 400→401 bump in the 4 test
+  files + comments/Logf strings, then re-runs the suite
+  to 374/0/0. No system security notice this run.
 - 2026-12-08 ~17:37 IST: Gate-10 U4a LANDED. Worker
   commit `c68cd6d` (21 files, +751/-192):
   screen_states_proof_test.dart, 109 new tests (30
@@ -966,6 +1025,28 @@ selected design system) starts only after the user selects.**
   conversion + test, Login/Lock banner tests. Per-section
   states, dead branches and per-screen 403 tests stay
   recorded limitations for the gate judgment.
+- 2026-12-08 ~18:26 IST: Gate-10 U4a2 LANDED. Worker
+  commit `857f643` (3 files, +586/-10):
+  screen_states_proof_test.dart +21 tests (130 in the
+  proof file), fake_auth_repository.dart (new
+  AuthRepository harness for SessionsPage),
+  tenant_select_page.dart empty converted to shared
+  EmptyState. Coordinator re-ran the suite in the
+  worktree: analyze clean, 389 pass / 4 skipped (368 +
+  21) — matches the worker's report. Merged
+  fast-forward, worktree pruned. Two rows could NOT be
+  proven as written and were not faked: the preferences
+  "No preferences" EmptyState and the RolePicker "No
+  role on this account" EmptyState are both unreachable
+  by construction (fetchPreferences always returns an
+  object on success; availableRoles falls back to
+  [family]); both are recorded in the proof file header
+  and proven instead through reachable behaviour (Family
+  fallback, devices-list empty). They join the 3 dead
+  unreachable branches as findings for the gate
+  judgment. Login/Lock loading stays the submit-button
+  spinner, proven mid-flight, deliberately not a
+  skeleton.
 
 ## Phase 5 plan (units)
 
