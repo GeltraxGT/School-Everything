@@ -184,9 +184,15 @@ class FinanceRepository {
 
   // ---- balances ----
 
-  /// Outstanding balance for one student. Returns null when the
-  /// server answers 404 (no balance record for the student),
-  /// which is not an error: the student simply owes nothing yet.
+  /// Outstanding balance for one student, from the ledger
+  /// (`finance.ledger.read`). Returns null when the server
+  /// answers 404 (no balance record for the student), which is
+  /// not an error: the student simply owes nothing yet. The Fees
+  /// page does not call this: the parent preset holds no
+  /// `finance.ledger.read`, so the page derives the balance from
+  /// the parent's own invoices instead
+  /// ([OutstandingBalance.fromInvoices], CHANGES.md §3.3 fix 4).
+  /// This stays for staff and ledger views that do hold the read.
   Future<OutstandingBalance?> fetchBalance(String studentId) async {
     Object? body;
     try {

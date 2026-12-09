@@ -56,12 +56,16 @@ class SettingsRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (value != null)
-                Text(
-                  value!,
-                  style: SchoolType.body.copyWith(
-                    color: enabled
-                        ? colors.textTextPrimary
-                        : colors.textTextMuted,
+                Flexible(
+                  child: Text(
+                    value!,
+                    style: SchoolType.body.copyWith(
+                      color: enabled
+                          ? colors.textTextPrimary
+                          : colors.textTextMuted,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               if (onTap != null) ...[

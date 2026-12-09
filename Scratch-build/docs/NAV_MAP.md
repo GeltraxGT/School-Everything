@@ -54,6 +54,7 @@ redirect.
 | `/campus` | mobile | Campus services hub | all authenticated (server enforces per domain) | tile, `/me/campus` link |
 | `/me/campus` | mobile | Campus services (inside Me) | all shells | Me link |
 | `/me/analytics` | mobile | Analytics dashboard | all shells (server enforces `analytics.dashboard.read`) | Me link |
+| `/upload-document` | mobile | Upload document (capture review) | family shell | quick-action sheet (+) |
 
 ## People
 
@@ -161,7 +162,7 @@ redirect.
 - **Mobile has no list screens for most web domains.** Web `/students`, `/people/*`, `/academics/*`, `/finance/*` (except the family fees flow), `/campus/hostel/buildings`, `/campus/library/loans`, `/campus/library/overdue`, `/communication/*`, `/insights/*`, `/admin/*` have no mobile route. Mobile reaches the same data through its tab roots and Home tiles.
 - **Same noun, different path.** Invoices are `/finance/invoices` on web and `/fees` (+ `/fees/invoices/:id`) on mobile. Timetable/attendance/results are `/academics/*` on web and `/learning/*` on mobile. Hostel is `/campus/hostel` on web and `/hostel` (tab) plus `/campus/hostel` (full-screen) on mobile. The web redirects above bridge the mobile nouns.
 - **Same path, different screen.** `/campus/hostel` is the web hostel dashboard and the mobile full-screen hostel page; `/messages/alerts` is the web alerts list and the mobile inbox; `/home` is the web role dashboard and the mobile tab home (family dashboard vs staff dashboard).
-- **Pay and receipt flows are mobile-only.** `/fees/invoices/:invoiceId/pay`, `/fees/invoices/:invoiceId/receipt`, `/fees/receipts/:receiptId` have no web route; the web shows invoice detail only.
+- **Pay, receipt, and upload-document flows are mobile-only.** `/fees/invoices/:invoiceId/pay`, `/fees/invoices/:invoiceId/receipt`, `/fees/receipts/:receiptId`, and `/upload-document` have no web route; the web shows invoice detail only.
 - **Entry flow is mobile-only except login/tenant.** `/lock`, `/role`, `/child`, `/biometric-opt-in` have no web route. The web has no lock screen, no role picker (the dashboard kind is derived from roles), and no child picker (the family dashboard takes the first linked child).
 - **`/students/:id` guard is stricter than the list.** The web list accepts `students.record.manage`, but the detail guard requires `students.record.read`, so the preset admin can list students but not open a profile.
 

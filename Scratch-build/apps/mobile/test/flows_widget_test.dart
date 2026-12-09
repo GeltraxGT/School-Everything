@@ -127,14 +127,6 @@ void main() {
           ]),
           200,
         ),
-        jsonResponse({
-          'student_id': 'student-1',
-          'currency': 'INR',
-          'total_outstanding': 6000,
-          'overdue_amount': 0,
-          'invoice_count': 1,
-          'updated_at': '2026-12-06T10:00:00Z',
-        }, 200),
         jsonResponse(
           pageOf([
             {

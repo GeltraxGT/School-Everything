@@ -352,9 +352,14 @@ class Receipt {
   final DateTime issuedAt;
 }
 
-/// Outstanding fee balance for one student, derived from the
-/// ledger. A 404 here means the student has no balance record,
-/// which the page renders as no outstanding balance, not an error.
+/// Outstanding fee balance for one student. The server derives
+/// it from the ledger (`GetBalance`, `finance.ledger.read`), which
+/// the parent preset does not hold, so the Fees page builds it
+/// from the parent's own invoices instead ([fromInvoices]) —
+/// the per-invoice [Invoice.outstanding] is server-derived, so
+/// the sums reproduce the server total exactly. A 404 on the
+/// ledger read means the student has no balance record, which
+/// the page renders as no outstanding balance, not an error.
 class OutstandingBalance {
   const OutstandingBalance({
     required this.studentId,
@@ -364,6 +369,54 @@ class OutstandingBalance {
     required this.invoiceCount,
     this.oldestDueDate,
   });
+
+  /// Builds the balance from the student's invoices, with the
+  /// same semantics as the server's `GetBalance`: only invoices
+  /// with money still outstanding count (status not `void` or
+  /// `paid`, outstanding above zero); the overdue share is the
+  /// outstanding on invoices past their due date (UTC today);
+  /// the count is the open invoices; the oldest due date is the
+  /// earliest due date among them; the currency is the first
+  /// open invoice's, `INR` when there is none. Pure, so tests
+  /// can pin the clock with [now].
+  factory OutstandingBalance.fromInvoices({
+    required String studentId,
+    required List<Invoice> invoices,
+    DateTime? now,
+  }) {
+    final today = (now ?? DateTime.now()).toUtc();
+    final todayDay =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-'
+        '${today.day.toString().padLeft(2, '0')}';
+    var totalMinor = 0;
+    var overdueMinor = 0;
+    var count = 0;
+    String? oldest;
+    var currency = 'INR';
+    for (final invoice in invoices) {
+      if (invoice.status == 'void' || invoice.status == 'paid') continue;
+      if (invoice.outstanding.minorUnits <= 0) continue;
+      totalMinor += invoice.outstanding.minorUnits;
+      if (invoice.dueDate.isNotEmpty &&
+          invoice.dueDate.compareTo(todayDay) < 0) {
+        overdueMinor += invoice.outstanding.minorUnits;
+      }
+      count++;
+      if (invoice.dueDate.isNotEmpty &&
+          (oldest == null || invoice.dueDate.compareTo(oldest) < 0)) {
+        oldest = invoice.dueDate;
+      }
+      currency = invoice.currency;
+    }
+    return OutstandingBalance(
+      studentId: studentId,
+      currency: currency,
+      totalOutstanding: Money(totalMinor, currency),
+      overdue: Money(overdueMinor, currency),
+      invoiceCount: count,
+      oldestDueDate: oldest,
+    );
+  }
 
   factory OutstandingBalance.fromJson(Map<String, dynamic> json) {
     final currency = _string(json, 'currency');

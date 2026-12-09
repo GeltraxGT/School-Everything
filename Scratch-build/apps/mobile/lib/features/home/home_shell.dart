@@ -203,6 +203,7 @@ typedef _QuickAction = ({
 
 List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
   void go(String location) => context.go(location);
+  void push(String location) => unawaited(context.push(location));
   void notBuiltYet(String label) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$label is not built yet.')),
@@ -219,7 +220,7 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
       (
         label: 'Upload document',
         icon: Icons.upload_file_outlined,
-        onTap: () => notBuiltYet('Upload document'),
+        onTap: () => push('/upload-document'),
       ),
       (
         label: 'Pay fee',

@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:uuid/uuid.dart';
 
+import '../../core/components/list_row.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/preview_with_sheet.dart';
+import '../../core/ui/settings_row.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
+import '../academics/academic_repository.dart';
 import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
 import 'finance_repository.dart';
@@ -33,26 +40,58 @@ Money? parseMoney(String text, String currency) {
   return Money(minor, currency);
 }
 
-/// Invoice detail (openapi v0.5.0-phase5): lines, paid versus
-/// outstanding, status, and the payment status of the invoice.
+/// Payment methods the pay screen records, in the order the
+/// picker offers them. The method travels with the Pay button as
+/// a query parameter; the pay screen still lets the payer change
+/// it before anything is recorded.
+const _methods = [
+  'upi',
+  'cash',
+  'bank_transfer',
+  'cheque',
+  'card',
+  'gateway',
+];
+
+String _methodLabel(String method) => switch (method) {
+  'upi' => 'UPI',
+  'cash' => 'Cash',
+  'bank_transfer' => 'Bank transfer',
+  'cheque' => 'Cheque',
+  'card' => 'Card',
+  'gateway' => 'Gateway',
+  _ => method,
+};
+
+/// Invoice preview with its bottom sheet (CHANGES.md §3.2, ref 5):
+/// the invoice as a paper card on the tint, with a draggable white
+/// sheet of settings rows (Student, Instalment stepper, Pay with,
+/// Receipt email) and the full-width Pay button. The button opens
+/// the pay screen with the chosen method and the instalment
+/// amount prefilled; the pay screen is still the one place a
+/// payment is recorded, with its idempotency key. No card data is
+/// ever collected; a gateway payment carries only its reference.
 ///
-/// Recording a payment is a money write: the page generates one
-/// idempotency key for the attempt and keeps it in state, so a
-/// retry after a failure reuses the same key and the server
-/// returns the original payment instead of recording a second
-/// one. A failed attempt records nothing, and an offline attempt
-/// is an honest error in a SnackBar: money writes are never
-/// queued where the user cannot see them. No card data is ever
-/// collected; a gateway payment carries only its reference.
+/// The student name and the instalment count are best-effort
+/// enrichment on the same reads the Fees page already makes: a
+/// failed read leaves the row without a name, or the stepper at
+/// one instalment, instead of failing the preview. The receipt
+/// email is the signed-in user's address, display only: no
+/// endpoint changes where a receipt goes.
 class InvoiceDetailPage extends StatefulWidget {
   const InvoiceDetailPage({
     super.key,
     required this.apiClient,
     required this.invoice,
+    this.receiptEmail,
   });
 
   final ApiClient apiClient;
   final Invoice invoice;
+
+  /// The payer's email, shown on the Receipt email row. Null
+  /// renders the row without a value.
+  final String? receiptEmail;
 
   @override
   State<InvoiceDetailPage> createState() => _InvoiceDetailPageState();
@@ -60,20 +99,20 @@ class InvoiceDetailPage extends StatefulWidget {
 
 class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
   late final FinanceRepository _repo;
+  late final AcademicRepository _academics;
   late Invoice _invoice;
   bool _loading = true;
   ApiError? _error;
-  bool _submitting = false;
-
-  /// The idempotency key for the in-flight payment attempt.
-  /// Generated once per attempt, reused on retry, cleared on
-  /// success so the next payment gets a fresh key.
-  String? _paymentIdempotencyKey;
+  String? _studentName;
+  int? _instalmentCount;
+  int _instalment = 1;
+  String _method = 'upi';
 
   @override
   void initState() {
     super.initState();
     _repo = FinanceRepository(apiClient: widget.apiClient);
+    _academics = AcademicRepository(apiClient: widget.apiClient);
     _invoice = widget.invoice;
     _load();
   }
@@ -90,267 +129,291 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
         _invoice = fresh;
         _loading = false;
       });
-    } on ApiError catch (e) {
+      unawaited(_loadEnrichment());
+    } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e;
-        _loading = false;
-      });
-    } on TransportException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _error = ApiError(
-          code: 'platform.offline',
-          module: 'platform',
-          message: e.message,
-        );
+        _error = toApiError(e);
         _loading = false;
       });
     }
   }
 
-  void _showErrorSnack(Object e) {
-    final message = e is ApiError ? e.message : e.toString();
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(SnackBar(content: Text(message)));
+  /// Student name and instalment count, best-effort. A 403 (the
+  /// parent preset holds no `finance.fee.read`, so the plans read
+  /// fails for a parent) or any other failure leaves the field
+  /// unset instead of failing the preview.
+  Future<void> _loadEnrichment() async {
+    try {
+      final students = await _academics.fetchMyStudents();
+      final match = students
+          .where((s) => s.id == _invoice.studentId)
+          .firstOrNull;
+      if (mounted && match != null) {
+        setState(() => _studentName = match.displayName);
+      }
+    } catch (_) {
+      // No name: the Student row renders without one.
+    }
+    try {
+      final planId = _invoice.feePlanId;
+      if (planId != null) {
+        final plans = await _repo.fetchFeePlans();
+        final plan = plans.where((p) => p.id == planId).firstOrNull;
+        if (mounted && plan != null) {
+          setState(() => _instalmentCount = plan.instalmentCount);
+        }
+      }
+    } catch (_) {
+      // No plan: the stepper stays at one instalment.
+    }
   }
 
-  Future<void> _showRecordPaymentDialog() async {
-    final amountController = TextEditingController();
-    String method = 'cash';
-    final referenceController = TextEditingController();
-    const methods = [
-      'cash',
-      'bank_transfer',
-      'upi',
-      'cheque',
-      'card',
-      'gateway',
-    ];
-    final submitted = await showDialog<bool>(
+  /// The amount the Pay button prefills: the outstanding split
+  /// across the plan's instalments, one share per selected
+  /// instalment, capped at the outstanding. With no plan known,
+  /// the whole outstanding. The pay screen still lets the payer
+  /// edit the amount before anything is recorded.
+  int _payAmountMinor() {
+    final outstanding = _invoice.outstanding.minorUnits;
+    final count = _instalmentCount;
+    if (count == null || count <= 1 || _instalment <= 1) {
+      return outstanding;
+    }
+    final share = (outstanding * _instalment / count).round();
+    return share.clamp(1, outstanding);
+  }
+
+  Future<void> _pickMethod() async {
+    final colors = schoolColorsOf(context);
+    final picked = await showModalBottomSheet<String>(
       context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Record a payment'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: amountController,
-                decoration: InputDecoration(
-                  labelText: 'Amount (${_invoice.currency})',
-                  helperText: 'For example 8500.50. No card details here.',
-                ),
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
+      backgroundColor: colors.surfaceSurface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(SchoolRadius.sheet),
+        ),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: SchoolSpacing.sm),
+            Center(
+              child: Container(
+                width: SchoolSpacing.xxxl,
+                height: SchoolSpacing.xs,
+                decoration: BoxDecoration(
+                  color: colors.surfaceChip,
+                  borderRadius: BorderRadius.circular(SchoolRadius.pill),
                 ),
               ),
-              DropdownButtonFormField<String>(
-                initialValue: method,
-                decoration: const InputDecoration(labelText: 'Method'),
-                items: [
-                  for (final m in methods)
-                    DropdownMenuItem(value: m, child: Text(m)),
-                ],
-                onChanged: (v) {
-                  if (v != null) setDialogState(() => method = v);
-                },
-              ),
-              if (method == 'gateway')
-                TextField(
-                  controller: referenceController,
-                  decoration: const InputDecoration(
-                    labelText: 'Gateway reference (optional)',
-                    helperText: 'A gateway reference only, never card data.',
-                  ),
-                ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel'),
             ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Record payment'),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                SchoolSpacing.lg,
+                SchoolSpacing.sm,
+                SchoolSpacing.lg,
+                SchoolSpacing.sm,
+              ),
+              child: Text('Pay with', style: SchoolType.title),
+            ),
+            for (final method in _methods)
+              ListTile(
+                title: Text(_methodLabel(method)),
+                trailing: method == _method
+                    ? Icon(Icons.check, color: colors.brandPrimary)
+                    : null,
+                onTap: () => Navigator.of(sheetContext).pop(method),
+              ),
+            SizedBox(height: SchoolSpacing.sm),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() => _method = picked);
+    }
+  }
+
+  void _pay() {
+    context.go(
+      '/fees/invoices/${_invoice.id}/pay'
+      '?method=$_method&amount_minor=${_payAmountMinor()}',
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: Text('Invoice ${_invoice.invoiceNumber}')),
+        body: ScreenStates.loading(),
+      );
+    }
+    if (_error != null) {
+      return Scaffold(
+        appBar: AppBar(title: Text('Invoice ${_invoice.invoiceNumber}')),
+        body: ScreenStates.error(
+          _error!,
+          title: 'Could not load invoice',
+          onRetry: _load,
+        ),
+      );
+    }
+    final colors = schoolColorsOf(context);
+    final count = _instalmentCount;
+    return Scaffold(
+      backgroundColor: colors.surfaceBg,
+      body: PreviewWithSheet(
+        preview: ListView(
+          padding: EdgeInsets.fromLTRB(
+            SchoolSpacing.lg,
+            SchoolSpacing.xxxl * 2,
+            SchoolSpacing.lg,
+            SchoolSpacing.xxxl * 3,
+          ),
+          children: [_paperInvoice(context)],
+        ),
+        title: 'Invoice ${_invoice.invoiceNumber}',
+        primaryLabel:
+            'Pay ${formatIndianRupees(_payAmountMinor())}',
+        onPrimary: _invoice.isPayable ? _pay : null,
+        onBack: () => context.pop(),
+        onDone: () => context.pop(),
+        sheetContent: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SettingsRow(
+              label: 'Student',
+              value: _studentName,
+              onTap: _studentName == null
+                  ? null
+                  : () => context.push('/students/${_invoice.studentId}'),
+            ),
+            SettingsRow(
+              label: 'Instalment',
+              stepperValue: _instalment,
+              onDecrement: _instalment > 1
+                  ? () => setState(() => _instalment -= 1)
+                  : null,
+              onIncrement:
+                  count != null && _instalment < count
+                  ? () => setState(() => _instalment += 1)
+                  : null,
+            ),
+            SettingsRow(
+              label: 'Pay with',
+              value: _methodLabel(_method),
+              onTap: _pickMethod,
+            ),
+            SettingsRow(
+              label: 'Receipt email',
+              value: widget.receiptEmail,
+            ),
+            if (!_invoice.isPayable) ...[
+              SizedBox(height: SchoolSpacing.md),
+              Text(
+                'This invoice is ${_invoice.status} and cannot take '
+                'a payment.',
+                style: SchoolType.body.copyWith(
+                  color: colors.textTextSecondary,
+                ),
+              ),
+            ],
+            SizedBox(height: SchoolSpacing.md),
+            TextButton.icon(
+              onPressed: () => context.go(
+                '/fees/invoices/${_invoice.id}/receipt',
+              ),
+              icon: const Icon(Icons.receipt_outlined),
+              label: const Text('View receipts'),
             ),
           ],
         ),
       ),
     );
-    if (submitted != true) return;
-    final amount = parseMoney(amountController.text, _invoice.currency);
-    if (amount == null) {
-      _showErrorSnack(
-        const ApiError(
-          code: 'platform.validation',
-          module: 'platform',
-          message: 'Enter a positive amount with at most two decimal places.',
-        ),
-      );
-      return;
-    }
-    if (amount.minorUnits > _invoice.outstanding.minorUnits) {
-      _showErrorSnack(
-        const ApiError(
-          code: 'platform.validation',
-          module: 'platform',
-          message: 'The payment is larger than the outstanding amount.',
-        ),
-      );
-      return;
-    }
-    _paymentIdempotencyKey ??= const Uuid().v4();
-    setState(() => _submitting = true);
-    try {
-      final payment = await _repo.recordPayment(
-        invoiceId: _invoice.id,
-        studentId: _invoice.studentId,
-        amount: amount,
-        method: method,
-        gatewayReference: referenceController.text.trim().isEmpty
-            ? null
-            : referenceController.text.trim(),
-        idempotencyKey: _paymentIdempotencyKey,
-      );
-      _paymentIdempotencyKey = null;
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Payment recorded: ${payment.amount.display}'
-            '${payment.receiptId == null ? '' : ' — receipt issued'}.',
-          ),
-        ),
-      );
-      await _load();
-    } on ApiError catch (e) {
-      _showErrorSnack(e);
-    } on TransportException catch (e) {
-      _showErrorSnack(e);
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text('Invoice ${_invoice.invoiceNumber}')),
-      body: _loading
-          ? ScreenStates.loading()
-          : _error != null
-              ? ScreenStates.error(
-                  _error!,
-                  title: 'Could not load invoice',
-                  onRetry: _load,
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
+  /// The invoice as a paper card: number and status, lines, then
+  /// total, paid, outstanding, and due date.
+  Widget _paperInvoice(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    return Material(
+      color: colors.surfaceSurface,
+      elevation: SchoolElevation.row,
+      borderRadius: BorderRadius.circular(SchoolRadius.card),
+      child: Padding(
+        padding: EdgeInsets.all(SchoolSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Invoice ${_invoice.invoiceNumber}',
+                    style: SchoolType.title.copyWith(
+                      color: colors.textTextPrimary,
+                    ),
+                  ),
+                ),
+                StatusChip(
+                  label: _invoice.status,
+                  tone: toneForStatus(_invoice.status),
+                ),
+              ],
+            ),
+            SizedBox(height: SchoolSpacing.md),
+            if (_invoice.lines.isEmpty)
+              Text(
+                'This invoice has no lines.',
+                style: SchoolType.body.copyWith(
+                  color: colors.textTextSecondary,
+                ),
+              )
+            else
+              for (final line in _invoice.lines)
+                Padding(
+                  padding: EdgeInsets.only(bottom: SchoolSpacing.sm),
+                  child: Row(
                     children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      'Invoice ${_invoice.invoiceNumber}',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
-                                    ),
-                                  ),
-                                  StatusChip(
-                                    label: _invoice.status,
-                                    tone: toneForStatus(_invoice.status),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              DetailRow(
-                                label: 'Total',
-                                value: _invoice.total.display,
-                              ),
-                              DetailRow(
-                                label: 'Paid',
-                                value: _invoice.paid.display,
-                              ),
-                              DetailRow(
-                                label: 'Outstanding',
-                                value: _invoice.outstanding.display,
-                              ),
-                              DetailRow(
-                                label: 'Due date',
-                                value: _invoice.dueDate,
-                              ),
-                              if (_invoice.issuedAt != null)
-                                DetailRow(
-                                  label: 'Issued',
-                                  value: shortDate(_invoice.issuedAt!),
-                                ),
-                            ],
+                      Expanded(
+                        child: Text(
+                          line.description,
+                          style: SchoolType.body.copyWith(
+                            color: colors.textTextPrimary,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
                       Text(
-                        'Lines',
-                        style: Theme.of(context).textTheme.titleMedium,
+                        line.amount.display,
+                        style: SchoolType.body.copyWith(
+                          color: colors.textTextPrimary,
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                      if (_invoice.lines.isEmpty)
-                        const Text('This invoice has no lines.')
-                      else
-                        for (final line in _invoice.lines)
-                          Card(
-                            child: ListTile(
-                              title: Text(line.description),
-                              subtitle: Text(line.sourceType),
-                              trailing: Text(line.amount.display),
-                            ),
-                          ),
-                      const SizedBox(height: 16),
-                      if (_invoice.isPayable) ...[
-                        FilledButton.icon(
-                          onPressed: () => context.go(
-                            '/fees/invoices/${_invoice.id}/pay',
-                          ),
-                          icon: const Icon(Icons.payments_outlined),
-                          label: const Text('Pay this invoice'),
-                        ),
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          onPressed: _submitting
-                              ? null
-                              : _showRecordPaymentDialog,
-                          icon: const Icon(Icons.receipt_long_outlined),
-                          label: const Text('Record a payment'),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton.icon(
-                          onPressed: () => context.go(
-                            '/fees/invoices/${_invoice.id}/receipt',
-                          ),
-                          icon: const Icon(Icons.receipt_outlined),
-                          label: const Text('View receipts'),
-                        ),
-                      ]
-                      else
-                        Text(
-                          'This invoice is ${_invoice.status} and cannot '
-                          'take a payment.',
-                        ),
                     ],
                   ),
                 ),
+            SizedBox(height: SchoolSpacing.sm),
+            Divider(color: colors.surfaceDivider),
+            DetailRow(label: 'Total', value: _invoice.total.display),
+            DetailRow(label: 'Paid', value: _invoice.paid.display),
+            DetailRow(
+              label: 'Outstanding',
+              value: _invoice.outstanding.display,
+            ),
+            DetailRow(label: 'Due date', value: _invoice.dueDate),
+            if (_invoice.issuedAt != null)
+              DetailRow(
+                label: 'Issued',
+                value: shortDate(_invoice.issuedAt!),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -43,6 +43,7 @@ import '../../features/finance/pay_page.dart';
 import '../../features/finance/receipt_detail_page.dart';
 import '../../features/home/dashboard_page.dart';
 import '../../features/home/home_shell.dart';
+import '../../features/home/upload_document_page.dart';
 import '../../features/notifications/inbox_page.dart';
 import '../../features/settings/profile_page.dart';
 import '../../features/staff/approvals_page.dart';
@@ -259,6 +260,10 @@ GoRouter buildAppRouter(
         ),
       ),
       GoRoute(
+        path: '/upload-document',
+        builder: (context, state) => const UploadDocumentPage(),
+      ),
+      GoRoute(
         path: '/campus',
         builder: (context, state) => _titled(
           CampusPage(apiClient: deps.apiClient),
@@ -414,14 +419,25 @@ List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
         builder: (context, state) => InvoiceDetailPage(
           apiClient: deps.apiClient,
           invoice: _placeholderInvoice(state.pathParameters['invoiceId']!),
+          receiptEmail: deps.auth.me?.user.email,
         ),
         routes: [
           GoRoute(
             path: 'pay',
-            builder: (context, state) => PayPage(
-              apiClient: deps.apiClient,
-              invoiceId: state.pathParameters['invoiceId']!,
-            ),
+            builder: (context, state) {
+              final method = state.uri.queryParameters['method'];
+              final amountMinor = int.tryParse(
+                state.uri.queryParameters['amount_minor'] ?? '',
+              );
+              return PayPage(
+                apiClient: deps.apiClient,
+                invoiceId: state.pathParameters['invoiceId']!,
+                initialMethod: method,
+                initialAmount: amountMinor == null
+                    ? null
+                    : Money(amountMinor, 'INR'),
+              );
+            },
           ),
           GoRoute(
             path: 'receipt',

@@ -268,6 +268,53 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~19:44 IST: U8 MOBILE PAY LANDED + VERIFIED.
+  Worker commit `6312903` (18 files, +1346/-374, rebased onto
+  main `ae4b655` first — clean, re-verified after rebase):
+  Pay as feed → invoice preview (paper card + draggable
+  PreviewWithSheet: Student, Instalment stepper, Pay with,
+  Receipt email) → Pay (existing PayPage, method +
+  instalment prefilled via query params; PayPage stays the
+  one place a payment is recorded, idempotency key kept);
+  Upload document as a real top-level route
+  /upload-document (capture review + ActionDock), replacing
+  the U5 "not built yet" SnackBar; NAV_MAP.md gained the
+  route row. Coordinator verified: flutter analyze clean,
+  flutter test 465/4 (453/4 + 12 new), all 4 goldens
+  present. §3.3 fix 4 VERIFIED in code: GetBalance requires
+  finance.ledger.read (service_payments.go:1667 via
+  permLedgerRead), which the parent preset does not hold
+  (roles.go:96 — invoice/payment/concession read only), so
+  a parent 403d on the old balance call; FeesPage now never
+  calls /finance/balances/* (test asserts no such request)
+  and builds the balance from the parent's readable
+  invoices via OutstandingBalance.fromInvoices, replicating
+  the server SQL (non-void/non-paid, outstanding > 0;
+  overdue = past-due outstanding). fetchBalance stays in
+  the repository for staff/ledger views. Real bug fixed by
+  the worker: shared SettingsRow overflowed on long values
+  (email ran 101px past the sheet) — values now ellipsize,
+  existing widget goldens byte-identical. Caveats: Upload
+  dock (Submit / Share / Save PDF / Send to teacher)
+  disabled with the reason named — no document-upload
+  endpoint and no camera/share/PDF plugin, nothing faked;
+  Instalment stepper stays at 1 for parents (plans read
+  403s — no fee.read); FeesPage Receipts / Fee structure /
+  Payments tabs still old ListTile styling (only Pay header
+  + Invoices tab restyled); "Apply leave" and "Post notice"
+  still not-built-yet SnackBars. ANOMALY at landing: the
+  main checkout held an UNCOMMITTED 8-line deletion in
+  flows_widget_test.dart, byte-identical to the U8 branch
+  commit (the mocked /finance/balances response removal),
+  mtime 13:48 UTC — cause unknown (no worker was briefed
+  to edit the main checkout). It was restored with
+  git checkout before the merge; the merge then brought
+  the identical change from the branch, so nothing was
+  lost. ALSO NOTED: a Playwright worker process (pid
+  38106, from 13:49 UTC) was running inside the MAIN
+  checkout's apps/web during the landing — owner unknown
+  (U9 was briefed to run in its own worktree); flagged
+  for the U9 report, not acted on.
 - 2026-12-09 ~19:08 IST: U6 WEB SHELL LANDED + VERIFIED
   (PG17 full suite green). Worker commit `2bd7fd3` (10 files,
   +978/-258, rebased onto main `bd8353b` first, re-verified

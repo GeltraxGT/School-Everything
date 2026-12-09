@@ -8,7 +8,6 @@ import 'package:school_platform/features/finance/invoice_detail_page.dart';
 import 'finance_repository_test.dart'
     show
         apiWithFake,
-        balanceJson,
         enrollmentJson,
         feeHeadJson,
         feePlanJson,
@@ -33,12 +32,11 @@ Map<String, dynamic> studentJson() {
   };
 }
 
-/// The seven section responses FeesPage loads, in the order its
-/// guards issue them: balance, invoices, receipts, payments,
-/// heads, plans, schedules.
+/// The section responses FeesPage loads, in the order its guards
+/// issue them: invoices first (the balance is derived from them),
+/// then receipts, payments, heads, plans, schedules.
 List<http.Response> feesSectionResponses() {
   return [
-    jsonResponse(balanceJson(), 200),
     jsonResponse(pageOf([invoiceJson()]), 200),
     jsonResponse(pageOf([receiptJson()]), 200),
     jsonResponse(pageOf([paymentJson()]), 200),
@@ -65,7 +63,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Invoice INV-001'), findsOneWidget);
-      expect(find.textContaining('INR 10,000.00'), findsWidgets);
       expect(find.textContaining('INR 6,000.00'), findsWidgets);
       expect(find.textContaining('Outstanding'), findsWidgets);
 
@@ -90,7 +87,6 @@ void main() {
         (tester) async {
       final fake = FakeHttpClient([
         jsonResponse(pageOf([studentJson()]), 200),
-        jsonResponse(balanceJson(), 200),
         jsonResponse(
           errorBody(
             'identity.forbidden',
@@ -119,7 +115,6 @@ void main() {
         (tester) async {
       final fake = FakeHttpClient([
         jsonResponse(pageOf([studentJson()]), 200),
-        jsonResponse(balanceJson(), 200),
         jsonResponse(pageOf([]), 200),
         jsonResponse(pageOf([]), 200),
         jsonResponse(pageOf([]), 200),
@@ -136,43 +131,40 @@ void main() {
   });
 
   group('InvoiceDetailPage widget', () {
-    testWidgets('shows lines, paid versus outstanding, and records a payment',
+    testWidgets('shows the paper invoice and the sheet rows',
         (tester) async {
       final fake = FakeHttpClient([
         jsonResponse(invoiceJson(), 200),
-        jsonResponse(paymentJson(), 201),
-        jsonResponse(invoiceJson(status: 'partially_paid', paid: 8000, outstanding: 2000), 200),
+        jsonResponse(pageOf([]), 200),
+        jsonResponse(pageOf([]), 200),
       ]);
       await tester.pumpWidget(
         wrap(
           InvoiceDetailPage(
             apiClient: apiWithFake(fake),
             invoice: _invoiceFromJson(),
+            receiptEmail: 'riya@example.school',
           ),
         ),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Invoice INV-001'), findsWidgets);
       expect(find.text('Tuition Term 1'), findsOneWidget);
       // Total and the single line share the amount, so both show it.
       expect(find.text('INR 10,000.00'), findsWidgets);
       expect(find.text('INR 4,000.00'), findsOneWidget);
       expect(find.text('INR 6,000.00'), findsOneWidget);
-
-      await tester.tap(find.text('Record a payment'));
-      await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField).first, '4000');
-      await tester.tap(find.text('Record payment').last);
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Payment recorded: INR 4,000.00'),
-        findsOneWidget,
-      );
-      final post = fake.requests
-          .where((r) => r.url.path == '/api/v1/finance/payments')
-          .single;
-      expect(post.headers['Idempotency-Key'], isNotNull);
-      expect(post.headers['Idempotency-Key'], isNotEmpty);
-      expect(find.text('INR 2,000.00'), findsOneWidget);
+      expect(find.text('Student'), findsOneWidget);
+      expect(find.text('Instalment'), findsOneWidget);
+      expect(find.text('Pay with'), findsOneWidget);
+      expect(find.text('UPI'), findsOneWidget);
+      expect(find.text('Receipt email'), findsOneWidget);
+      expect(find.text('riya@example.school'), findsOneWidget);
+      expect(find.text('Pay ₹6,000'), findsOneWidget);
+      expect(find.text('View receipts'), findsOneWidget);
+      // Payment recording itself is proven on PayPage in
+      // wiring_p6_test.dart; this page only opens that flow.
+      expect(find.text('Record a payment'), findsNothing);
     });
   });
 

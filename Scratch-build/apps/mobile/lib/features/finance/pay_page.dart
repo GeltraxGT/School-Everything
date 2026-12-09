@@ -14,6 +14,9 @@ import 'invoice_detail_page.dart';
 /// invoice summary, amount and method, then record the payment.
 /// The flow is invoice detail, pay, receipt, end to end.
 ///
+/// The invoice preview sheet may prefill the amount and the
+/// method ([initialAmount], [initialMethod]); both stay editable
+/// here, and nothing is recorded until the payer taps Pay.
 /// Idempotency: one key is generated for the attempt and kept in
 /// state, so a retry after a failure reuses the same key and the
 /// server returns the original payment instead of recording a
@@ -26,10 +29,20 @@ class PayPage extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.invoiceId,
+    this.initialAmount,
+    this.initialMethod,
   });
 
   final ApiClient apiClient;
   final String invoiceId;
+
+  /// Amount the preview sheet prefilled, in integer minor units.
+  /// Null leaves the field empty.
+  final Money? initialAmount;
+
+  /// Method the preview sheet preselected. Unknown values fall
+  /// back to the default method.
+  final String? initialMethod;
 
   @override
   State<PayPage> createState() => _PayPageState();
@@ -62,6 +75,15 @@ class _PayPageState extends State<PayPage> {
   void initState() {
     super.initState();
     _repo = FinanceRepository(apiClient: widget.apiClient);
+    if (widget.initialMethod != null &&
+        _methods.contains(widget.initialMethod)) {
+      _method = widget.initialMethod!;
+    }
+    final prefill = widget.initialAmount;
+    if (prefill != null && prefill.minorUnits > 0) {
+      _amountController.text =
+          '${prefill.minorUnits ~/ 100}.${(prefill.minorUnits % 100).toString().padLeft(2, '0')}';
+    }
     _load();
   }
 

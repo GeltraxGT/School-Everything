@@ -1,21 +1,35 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../core/components/list_row.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/feed_card.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
 import '../academics/student_picker.dart';
 import '../campus/campus_widgets.dart';
+import '../home/home_models.dart';
 import '../home/section_placeholder.dart';
 import '../home/screen_states.dart';
 import '../finance/finance_repository.dart';
-import '../finance/invoice_detail_page.dart';
 import '../finance/receipt_detail_page.dart';
 
 /// Fees (openapi v0.5.0-phase5): fee structure, invoices, receipts,
 /// and payments on the single fee ledger, plus the selected
 /// student's outstanding balance.
+///
+/// Pay flow (CHANGES.md §3.2): the outstanding total renders as a
+/// Display number with a status chip, then one invoice [FeedCard]
+/// per invoice; tapping a card pushes the invoice preview with its
+/// bottom sheet, whose Pay button opens the pay screen. The
+/// balance is computed from the parent's own invoices
+/// ([OutstandingBalance.fromInvoices], §3.3 fix 4): the ledger
+/// balance endpoint needs `finance.ledger.read`, which the parent
+/// preset does not hold, so the page never calls it.
 ///
 /// Each section loads independently: a 403 on one section renders
 /// the server's reason in that section and never blanks the
@@ -111,17 +125,25 @@ class _FeesPageState extends State<FeesPage>
     setState(() => _loading = false);
   }
 
+  /// Invoices first: the outstanding balance is derived from
+  /// them (§3.3 fix 4), so the balance is only known once this
+  /// read lands. The other sections load in parallel after it.
   Future<void> _loadSections() async {
     final studentId = _studentId;
+    await _guard('invoices', () async {
+      _invoices = await _repo.fetchInvoices(studentId: studentId);
+    });
+    if (_sectionErrors.containsKey('invoices')) {
+      _balance = null;
+    } else {
+      _balance = OutstandingBalance.fromInvoices(
+        studentId: studentId ?? '',
+        invoices: _invoices
+            .where((i) => studentId == null || i.studentId == studentId)
+            .toList(growable: false),
+      );
+    }
     await Future.wait([
-      _guard('balance', () async {
-        _balance = studentId == null
-            ? null
-            : await _repo.fetchBalance(studentId);
-      }),
-      _guard('invoices', () async {
-        _invoices = await _repo.fetchInvoices(studentId: studentId);
-      }),
       _guard('receipts', () async {
         _receipts = await _repo.fetchReceipts(studentId: studentId);
       }),
@@ -194,7 +216,7 @@ class _FeesPageState extends State<FeesPage>
           selectedId: _selectedStudentId,
           onSelected: _selectStudent,
         ),
-        _balanceCard(),
+        _payHeader(),
         TabBar(
           controller: _tabs,
           isScrollable: true,
@@ -215,59 +237,91 @@ class _FeesPageState extends State<FeesPage>
     );
   }
 
-  Widget _balanceCard() {
-    final error = _sectionErrors['balance'];
-    if (error != null) {
-      final denied = error.statusCode == 403 || error.isForbidden;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              denied
-                  ? 'Balance is not available for your role: ${error.message}'
-                  : 'Could not load the outstanding balance: ${error.message}',
-            ),
-          ),
-        ),
-      );
-    }
+  /// Pay header (CHANGES.md §3.2): the outstanding total as a
+  /// Display number with a status chip, from the invoices, never
+  /// from the ledger. Hidden while the invoices read has failed:
+  /// the balance is unknown then, and the section error below
+  /// names the failure with a retry.
+  Widget _payHeader() {
     final balance = _balance;
     if (balance == null) return const SizedBox.shrink();
+    final colors = schoolColorsOf(context);
+    final outstanding = balance.totalOutstanding.minorUnits;
+    final overdue = balance.overdue.minorUnits > 0;
+    final (label, tone) = outstanding <= 0
+        ? ('Paid up', ChipTone.good)
+        : overdue
+            ? ('Overdue', ChipTone.bad)
+            : ('Due', ChipTone.warn);
+    final oldest = balance.oldestDueDate;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
+      padding: EdgeInsets.fromLTRB(
+        SchoolSpacing.lg,
+        SchoolSpacing.sm,
+        SchoolSpacing.lg,
+        SchoolSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Outstanding',
+            style: SchoolType.label.copyWith(
+              color: colors.textTextSecondary,
+            ),
+          ),
+          SizedBox(height: SchoolSpacing.xs),
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Outstanding balance',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              DetailRow(
-                label: 'Outstanding',
-                value: balance.totalOutstanding.display,
-              ),
-              DetailRow(
-                label: 'Overdue',
-                value: balance.overdue.display,
-              ),
-              DetailRow(
-                label: 'Open invoices',
-                value: '${balance.invoiceCount}',
-              ),
-              if (balance.oldestDueDate != null)
-                DetailRow(
-                  label: 'Oldest due',
-                  value: balance.oldestDueDate!,
+              Expanded(
+                child: Text(
+                  formatIndianRupees(outstanding),
+                  style: SchoolType.display.copyWith(
+                    color: colors.textTextPrimary,
+                  ),
                 ),
+              ),
+              SizedBox(width: SchoolSpacing.md),
+              StatusChip(label: label, tone: tone),
             ],
           ),
-        ),
+          SizedBox(height: SchoolSpacing.xs),
+          Text(
+            balance.invoiceCount == 0
+                ? 'No open invoices'
+                : '${balance.invoiceCount} open '
+                      '${balance.invoiceCount == 1 ? 'invoice' : 'invoices'}'
+                      '${oldest == null ? '' : ' · oldest due ${_shortDueDate(oldest)}'}',
+            style: SchoolType.caption.copyWith(
+              color: colors.textTextSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// `2026-12-20` renders as `20 Dec`; anything unparsable is
+  /// shown as-is rather than dropped.
+  String _shortDueDate(String iso) {
+    final parsed = DateTime.tryParse(iso);
+    if (parsed == null) return iso;
+    return shortDate(DateTime(parsed.year, parsed.month, parsed.day))
+        .replaceFirst(' ${parsed.year}', '');
+  }
+
+  Widget _placeholderImage(BuildContext context, IconData icon) {
+    final colors = schoolColorsOf(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.brandPrimaryContainer,
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+      ),
+      child: Icon(
+        icon,
+        size: SchoolSpacing.xl,
+        color: colors.brandPrimary,
       ),
     );
   }
@@ -287,30 +341,34 @@ class _FeesPageState extends State<FeesPage>
     );
   }
 
+  /// One invoice as a feed card (§3.2): number, outstanding
+  /// with the overdue/due state (§3.3 fix 2), a "Pay now" link
+  /// while it can take a payment. Tapping pushes the invoice
+  /// preview with its bottom sheet through the router, so back
+  /// returns to this list.
   Widget _openInvoice(Invoice invoice) {
-    return Card(
-      child: ListTile(
-        title: Text('Invoice ${invoice.invoiceNumber}'),
-        subtitle: Text(
-          'Due ${invoice.dueDate} · Total ${invoice.total.display} · '
-          'Paid ${invoice.paid.display}',
-        ),
-        trailing: StatusChip(
-          label: invoice.status,
-          tone: toneForStatus(invoice.status),
-        ),
-        onTap: () async {
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => InvoiceDetailPage(
-                apiClient: widget.apiClient,
-                invoice: invoice,
-              ),
-            ),
-          );
-          await _loadSections();
-        },
-      ),
+    final overdue = isFeeOverdue(
+      status: invoice.status,
+      dueDate: invoice.dueDate,
+      outstandingMinorUnits: invoice.outstanding.minorUnits,
+    );
+    final paidOff =
+        invoice.status == 'paid' || invoice.outstanding.minorUnits <= 0;
+    final statusLabel = paidOff
+        ? 'Paid'
+        : overdue
+            ? 'Overdue'
+            : 'Due ${_shortDueDate(invoice.dueDate)}';
+    return FeedCard(
+      title: 'Invoice ${invoice.invoiceNumber}',
+      subtitle: '${invoice.outstanding.display} · $statusLabel',
+      linkLabel: invoice.isPayable ? 'Pay now' : null,
+      trailingImage:
+          _placeholderImage(context, Icons.receipt_long_outlined),
+      onTap: () async {
+        await context.push('/fees/invoices/${invoice.id}');
+        await _loadSections();
+      },
     );
   }
 
@@ -333,7 +391,11 @@ class _FeesPageState extends State<FeesPage>
               state: SectionState.empty,
             )
           else
-            for (final invoice in items) _openInvoice(invoice),
+            for (var i = 0; i < items.length; i++) ...[
+              _openInvoice(items[i]),
+              if (i < items.length - 1)
+                SizedBox(height: SchoolSpacing.lg),
+            ],
         ],
       ),
     );
