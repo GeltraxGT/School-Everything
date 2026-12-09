@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, setCsrfToken, setRefreshHandler, ApiError } from './api';
 import type { LoginResponse, MeResponse, Membership } from './types';
 
@@ -31,24 +31,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setMe(data);
   }, []);
 
+  // Single-flight refresh (CHANGES §4.3 item 3): the refresh token
+  // rotates, so two concurrent POST /refresh calls race and the
+  // loser fails (observed live: 500 on the second call). Every
+  // caller that 401s at the same moment shares one refresh attempt.
+  const refreshInFlight = useRef<Promise<boolean> | null>(null);
   const refreshSession = useCallback(async (): Promise<boolean> => {
-    try {
-      const { data } = await api.postRefresh<{ csrf_token?: string }>('/api/v1/identity/auth/refresh');
-      if (data.csrf_token) setCsrfToken(data.csrf_token);
-      return true;
-    } catch {
-      return false;
+    if (!refreshInFlight.current) {
+      refreshInFlight.current = (async () => {
+        try {
+          const { data } = await api.postRefresh<{ csrf_token?: string }>('/api/v1/identity/auth/refresh');
+          if (data.csrf_token) setCsrfToken(data.csrf_token);
+          return true;
+        } catch {
+          return false;
+        }
+      })().finally(() => {
+        refreshInFlight.current = null;
+      });
     }
+    return refreshInFlight.current;
   }, []);
 
+  // Single-flight bootstrap (CHANGES §4.3 item 3): React StrictMode
+  // runs this effect twice in dev, so a plain refreshMe() call
+  // fired two concurrent GET /me on every full page load. With an
+  // expired session both 401d and both POSTed /refresh at once; the
+  // refresh token rotates, so the loser failed with a 500 and its
+  // retry backoff kept the app on the bootstrap skeleton for
+  // seconds (reproduced live). The bootstrap now fires one /me and
+  // the second effect run awaits the same promise; queries stay
+  // gated behind RequireAuth until it settles, exactly as before.
+  const bootstrapPromise = useRef<Promise<void> | null>(null);
   useEffect(() => {
     setRefreshHandler(refreshSession);
     let cancelled = false;
-    refreshMe()
-      .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    if (!bootstrapPromise.current) {
+      bootstrapPromise.current = refreshMe().catch(() => undefined);
+    }
+    bootstrapPromise.current.finally(() => {
+      if (!cancelled) setLoading(false);
+    });
     return () => {
       cancelled = true;
       setRefreshHandler(null);

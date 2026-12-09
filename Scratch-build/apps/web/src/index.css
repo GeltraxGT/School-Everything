@@ -2,7 +2,10 @@
    every colour, spacing, radius, type and motion value per mode
    (light default, [data-theme="dark"], [data-theme="high-contrast"],
    [data-theme="lavender"], [data-theme="lavender-dark"]).
-   tailwind-theme.css names the lavender defaults for Tailwind v4.
+   tailwind-theme.css carries only the theme-invariant keys
+   (spacing, radius, type, fonts) for Tailwind v4; it names no
+   colours, because the generated fragment would pin the lavender
+   values for every theme. Colours live in tokens.css alone.
    No colour, size, radius or duration is hard-coded in components:
    they use var(--...) or the Tailwind theme utilities derived here. */
 @import "../../../packages/design-tokens/css/tokens.css";

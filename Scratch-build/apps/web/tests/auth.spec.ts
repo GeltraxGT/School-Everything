@@ -24,7 +24,10 @@ test.describe('auth flow', () => {
 
   test('login lands on the dashboard, sign out returns to /login', async ({ page }) => {
     await loginAs(page, 'admin');
-    await expect(page.getByTestId('sidenav')).toBeVisible();
+    await expect(page.getByTestId('app-header')).toBeVisible();
+    await expect(page.getByTestId('search-scope')).toBeVisible();
+    await page.getByTestId('account-menu-button').click();
+    await expect(page.getByTestId('sign-out')).toBeVisible();
     await page.getByTestId('sign-out').click();
     await expect(page).toHaveURL(/\/login$/);
     await expect(page.getByTestId('login-form')).toBeVisible();
@@ -35,6 +38,7 @@ test.describe('auth flow', () => {
 
   test('a second role can log in after sign out', async ({ page }) => {
     await loginAs(page, 'accountant');
+    await page.getByTestId('account-menu-button').click();
     await page.getByTestId('sign-out').click();
     await expect(page).toHaveURL(/\/login$/);
     await loginAs(page, 'parent');

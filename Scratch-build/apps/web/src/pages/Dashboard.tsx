@@ -1,9 +1,10 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { canSeeSchoolWide, dashboardKind } from '../lib/permissions';
 import { formatCount, formatMoney, formatPercent, todayIso } from '../lib/format';
 import { useApiQuery, PageHeader, ErrorState, Skeleton, EmptyState, panelStyle, buttonStyle } from '../components/ui';
 import { KpiRow, type Kpi } from '../components/KpiCard';
+import { FeedCard, HeroPromoCard } from '../components/ui-lavender';
 import { TotalsBarChart } from '../components/Charts';
 import { useRoleOverride } from '../components/Shell';
 import { ApiError } from '../lib/api';
@@ -74,6 +75,7 @@ export function DashboardPage() {
 
 function PrincipalDashboard() {
   const { me } = useAuth();
+  const navigate = useNavigate();
   const { finance, attendance } = useDashboardQueries();
   const alerts = useApiQuery<ListResponse<NotificationItem>>(['inbox', 'unread'], '/api/v1/notifications/inbox', { unread_only: 'true', page_size: '5' });
   const audit = useApiQuery<ListResponse<AuditEvent>>(['audit', 'recent'], '/api/v1/audit/events', { page_size: '5' });
@@ -96,70 +98,110 @@ function PrincipalDashboard() {
     );
   const f = finance.data!;
   const a = attendance.data!;
+  // CHANGES §4.3 item 4: with zero sessions there is no rate to
+  // show, so the KPI names the state instead of reading 0.0%.
+  const attendanceValue = a.sessions === 0 ? 'No sessions marked yet' : formatPercent(a.attendance_rate);
+  const approvalsCount = (applications.data?.pagination.total_items ?? 0) + (refundsPending.data?.pagination.total_items ?? 0);
+  const alertsCount = alerts.data?.pagination.total_items ?? 0;
   const kpis: Kpi[] = [
-    { testId: 'kpi-attendance-today', label: 'Attendance today', value: formatPercent(a.attendance_rate), sub: `${formatCount(a.present)} present · ${formatCount(a.absent)} absent`, to: '/academics/attendance' },
+    { testId: 'kpi-attendance-today', label: 'Attendance today', value: attendanceValue, sub: `${formatCount(a.present)} present · ${formatCount(a.absent)} absent`, to: '/academics/attendance' },
     { testId: 'kpi-fee-collected', label: 'Fee collected vs due', value: formatMoney(f.total_collected, f.currency), sub: `${formatMoney(f.total_outstanding, f.currency)} still due`, to: '/finance/invoices' },
-    { testId: 'kpi-open-approvals', label: 'Open approvals', value: formatCount((applications.data?.pagination.total_items ?? 0) + (refundsPending.data?.pagination.total_items ?? 0)), sub: 'Admissions applications + refunds awaiting a decision', to: '/people/admissions' },
-    { testId: 'kpi-active-alerts', label: 'Active alerts', value: formatCount(alerts.data?.pagination.total_items ?? 0), sub: 'Unread notifications', to: '/messages/alerts' },
+    { testId: 'kpi-open-approvals', label: 'Open approvals', value: formatCount(approvalsCount), sub: 'Admissions applications + refunds awaiting a decision', to: '/people/admissions' },
+    { testId: 'kpi-active-alerts', label: 'Active alerts', value: formatCount(alertsCount), sub: 'Unread notifications', to: '/messages/alerts' },
   ];
+  // The hero names the single most urgent item, from data already
+  // fetched for the KPIs: overdue money first, then decisions
+  // waiting, then unread alerts. Nothing renders when nothing is
+  // urgent.
+  const hero =
+    f.total_overdue > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Most urgent · Finance"
+          title={`${formatMoney(f.total_overdue, f.currency)} overdue`}
+          ctaLabel="Review overdue invoices"
+          onCtaClick={() => navigate('/finance/invoices?status=overdue')}
+        />
+      </div>
+    ) : approvalsCount > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Needs a decision"
+          title={`${formatCount(approvalsCount)} items awaiting a decision`}
+          ctaLabel="Review approvals"
+          onCtaClick={() => navigate('/people/admissions')}
+        />
+      </div>
+    ) : alertsCount > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Alerts"
+          title={`${formatCount(alertsCount)} unread alerts`}
+          ctaLabel="Open alerts"
+          onCtaClick={() => navigate('/messages/alerts')}
+        />
+      </div>
+    ) : null;
   return (
     <div>
       {!schoolWide ? <p style={{ color: 'var(--color-textSecondary)' }}>School-wide totals are hidden for your role.</p> : null}
+      {hero}
       <KpiRow kpis={kpis} />
-      <TotalsBarChart
-        testId="chart-attendance"
-        title="Attendance today (current period totals)"
-        data={[
-          { name: 'Present', value: a.present },
-          { name: 'Absent', value: a.absent },
-          { name: 'Late', value: a.late },
-        ]}
-      />
-      <TotalsBarChart
-        testId="chart-collection"
-        title="Fee collection (current totals)"
-        data={[
-          { name: 'Collected', value: f.total_collected },
-          { name: 'Outstanding', value: f.total_outstanding },
-          { name: 'Overdue', value: f.total_overdue },
-        ]}
-      />
-      <section data-testid="alert-queue" style={panelStyle}>
-        <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Alert queue</h2>
-        {alerts.isPending ? <Skeleton lines={2} /> : alerts.isError ? <ErrorState error={alerts.error} onRetry={() => alerts.refetch()} /> : (alerts.data?.data.length ?? 0) === 0 ? (
-          <p style={{ color: 'var(--color-textSecondary)' }}>No unread alerts. When something needs attention it appears here, newest first.</p>
-        ) : (
-          <ul>
-            {alerts.data!.data.map((n) => (
-              <li key={n.id}>
-                <strong>{n.category}</strong> — {n.title}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section data-testid="recent-audit" style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Recent audit events</h2>
-        {audit.isPending ? <Skeleton lines={2} /> : audit.isError ? <ErrorState error={audit.error} onRetry={() => audit.refetch()} /> : (audit.data?.data.length ?? 0) === 0 ? (
-          <p style={{ color: 'var(--color-textSecondary)' }}>No audit events yet.</p>
-        ) : (
-          <ul>
-            {audit.data!.data.map((ev) => (
-              <li key={ev.id}>
-                <span className="tnum">{ev.occurred_at}</span> — {ev.action} ({ev.domain})
-              </li>
-            ))}
-          </ul>
-        )}
-        <p>
-          <Link to="/admin/audit">Open the full audit log ›</Link>
-        </p>
-      </section>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--spacing-lg)' }}>
+        <TotalsBarChart
+          testId="chart-attendance"
+          title="Attendance today (current period totals)"
+          data={[
+            { name: 'Present', value: a.present },
+            { name: 'Absent', value: a.absent },
+            { name: 'Late', value: a.late },
+          ]}
+        />
+        <TotalsBarChart
+          testId="chart-collection"
+          title="Fee collection (current totals)"
+          data={[
+            { name: 'Collected', value: f.total_collected },
+            { name: 'Outstanding', value: f.total_outstanding },
+            { name: 'Overdue', value: f.total_overdue },
+          ]}
+        />
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--spacing-lg)' }}>
+        <section data-testid="alert-queue" style={panelStyle}>
+          <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Alert queue</h2>
+          {alerts.isPending ? <Skeleton lines={2} /> : alerts.isError ? <ErrorState error={alerts.error} onRetry={() => alerts.refetch()} /> : (alerts.data?.data.length ?? 0) === 0 ? (
+            <p style={{ color: 'var(--color-textSecondary)' }}>No unread alerts. When something needs attention it appears here, newest first.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 'var(--spacing-md)' }}>
+              {alerts.data!.data.map((n) => (
+                <FeedCard key={n.id} title={n.title} subtitle={n.category} linkLabel="Open alerts" onClick={() => navigate('/messages/alerts')} />
+              ))}
+            </div>
+          )}
+        </section>
+        <section data-testid="recent-audit" style={panelStyle}>
+          <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Recent audit events</h2>
+          {audit.isPending ? <Skeleton lines={2} /> : audit.isError ? <ErrorState error={audit.error} onRetry={() => audit.refetch()} /> : (audit.data?.data.length ?? 0) === 0 ? (
+            <p style={{ color: 'var(--color-textSecondary)' }}>No audit events yet.</p>
+          ) : (
+            <div style={{ display: 'grid', gap: 'var(--spacing-md)' }}>
+              {audit.data!.data.map((ev) => (
+                <FeedCard key={ev.id} title={ev.action} subtitle={`${ev.domain} · ${ev.occurred_at}`} linkLabel="Open audit log" onClick={() => navigate('/admin/audit')} />
+              ))}
+            </div>
+          )}
+          <p>
+            <Link to="/admin/audit">Open the full audit log ›</Link>
+          </p>
+        </section>
+      </div>
     </div>
   );
 }
 
 function AccountantDashboard() {
+  const navigate = useNavigate();
   // The accountant preset holds no analytics.dashboard.read, so the
   // analytics finance dashboard 403s for accountants (verified
   // live). The reconciliation summary and the overdue list are the
@@ -178,14 +220,37 @@ function AccountantDashboard() {
   if (recon.isError) return <DashboardError errors={[recon.error]} onRetry={() => void recon.refetch()} />;
   const f = recon.data!;
   const collectionRate = f.total_invoiced > 0 ? f.total_collected / f.total_invoiced : 0;
+  const pendingRefunds = refunds.data?.pagination.total_items ?? 0;
+  const overdueCount = overdue.data?.pagination.total_items ?? 0;
   const kpis: Kpi[] = [
     { testId: 'kpi-collected', label: 'Collected (to date)', value: formatMoney(f.total_collected, f.currency), sub: `${formatPercent(collectionRate)} of invoiced`, to: '/finance/payments', tone: 'success' },
     { testId: 'kpi-outstanding', label: 'Outstanding', value: formatMoney(f.total_outstanding, f.currency), sub: 'Across all invoices', to: '/finance/invoices' },
-    { testId: 'kpi-overdue-accounts', label: 'Overdue accounts', value: formatMoney(f.total_overdue, f.currency), sub: `${formatCount(overdue.data?.pagination.total_items ?? 0)} overdue invoices`, to: '/finance/invoices?status=overdue', tone: 'danger' },
-    { testId: 'kpi-pending-refunds', label: 'Pending refunds', value: formatCount(refunds.data?.pagination.total_items ?? 0), sub: 'Awaiting a decision', to: '/finance/refunds?status=requested', tone: 'warning' },
+    { testId: 'kpi-overdue-accounts', label: 'Overdue accounts', value: formatMoney(f.total_overdue, f.currency), sub: `${formatCount(overdueCount)} overdue invoices`, to: '/finance/invoices?status=overdue', tone: 'danger' },
+    { testId: 'kpi-pending-refunds', label: 'Pending refunds', value: formatCount(pendingRefunds), sub: 'Awaiting a decision', to: '/finance/refunds?status=requested', tone: 'warning' },
   ];
+  const hero =
+    f.total_overdue > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Most urgent · Finance"
+          title={`${formatMoney(f.total_overdue, f.currency)} overdue across ${formatCount(overdueCount)} invoices`}
+          ctaLabel="Review overdue invoices"
+          onCtaClick={() => navigate('/finance/invoices?status=overdue')}
+        />
+      </div>
+    ) : pendingRefunds > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Needs a decision"
+          title={`${formatCount(pendingRefunds)} refunds awaiting a decision`}
+          ctaLabel="Review refunds"
+          onCtaClick={() => navigate('/finance/refunds?status=requested')}
+        />
+      </div>
+    ) : null;
   return (
     <div>
+      {hero}
       <KpiRow kpis={kpis} />
       <TotalsBarChart
         testId="chart-aging"
@@ -206,6 +271,7 @@ function AccountantDashboard() {
 
 function TeacherDashboard() {
   const { me } = useAuth();
+  const navigate = useNavigate();
   const today = new Date().getDay(); // JS 0=Sunday; contract 1=Monday..7=Sunday
   const dayOfWeek = today === 0 ? 7 : today;
   const todayStr = todayIso();
@@ -271,8 +337,29 @@ function TeacherDashboard() {
     { testId: 'kpi-marks-due', label: 'Marks due', value: formatCount(marksDueCount), sub: 'Assessments awaiting marks', to: '/academics/assessments?status=marks_open', tone: marksDueCount > 0 ? 'warning' : 'default' },
     { testId: 'kpi-messages', label: 'Messages', value: formatCount(unread.data?.pagination.total_items ?? 0), sub: 'Unread notifications', to: '/messages' },
   ];
+  const hero =
+    unmarked > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Most urgent · Attendance"
+          title={`${formatCount(unmarked)} attendance sessions unmarked today`}
+          ctaLabel="Mark attendance"
+          onCtaClick={() => navigate('/academics/attendance')}
+        />
+      </div>
+    ) : marksDueCount > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Needs attention · Assessments"
+          title={`${formatCount(marksDueCount)} assessments awaiting marks`}
+          ctaLabel="Enter marks"
+          onCtaClick={() => navigate('/academics/assessments?status=marks_open')}
+        />
+      </div>
+    ) : null;
   return (
     <div>
+      {hero}
       <KpiRow kpis={kpis} />
       <section data-testid="today-timetable" style={panelStyle}>
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Today&apos;s timetable</h2>
@@ -410,6 +497,7 @@ interface AcademicStructureLite {
 }
 
 function WardenDashboard() {
+  const navigate = useNavigate();
   const { hostel } = useDashboardQueries();
   const outpasses = useApiQuery<ListResponse<HostelOutPass>>(['outpasses', 'pending'], '/api/v1/hostel/out-passes', { page_size: '5' });
   const rollcalls = useApiQuery<ListResponse<{ id: string; absent_count: number; created_at: string }>>(['rollcalls'], '/api/v1/hostel/roll-calls', { page_size: '1' });
@@ -426,8 +514,29 @@ function WardenDashboard() {
     { testId: 'kpi-night-roll', label: 'Night roll: absent', value: formatCount(latestRoll?.absent_count ?? 0), sub: latestRoll ? `Latest roll call ${latestRoll.created_at}` : 'No roll call recorded yet', to: '/campus/hostel' },
     { testId: 'kpi-complaints', label: 'Open complaints', value: h ? formatCount(h.open_tickets) : '—', sub: 'Hostel tickets open', to: '/campus/hostel', tone: 'warning' },
   ];
+  const hero =
+    h && h.open_tickets > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Most urgent · Hostel"
+          title={`${formatCount(h.open_tickets)} open hostel complaints`}
+          ctaLabel="Open hostel"
+          onCtaClick={() => navigate('/campus/hostel')}
+        />
+      </div>
+    ) : h && h.active_outpasses > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Hostel"
+          title={`${formatCount(h.active_outpasses)} out-passes active`}
+          ctaLabel="Open hostel"
+          onCtaClick={() => navigate('/campus/hostel')}
+        />
+      </div>
+    ) : null;
   return (
     <div>
+      {hero}
       <KpiRow kpis={kpis} />
       <p style={{ color: 'var(--color-textSecondary)' }}>
         Block and room grid, out-pass queue and visitor log live on the <Link to="/campus/hostel">hostel page</Link>. Out-pass
@@ -438,6 +547,7 @@ function WardenDashboard() {
 }
 
 function FamilyDashboard() {
+  const navigate = useNavigate();
   // Scoped to the parent's own children only: the students list the
   // server returns for this session is already family-scoped.
   const students = useApiQuery<ListResponse<Student>>(['students', 'mine'], '/api/v1/students', { page_size: '5' });
@@ -460,14 +570,29 @@ function FamilyDashboard() {
     );
   }
   const att = attendance.data;
+  const unreadCount = unread.data?.pagination.total_items ?? 0;
   const kpis: Kpi[] = [
-    { testId: 'kpi-my-attendance', label: 'Attendance this month', value: att ? formatPercent(att.attendance_percentage / 100) : '—', sub: child.first_name, to: `/academics/attendance?student_id=${child.id}` },
+    // CHANGES §4.3 item 4, same rule as the principal KPI: with
+    // zero sessions there is no rate to show.
+    { testId: 'kpi-my-attendance', label: 'Attendance this month', value: att ? (att.total_sessions === 0 ? 'No sessions marked yet' : formatPercent(att.attendance_percentage / 100)) : '—', sub: child.first_name, to: `/academics/attendance?student_id=${child.id}` },
     { testId: 'kpi-my-fees', label: 'Fees', value: 'See invoices', sub: 'Open invoices for your child', to: `/finance/invoices?student_id=${child.id}` },
     { testId: 'kpi-my-timetable', label: 'Timetable', value: 'Today', sub: 'Your child’s classes', to: '/academics/timetable' },
-    { testId: 'kpi-my-messages', label: 'Messages', value: formatCount(unread.data?.pagination.total_items ?? 0), sub: 'Unread', to: '/messages' },
+    { testId: 'kpi-my-messages', label: 'Messages', value: formatCount(unreadCount), sub: 'Unread', to: '/messages' },
   ];
+  const hero =
+    unreadCount > 0 ? (
+      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
+        <HeroPromoCard
+          eyebrow="Messages"
+          title={`${formatCount(unreadCount)} unread messages`}
+          ctaLabel="Open messages"
+          onCtaClick={() => navigate('/messages')}
+        />
+      </div>
+    ) : null;
   return (
     <div>
+      {hero}
       <KpiRow kpis={kpis} />
       <p style={{ color: 'var(--color-textSecondary)' }}>
         Viewing <Link to={`/students/${child.id}`}>{child.first_name} {child.last_name}</Link> (admission {child.admission_number}).

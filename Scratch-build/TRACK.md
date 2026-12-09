@@ -268,6 +268,44 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~19:08 IST: U6 WEB SHELL LANDED + VERIFIED
+  (PG17 full suite green). Worker commit `2bd7fd3` (10 files,
+  +978/-258, rebased onto main `bd8353b` first, re-verified
+  after rebase): search-first shell + Dashboard + all three
+  §4.3 fixes as recorded in the ~18:25 entry. PG17 worker
+  (restyle-PG17-reprovision) re-provisioned PostgreSQL after
+  the 17th VM replacement (cluster 16/main up, psql 16.15),
+  rebuilt scratch_web + smoke users (admin login 200, parent
+  id pinned as seed-smoke-data.mjs hard-codes; fresh ids
+  renamed back to the helpers.ts values, incl. the
+  non-FK student_id columns the F3 note warned about),
+  backend left running on :8080 (pid 16330, binary
+  /tmp/scratch-server-pg17, log ~/tmp-build/server-pg17.log,
+  /health/ready 200, 18 modules). Coordinator verified from
+  the raw logs: Playwright JSON 116 passed / 6 skipped /
+  0 failed / 0 flaky on 122 (exactly the expected 104/6/0
+  baseline + 12 search-shell tests); Go 375 PASS / 0 FAIL
+  under BOTH TZs (counted in both logs); flutter analyze
+  clean, test 453/4. Coordinator also re-ran build +
+  search-shell + theme-override 17/17 on the rebased tree.
+  U6 is on main at `2bd7fd3`. NOTE — parallel terms program:
+  the user decided at 18:28 IST to grant family roles a
+  terms read; the program AUDITED first and STOPPED at
+  ~18:51 IST (recorded in PHASE6_GATE.md + TRACK by that
+  coordinator, commit `bd8353b`): institution.profile.read
+  gates 12 reads incl. GET /institution/config, which
+  returns the full tenant config blob as free-form JSON
+  with no key allowlist and no own-scope filtering — the
+  grant would have exposed finance/identity/communication
+  sections to every parent/student. Structural stop, not a
+  live leak (stored sections are benign `{}`). Proposed
+  alternative: a scoped terms/calendar read, or
+  section-filtered GetConfig. Results finding stays
+  PARTIAL on the parent terms gap; gate stays MET. Wave 4
+  spawned: U8 mobile Pay + Upload document (§3.3 fix 4:
+  Fees balance from the parent's invoices) and U9 web list
+  pages (CountTabs + ChipRail + MasonryGrid + 480px
+  drawers).
 - 2026-12-09 ~18:25 IST: U6 WEB SHELL — VERIFIED TARGETED,
   FULL SUITE BLOCKED BY 17TH VM REPLACEMENT. Worker commit
   `dc2ff05` (10 files, +978/-258, rebased onto main
@@ -1498,6 +1536,8 @@ selected design system) starts only after the user selects.**
 - 2026-12-09 ~15:20 IST: Post-gate F1 (Results port) LANDED — commit `134c3a6`, merged `8512129`, worktree pruned. Standalone `ResultsPage` (student picker auto-selects first visible student, term picker defaults to active term, report cards fetched with student_id + term_id); seed gained idempotent `seedReportCards` (Term 1 active + Term 2, SMK-MATH, second student Ravi Smoke SMK-0002 with no guardian link, three published assessments; Asha 85 Term 1, Ravi 60 Term 1, Asha 70 Term 2). Worker verification: web build green, `results.spec.ts` 4/4, phase6-gate + kpi-parent + kpi-teacher 27/27. PARTIAL against full acceptance: PARENT TERMS GAP — `GET /terms` needs `institution.profile.read`, granted by the institution overlay to every staff role but not to parent/student, so for parents the term picker stays disabled behind a per-section error; the mobile flow fails at the same call, so the gap predates the port. The parent can still read a report card given a term id (verified 85% rank 1 by direct call). The fix is backend-side (grant family roles a terms read or add a scoped terms read) — a permission decision for the user, not taken here. Also: `screen-states.spec.ts` has 3 intentional failures (the results live-error premise is false by design) — F3 spawns next to re-point the Results entry; the other 9 failures in that run were environmental (shared :8080 backend died mid-run; re-ran 9/9 on the worker's own backend). Deviations: F1 based on `bf5d445` (restyle commits on main); first spec run failed 4/4 on a stale Vite server on :5173, re-ran green on :5174.
 - 2026-12-09 ~16:20 IST: Post-gate F3 (screen-states Results entry) LANDED — commit `6c272fa`, merged `299dd2a`, worktree pruned. Results entry moved from `liveError` to normal list coverage (loading settles on the table; empty live via no-marks Term 3; error fails report-cards with 500 + correlation ID, retry recovers; offline aborts it, retry recovers). Full spec 35/35, results.spec.ts 4/4, web build green. 18th VM replacement hit mid-task; F3 re-provisioned PostgreSQL again (scratch_web only — coordinator later recreated scratch_test for the Go runs) and rebuilt the six smoke users. Data bug found by the id rename: `marks.student_id` has no FK to `students`, so FK-based renames miss it — 2 `marks` rows corrected in seed data only; future renames must also cover non-FK `student_id` columns (`marks`, `mark_corrections`, `roster_memberships`, `attendance_records`, `attendance_corrections`).
 - 2026-12-09 ~16:51 IST: Post-gate fix run VERIFIED + PUSHED by the coordinator (own verification on merged main `299dd2a`, not worker claims). Go 375/0/0 under BOTH TZ=Asia/Kolkata and TZ=UTC (374 + F2's guardians test; no-DB 141/0/233); Flutter mobile analyze clean, 445 pass / 4 skipped (403 at gate MET + 42 from restyle mobile-nav work landed meanwhile); explorations 121/121; web build green; Playwright full suite 104 passed / 6 skipped / 0 failed (29.1m — the 6 skips are restyle's component-gallery.spec.ts, skipped by design without COMPONENT_GALLERY_URL); live smoke ready 200 (18 modules), unauth finance/WS 401, admin login 200. Verdicts: finding 2 (Guardians) MET; finding 1 (Results) PARTIAL — port proven for staff, parent terms gap open (GET /terms needs institution.profile.read, staff-only; verified in code: parent preset has no institution.profile.read or academics.* permission). Gate stays MET. Left: the parent terms-read decision.
+- 2026-12-09 ~18:28 IST: User decided — GRANT family roles a terms read. Terms program spawned (coordinator). Scope is exactly the grant (add `institution.profile.read` to parent + student presets in identity/roles.go) + tests + verification; the scoped-read alternative, the other 8 backend gaps and the missing endpoints stay out of scope. Coordinator audit BEFORE landing (read in code): `institution.profile.read` gates GetSessionTenant (profile), ListCampuses/GetCampus, ListAcademicYears/GetAcademicYear, ListTerms/GetTerm, ListHolidays/GetHoliday (all calendar.go, read-only tenant-scoped), assessment ListSchemes/GetScheme (grading schemes), AND GetConfig — GET /api/v1/institution/config returns the full tenant config sections blob (academic_calendar, academic_structure, branding, communication, finance, grading, hostel, identity, notifications, plans_and_limits, policies, modules_enabled), stored as free-form JSON (addSection validates only that each section is a JSON object, no key allowlist), with no own-scope filtering. Config history requires institution.audit.read, not profile.read. If the independent pilot audit confirms the config exposure, the broad grant does NOT land: stop and report to the lead with the exact exposure, proposing the scoped terms read instead. Pilot unit terms-U1 spawned (verify baselines on current main + independently reproduce the audit; no code changes, no push). Restyle program still landing on main (local HEAD cd66de2, remote 53c1156 at spawn); PostgreSQL up, no new replacement.
+- 2026-12-09 ~18:51 IST: Terms pilot terms-U1 DONE, verdict STOP — the broad grant does NOT land. Baselines on current main (worktree, fresh DB scratch_verify_terms): Go 375/0/0 under BOTH TZ=Asia/Kolkata and TZ=UTC (no-DB 141/0/234), Flutter mobile analyze clean 453/4, explorations 121/121, web build green, live smoke ready 200 (18 modules), unauth finance/WS 401, admin login 200. Playwright BLOCKED (no number): :8080 is owned by a restyle worker's server (restyle-web-shell, HEAD dc2ff05, not a current-main build) and the pilot correctly did not kill it. Independent audit CONFIRMS all four claims with file:line evidence — 12 endpoints gated on institution.profile.read (GetSessionTenant, GetConfig, List/GetCampus, List/GetAcademicYear, List/GetTerm, List/GetHoliday, assessment List/GetScheme); (a) GET /institution/config returns the full tenant config via GetConfig gated only on profile.read; (b) sections are free-form JSON, addSection validates only that each section is a JSON object, no key allowlist; (c) GetConfig has no own-scope filtering (tenant-wide config to any profile.read holder; MembershipIsOwnScoped never consulted); (d) parent/student presets hold no profile.read in either the identity table or the institution overlay. Live probe (pilot's server): parent login 200, parent GET /institution/config, /institution/tenant, /assessment/grading-schemes all 403 today. Two extra findings: assessment requirePermission uses identity.HasPermission only (never the overlay), so teachers cannot ListSchemes today while the grant would unlock grading schemes for families as a side effect; TestHasPermissionInstitutionPresets asserts the student does NOT hold profile.read, so the grant as described would break that test. Current stored section contents are benign — the STOP is structural (unbounded free-form blob, no allowlist, no filtering), not a live leak. Coordinator's own verification: re-read the decisive code paths (roles.go presets, ListTerms requireSessionTenant, GetConfig + sectionsIntoConfig + addSection, overlay table, assessment requirePermission, the test assertion) and confirms the pilot's audit; live probe not re-run by the coordinator because the web_smoke password rotated again under the running restyle program and resetting it would break its servers. Decision: STOP, no grant unit spawned. Proposed alternative for the user: a scoped terms/calendar read (new permission for calendar reads only) or section-filtered GetConfig for family roles. Results finding stays PARTIAL on the parent terms gap. Gate stays MET.
 
 ## Phase 5 plan (units)
 

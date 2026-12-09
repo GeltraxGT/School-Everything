@@ -492,3 +492,80 @@ rename must also cover the non-FK `student_id` columns (`marks`,
   trip/position, rooms list, report-card by id) remain out of scope;
   no real-device check exists (headless only); contrast is proven
   at token level only.
+
+## Follow-up — parent terms gap: broad grant STOPPED (2026-12-09 ~18:51 IST)
+
+The user decided "grant family roles a terms read" (18:28 IST). A terms
+program was spawned to add `institution.profile.read` to the parent +
+student presets. It did NOT land the grant.
+
+### Audit (coordinator's own reading, independently reproduced by pilot terms-U1)
+
+`institution.profile.read` gates 12 reads, all tenant-scoped, all
+read-only: `GetSessionTenant` (institution profile),
+`ListCampuses`/`GetCampus`, `ListAcademicYears`/`GetAcademicYear`,
+`ListTerms`/`GetTerm`, `ListHolidays`/`GetHoliday` (all
+`internal/domains/institution/calendar.go`), assessment
+`ListSchemes`/`GetScheme` (grading schemes), and `GetConfig` —
+`GET /api/v1/institution/config` (`service.go:542-543`, via
+`module.go:84` → `handlers.go:247`). `GetConfig` returns the full
+tenant config sections blob via `sectionsIntoConfig`
+(`service.go:517-538`): `academic_calendar`, `academic_structure`,
+`branding`, `communication`, `finance`, `grading`, `hostel`,
+`identity`, `notifications`, `plans_and_limits`, `policies`, plus
+`modules_enabled`, `config_version`, `updated_by_user_id`. Sections
+are free-form JSON: `UpdateConfig`'s `addSection`
+(`service.go:593-603`) validates only that each section is a JSON
+object — no key allowlist. `GetConfig` has no own-scope filtering;
+`requireSessionTenant` (`service.go:198-206`) checks only
+active-tenant membership plus the permission, and
+`MembershipIsOwnScoped` is never consulted by any of the 12 reads.
+Config history requires `institution.audit.read`, not `profile.read`,
+and is not exposed by the grant. The parent and student presets hold
+no `profile.read` in either the identity table (`roles.go`) or the
+institution overlay (`service.go:100-120`, staff roles only).
+
+### Why the grant stopped
+
+Granting `profile.read` to parent/student would newly give every
+parent and student read access to the entire tenant configuration —
+staff-only administrative configuration, including the finance,
+identity, communication and notifications sections — present and
+future, since any admin with `config.manage` can store arbitrary JSON
+there. That is the pre-existing U6 gap (8): `GET /institution/config`
+is already too broadly readable, and the grant would widen it to
+families. Current stored section contents are benign (seed is `{}`),
+so the stop is structural, not a live leak. Two further findings:
+assessment's `requirePermission` uses `identity.HasPermission` only
+and never consults the overlay, so teachers cannot list grading
+schemes today while the grant would unlock them for families as a
+side effect; and `TestHasPermissionInstitutionPresets` asserts the
+student does NOT hold `profile.read`, so the grant as described
+would break that test. A silent over-grant is worse than an unlanded
+fix.
+
+### Pilot verification (terms-U1, no code changes, no push)
+
+Baselines on current main (fresh DB `scratch_verify_terms`): Go
+375/0/0 under BOTH TZ=Asia/Kolkata and TZ=UTC (no-DB 141/0/234);
+Flutter mobile analyze clean, 453/4; explorations 121/121; web build
+green; live smoke ready 200 (18 modules), unauth finance/WS 401,
+admin login 200. Playwright BLOCKED (no number): :8080 is owned by a
+restyle worker's server (restyle-web-shell, not a current-main
+build). Live probe (pilot's server): parent login 200; parent GET
+`/institution/config`, `/institution/tenant`,
+`/assessment/grading-schemes` all 403 today. Coordinator re-read the
+decisive code paths and confirms the audit; the live probe was not
+re-run by the coordinator because the `web_smoke` password rotated
+again under the running restyle program and resetting it would break
+its servers.
+
+### Done / In progress / Left (terms program close)
+
+- Done: audit complete, broad grant STOPPED before landing; nothing
+  pushed for this program; TRACK.md updated.
+- In progress: none. No workers running.
+- Left: the Results finding stays PARTIAL on the parent terms gap.
+  Proposed alternative for the user: a scoped terms/calendar read
+  (new permission for calendar reads only) or section-filtered
+  `GetConfig` for family roles. The gate stays MET.

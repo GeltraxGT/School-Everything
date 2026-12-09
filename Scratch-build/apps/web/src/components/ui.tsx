@@ -77,7 +77,7 @@ export function NoPermission() {
     <div data-testid="no-permission" style={panelStyle}>
       <p style={{ margin: 0, fontWeight: 600 }}>Not available for your role</p>
       <p style={{ color: 'var(--color-textSecondary)' }}>
-        This section is not part of your role. The items you can use are in the menu on the left.
+        This section is not part of your role. The items you can use are in the Explore menu.
       </p>
       <Link to="/home">Back to dashboard</Link>
     </div>

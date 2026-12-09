@@ -49,11 +49,24 @@ export async function expectNoPermission(page: Page) {
   await expect(page.getByTestId('no-permission')).toContainText('Not available for your role');
 }
 
-/** Assert a SideNav item is hidden (not greyed out), per the role rule. */
+/** Open the Explore mega menu (no-op when already open). The nav
+ *  items live inside it now that the letter sidebar is gone, so
+ *  every nav visibility assertion opens it first. */
+export async function openExploreMenu(page: Page) {
+  const menu = page.getByTestId('explore-menu');
+  const sheet = page.getByTestId('explore-sheet');
+  if ((await menu.count()) > 0 || (await sheet.count()) > 0) return;
+  await page.getByTestId('explore-menu-button').click();
+  await expect(menu.or(sheet)).toBeVisible();
+}
+
+/** Assert a nav item is hidden (not greyed out), per the role rule. */
 export async function expectNavHidden(page: Page, testId: string) {
+  await openExploreMenu(page);
   await expect(page.getByTestId(testId)).toHaveCount(0);
 }
 
 export async function expectNavVisible(page: Page, testId: string) {
+  await openExploreMenu(page);
   await expect(page.getByTestId(testId)).toBeVisible();
 }
