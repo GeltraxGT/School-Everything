@@ -355,14 +355,16 @@ def generate_tailwind(tokens):
     lines.append("/* GENERATED FILE. Do not edit by hand. */")
     lines.append("/* Source: tokens.json. Regenerate: python3 scripts/generate.py */")
     lines.append("/* Tailwind v4 @theme fragment. Import after tokens.css. */")
-    lines.append("/* Dark and high-contrast values live in tokens.css under */")
-    lines.append("/* [data-theme] selectors; this fragment names the lavender */")
-    lines.append("/* defaults, because lavender is the product default theme. */")
+    lines.append("/* Colours are deliberately NOT named here. Tailwind emits */")
+    lines.append("/* @theme variables at :root,:host AFTER the [data-theme] */")
+    lines.append("/* blocks, so any colour named here would pin the lavender */")
+    lines.append("/* value for every theme at equal specificity. tokens.css */")
+    lines.append("/* owns every --color-* and --gradient-* value per theme. */")
+    lines.append("/* Only theme-invariant keys live here: spacing, radius, */")
+    lines.append("/* type sizes and font families. Colour utilities come from */")
+    lines.append("/* the @theme inline block in apps/web/src/index.css, which */")
+    lines.append("/* maps kebab-case names to var(--color-*) at runtime. */")
     lines.append("@theme {")
-    for name, value in flat_colors(tokens["color"]["lavender"]):
-        lines.append("  --color-%s: %s;" % (name.replace("_", "-"), value))
-    for name, gradient in flat_gradients(tokens["color"]["lavender"]):
-        lines.append("  --background-image-hero: %s;" % gradient_css(gradient))
     for key in sorted(tokens["spacing"]):
         lines.append("  --spacing-%s: %dpx;" % (key, tokens["spacing"][key]))
     for key in sorted(tokens["radius"]):

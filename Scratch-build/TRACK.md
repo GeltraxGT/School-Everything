@@ -268,6 +268,34 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~15:47 IST: U1c TAILWIND-THEME FIX LANDED +
+  VERIFIED. Worker commit `314c66a` (4 files): generate.py
+  no longer emits --color-* (or --background-image-hero)
+  from the @theme fragment — grep proved zero Tailwind colour
+  utilities in apps/web/src, and index.css already has its
+  own @theme inline block mapping colour names to
+  var(--color-*) at runtime; spacing/radius/type/fonts stay
+  in the fragment (theme-invariant). New spec
+  theme-override.spec.ts proves by computed style:
+  lavender-dark #14131F, high-contrast #FFFFFF/#000000,
+  lavender #DCDBF0, dark #181510. Coordinator verified:
+  determinism + check.py PASS, fragment has zero --color-
+  lines, spec 5/5 — but ONLY against the worker's own vite
+  on port 5174. The first two coordinator runs failed 4/5
+  because Playwright's reuseExistingServer reused a STALE
+  vite on :5173 from the fix run's work-scratch-screenstates
+  worktree, silently testing the wrong code. LESSON (record
+  it): with several coordinators sharing this box, never
+  trust the default :5173 server — verify with a distinct
+  port + PLAYWRIGHT_BASE_URL, or confirm the :5173 owner
+  first. CORRECTION to the U1c brief, accepted: no
+  data-theme attribute resolves to the LIGHT :root values
+  (#fbf8f1), not lavender — tokens.css and the README both
+  document "no attribute means light"; the authenticated
+  Shell always sets lavender, so the unattributed state only
+  occurs on /login. Follow-up for U6: apps/web/src/index.css
+  line 5 still says the fragment "names the lavender
+  defaults" — stale comment, one line.
 - 2026-12-07 ~14:40 IST: Phase 6 coordinator spawned.
   Baseline at start: local main `c57fbd9` (timezone fix),
   remote main `a5d6861a` (561 files, no old-repos),

@@ -25,7 +25,7 @@ surfaces move together.
 | `scripts/check.py` | Shape validation plus WCAG contrast for every text pair in all five modes. Exit 0 means pass. |
 | `dart/app_theme.dart` | Generated. Flutter `ThemeData` plus token constants. |
 | `css/tokens.css` | Generated. CSS custom properties per mode, tabular-numeral helper, focus, reduced-motion. |
-| `css/tailwind-theme.css` | Generated. Tailwind v4 `@theme` fragment naming the lavender defaults. |
+| `css/tailwind-theme.css` | Generated. Tailwind v4 `@theme` fragment for the theme-invariant keys only (spacing, radius, type, fonts). Colours live in `tokens.css`, one block per theme. |
 
 ## Token groups
 
@@ -147,8 +147,11 @@ The generator converts it for each surface:
   mode block, as `linear-gradient(160deg, ...)`, with the same evenly
   spaced stops. An 8-digit stop is AARRGGBB in `tokens.json`, but CSS
   reads 8-digit hex as RRGGBBAA, so the generator emits such a stop as
-  `rgba(r, g, b, alpha)` instead of raw hex. The Tailwind fragment (`css/tailwind-theme.css`) also
-  names the lavender gradient as `--background-image-hero`.
+  `rgba(r, g, b, alpha)` instead of raw hex. The Tailwind fragment
+  (`css/tailwind-theme.css`) deliberately names no colours and no
+  gradient: Tailwind emits `@theme` variables at `:root,:host` after
+  the `[data-theme]` blocks, so naming one there would pin the lavender
+  value for every theme at equal specificity.
 - **Legacy modes** gained a two-stop `gradientHero` in the restyle so
   every mode has the same shape: light `#0b6b3a` to `#e7ede6`, dark
   `#4cc27e` to `#223528`, high contrast `#0033cc` to `#ffdd00`.
@@ -221,7 +224,9 @@ a widget needs a raw token. This package does not wire itself into
 ### Web (`apps/web`)
 
 Import `css/tokens.css` once at the app root, then `css/tailwind-theme.css`
-for the Tailwind v4 `@theme` fragment. Set `data-theme="lavender"`,
+for the Tailwind v4 `@theme` fragment (spacing, radius, type, and fonts
+only). Colours stay in `tokens.css` alone, so the `[data-theme]` block
+always wins over the fragment. Set `data-theme="lavender"`,
 `data-theme="lavender-dark"`, `data-theme="dark"`, or
 `data-theme="high-contrast"` on the root element to switch modes; no
 attribute means light. The shell defaults to `lavender` when nothing is

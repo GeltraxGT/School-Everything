@@ -1,36 +1,16 @@
 /* GENERATED FILE. Do not edit by hand. */
 /* Source: tokens.json. Regenerate: python3 scripts/generate.py */
 /* Tailwind v4 @theme fragment. Import after tokens.css. */
-/* Dark and high-contrast values live in tokens.css under */
-/* [data-theme] selectors; this fragment names the lavender */
-/* defaults, because lavender is the product default theme. */
+/* Colours are deliberately NOT named here. Tailwind emits */
+/* @theme variables at :root,:host AFTER the [data-theme] */
+/* blocks, so any colour named here would pin the lavender */
+/* value for every theme at equal specificity. tokens.css */
+/* owns every --color-* and --gradient-* value per theme. */
+/* Only theme-invariant keys live here: spacing, radius, */
+/* type sizes and font families. Colour utilities come from */
+/* the @theme inline block in apps/web/src/index.css, which */
+/* maps kebab-case names to var(--color-*) at runtime. */
 @theme {
-  --color-brandOnPrimary: #FFFFFF;
-  --color-brandPrimary: #3B3BF5;
-  --color-brandPrimaryContainer: #E6E5FF;
-  --color-statusDanger: #b3261e;
-  --color-statusInfo: #2f5d8a;
-  --color-statusSuccess: #0b6b3a;
-  --color-statusWarning: #7F5200;
-  --color-subjectsArt: #8e2470;
-  --color-subjectsCs: #1565c0;
-  --color-subjectsEnglish: #0e7c86;
-  --color-subjectsHindi: #b51f5c;
-  --color-subjectsMaths: #5b4dbc;
-  --color-subjectsPe: #c2500a;
-  --color-subjectsScience: #2e7d32;
-  --color-subjectsSocial: #9a6b0f;
-  --color-surfaceBg: #DCDBF0;
-  --color-surfaceBorder: #D5D3EA;
-  --color-surfaceChip: #C9C8E2;
-  --color-surfaceDivider: #E3E2F1;
-  --color-surfaceSurface: #FFFFFF;
-  --color-surfaceSurfaceRaised: #F4F3FB;
-  --color-textLink: #3B3BF5;
-  --color-textTextMuted: #55536A;
-  --color-textTextPrimary: #17171C;
-  --color-textTextSecondary: #4A4A57;
-  --background-image-hero: linear-gradient(160deg, #3B3BF5 0%, #A68BD8 50%, #E7A9C9 100%);
   --spacing-lg: 16px;
   --spacing-md: 12px;
   --spacing-sm: 8px;
