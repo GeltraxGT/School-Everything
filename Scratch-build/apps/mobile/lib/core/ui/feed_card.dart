@@ -11,8 +11,7 @@ import '../components/states.dart';
 /// [SchoolColors.textTextSecondary], an accent link label in
 /// [SchoolColors.textLink] (for example "Pay now"), and a trailing
 /// image on the right (a §6 cut-out object render supplied by the
-/// caller; a plain coloured placeholder box until the images unit
-/// lands). Cards are flat: elevation [SchoolElevation.row].
+/// caller, via SchoolIllustrations). Cards are flat: elevation [SchoolElevation.row].
 ///
 /// States: default (title, subtitle, link, image); pressed/hover
 /// (ink inside the card radius when [onTap] is set); focused (the

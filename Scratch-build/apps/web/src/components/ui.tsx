@@ -44,8 +44,20 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
         ? 'You do not have permission to see this. If you think this is wrong, ask an administrator.'
         : error.message
       : 'Something went wrong loading this page.';
+  // A transport failure (status 0: the server could not be
+  // reached) gets the §6.2 offline line; a 403 gets the
+  // no-permission line instead of a generic error icon.
+  const illustrationSrc =
+    error instanceof ApiError && error.status === 0
+      ? '/illustrations/line-offline.png'
+      : error instanceof ApiError && error.status === 403
+        ? '/illustrations/line-no-permission.png'
+        : undefined;
   return (
     <div data-testid="error-state" role="alert" style={panelStyle}>
+      {illustrationSrc ? (
+        <img src={illustrationSrc} alt="" style={{ height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
+      ) : null}
       <p style={{ margin: 0, fontWeight: 600 }}>Could not load this page</p>
       <p style={{ color: 'var(--color-textSecondary)' }}>{message}</p>
       {correlationId ? (
@@ -62,9 +74,12 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   );
 }
 
-export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+export function EmptyState({ title, body, action, illustrationSrc }: { title: string; body: string; action?: ReactNode; illustrationSrc?: string }) {
   return (
     <div data-testid="empty-state" style={panelStyle}>
+      {illustrationSrc ? (
+        <img src={illustrationSrc} alt="" style={{ height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
+      ) : null}
       <p style={{ margin: 0, fontWeight: 600 }}>{title}</p>
       <p style={{ color: 'var(--color-textSecondary)' }}>{body}</p>
       {action}
@@ -75,6 +90,7 @@ export function EmptyState({ title, body, action }: { title: string; body: strin
 export function NoPermission() {
   return (
     <div data-testid="no-permission" style={panelStyle}>
+      <img src="/illustrations/line-no-permission.png" alt="" style={{ height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
       <p style={{ margin: 0, fontWeight: 600 }}>Not available for your role</p>
       <p style={{ color: 'var(--color-textSecondary)' }}>
         This section is not part of your role. The items you can use are in the Explore menu.

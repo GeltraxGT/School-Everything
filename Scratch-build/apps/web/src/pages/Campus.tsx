@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ListPage } from '../components/ListPage';
 import { PageHeader, useApiQuery, panelStyle, Skeleton, ErrorState } from '../components/ui';
+import { illustrationSrc, illustrations } from '../components/ui-lavender';
 import { formatPercent, formatCount } from '../lib/format';
 import type { HostelDashboard, HostelOutPass, HostelRollCall, HostelVisitor } from '../lib/types';
 
@@ -63,7 +64,7 @@ export function HostelBuildingsPage() {
     <ListPage<HostelBuilding>
       title="Hostel buildings" breadcrumb="Campus › Hostel › Buildings" endpoint="/api/v1/hostel/buildings" queryKey={['hostel-buildings']}
       detailBase={null} emptyTitle="No hostel buildings" emptyBody="Buildings appear here once the hostel is set up." testId="hostel-buildings-table"
-      gridCard={(b) => ({ title: b.name, subtitle: `${b.building_type} · ${b.status}` })}
+      gridCard={(b) => ({ title: b.name, subtitle: `${b.building_type} · ${b.status}`, imageSrc: illustrationSrc(illustrations.hostel) })}
       columns={[
         { header: 'Building', render: (b) => b.name },
         { header: 'Type', render: (b) => b.building_type },
@@ -78,7 +79,7 @@ export function TransportPage() {
     <ListPage<TransportRoute>
       title="Transport" breadcrumb="Campus › Transport" endpoint="/api/v1/transport/routes" queryKey={['transport-routes']}
       detailBase={null} emptyTitle="No transport routes" emptyBody="Routes appear here once transport is set up." testId="transport-table"
-      gridCard={(r) => ({ title: r.name, subtitle: `${r.code} · ${r.start_point} → ${r.end_point} · ${r.status}` })}
+      gridCard={(r) => ({ title: r.name, subtitle: `${r.code} · ${r.start_point} → ${r.end_point} · ${r.status}`, imageSrc: illustrationSrc(illustrations.transport) })}
       columns={[
         { header: 'Route', render: (r) => r.name },
         { header: 'Code', render: (r) => r.code },
@@ -97,7 +98,7 @@ export function LibraryPage() {
         title="Library" breadcrumb="Campus › Library" endpoint="/api/v1/library/catalogue" queryKey={['library-catalogue']}
         detailBase={null} statusOptions={['active', 'archived']}
         emptyTitle="No catalogue items" emptyBody="Catalogue items appear here once the library is catalogued." testId="library-table"
-        gridCard={(i) => ({ title: i.title, subtitle: i.author ?? '—' })}
+        gridCard={(i) => ({ title: i.title, subtitle: i.author ?? '—', imageSrc: illustrationSrc(illustrations.library) })}
         columns={[
           { header: 'Title', render: (i) => i.title },
           { header: 'Author', render: (i) => i.author ?? '—' },
@@ -145,7 +146,7 @@ export function FacilitiesPage() {
     <ListPage<Facility>
       title="Facilities" breadcrumb="Campus › Facilities" endpoint="/api/v1/facilities" queryKey={['facilities']}
       detailBase={null} emptyTitle="No facilities" emptyBody="Facilities appear here once they are registered." testId="facilities-table"
-      gridCard={(f) => ({ title: f.name, subtitle: `${f.facility_type} · Capacity ${f.capacity} · ${f.status}` })}
+      gridCard={(f) => ({ title: f.name, subtitle: `${f.facility_type} · Capacity ${f.capacity} · ${f.status}`, imageSrc: illustrationSrc(illustrations.facilities) })}
       columns={[
         { header: 'Facility', render: (f) => f.name },
         { header: 'Type', render: (f) => f.facility_type },

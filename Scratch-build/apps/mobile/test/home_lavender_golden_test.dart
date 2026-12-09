@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_platform/core/ui/illustrations.dart';
 import 'package:school_platform/features/home/dashboard_page.dart';
 import 'package:school_platform/theme/app_theme.dart';
 import 'package:school_platform/theme/theme_mode.dart';
@@ -36,6 +37,29 @@ void main() {
             ),
           ),
         );
+        // Asset images decode asynchronously and pumpAndSettle
+        // alone does not wait for them, so the golden would
+        // capture blank image boxes. Precache every §6 image
+        // this Home can show (feed objects, the child avatar,
+        // and all five hero banners) so the golden proves the
+        // renders, not the empty boxes.
+        await tester.runAsync(() async {
+          final context = tester.element(find.byType(DashboardPage));
+          for (final asset in [
+            SchoolIllustrations.fees,
+            SchoolIllustrations.timetable,
+            SchoolIllustrations.transport,
+            SchoolIllustrations.messages,
+            SchoolIllustrations.avatarAssetForId('child-1'),
+            SchoolIllustrations.heroPtm,
+            SchoolIllustrations.heroAnnualDay,
+            SchoolIllustrations.heroSportsDay,
+            SchoolIllustrations.heroExamWeek,
+            SchoolIllustrations.heroFeeReminder,
+          ]) {
+            await precacheImage(AssetImage(asset), context);
+          }
+        });
         await tester.pumpAndSettle();
         await expectLater(
           find.byType(DashboardPage),

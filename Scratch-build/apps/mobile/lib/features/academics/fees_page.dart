@@ -7,6 +7,7 @@ import '../../core/models/finance_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/feed_card.dart';
+import '../../core/ui/illustrations.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
@@ -311,18 +312,10 @@ class _FeesPageState extends State<FeesPage>
         .replaceFirst(' ${parsed.year}', '');
   }
 
-  Widget _placeholderImage(BuildContext context, IconData icon) {
-    final colors = schoolColorsOf(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.brandPrimaryContainer,
-        borderRadius: BorderRadius.circular(SchoolRadius.card),
-      ),
-      child: Icon(
-        icon,
-        size: SchoolSpacing.xl,
-        color: colors.brandPrimary,
-      ),
+  Widget _invoiceImage() {
+    return SchoolIllustrations.image(
+      SchoolIllustrations.fees,
+      semanticsLabel: 'Fee invoice illustration',
     );
   }
 
@@ -363,8 +356,7 @@ class _FeesPageState extends State<FeesPage>
       title: 'Invoice ${invoice.invoiceNumber}',
       subtitle: '${invoice.outstanding.display} · $statusLabel',
       linkLabel: invoice.isPayable ? 'Pay now' : null,
-      trailingImage:
-          _placeholderImage(context, Icons.receipt_long_outlined),
+      trailingImage: _invoiceImage(),
       onTap: () async {
         await context.push('/fees/invoices/${invoice.id}');
         await _loadSections();

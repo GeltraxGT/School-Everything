@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { EmptyState, ErrorState, PageHeader, QueryState, Skeleton, useApiQuery } from './ui';
 import { panelStyle } from './ui';
 import { DetailDrawer, GroupCountTabs, StatusChipRail, ViewToggle, useListView, type ListView } from './ListChrome';
-import { MasonryGrid, ObjectCard, InitialsAvatar } from './ui-lavender';
+import { MasonryGrid, ObjectCard, InitialsAvatar, avatarSrcForId, IllustrationImg } from './ui-lavender';
 import type { ListResponse } from '../lib/types';
 
 // Generic list screen, lavender restyle (CHANGES §4.2): Title ->
@@ -24,6 +24,8 @@ export interface GridCardData {
   subtitle: string;
   /** Name for the initials avatar; omit the avatar when absent. */
   avatarName?: string;
+  /** §6 object render on the right of the card, e.g. obj-library. */
+  imageSrc?: string;
   /** Status slot under the text, e.g. the 4 mini health bars. */
   status?: ReactNode;
 }
@@ -39,6 +41,7 @@ export function ListPage<T extends { id?: string }>({
   statusParam = 'status',
   emptyTitle,
   emptyBody,
+  emptyIllustrationSrc,
   primaryAction,
   testId,
   rowKey,
@@ -60,6 +63,8 @@ export function ListPage<T extends { id?: string }>({
   statusParam?: string;
   emptyTitle: string;
   emptyBody: string;
+  /** §6.2 line illustration for the empty state, e.g. empty messages. */
+  emptyIllustrationSrc?: string;
   primaryAction?: React.ReactNode;
   testId: string;
   rowKey?: (row: T) => string;
@@ -111,7 +116,13 @@ export function ListPage<T extends { id?: string }>({
           key={key}
           title={card.title}
           linkSubtitle={card.subtitle}
-          trailing={card.avatarName ? <InitialsAvatar name={card.avatarName} /> : undefined}
+          trailing={
+            card.avatarName ? (
+              <InitialsAvatar name={card.avatarName} imageSrc={key ? avatarSrcForId(key) : undefined} />
+            ) : card.imageSrc ? (
+              <IllustrationImg src={card.imageSrc} alt="" height={72} />
+            ) : undefined
+          }
           status={card.status}
           onClick={renderDetail || detailBase ? () => openRow(row) : undefined}
           testId="grid-card"
@@ -247,7 +258,7 @@ export function ListPage<T extends { id?: string }>({
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState title={emptyTitle} body={emptyBody} />
+        <EmptyState title={emptyTitle} body={emptyBody} illustrationSrc={emptyIllustrationSrc} />
       ) : (
         <>
           {table(view)}

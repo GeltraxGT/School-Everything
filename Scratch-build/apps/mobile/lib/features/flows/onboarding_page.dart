@@ -5,6 +5,7 @@ import '../../core/auth/auth_state.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/illustrations.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
 import '../../theme/app_theme.dart';
@@ -206,6 +207,10 @@ class _OnboardingPageState extends State<OnboardingPage> {
   @override
   Widget build(BuildContext context) {
     return StepperFlowScaffold(
+      illustration: SchoolIllustrations.image(
+        SchoolIllustrations.onboarding,
+        semanticsLabel: 'Onboarding illustration',
+      ),
       title: 'Get set up',
       subtitle: 'Four quick steps before you start',
       instruction:

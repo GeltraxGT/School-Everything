@@ -10,6 +10,7 @@ import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/feed_card.dart';
 import '../../core/ui/hero_promo_card.dart';
+import '../../core/ui/illustrations.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
@@ -215,21 +216,6 @@ class _DashboardPageState extends State<DashboardPage> {
     unawaited(context.push(destination));
   }
 
-  Widget _placeholderImage(BuildContext context, IconData icon) {
-    final colors = schoolColorsOf(context);
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.brandPrimaryContainer,
-        borderRadius: BorderRadius.circular(SchoolRadius.card),
-      ),
-      child: Icon(
-        icon,
-        size: SchoolSpacing.xl,
-        color: colors.brandPrimary,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_loading) return ScreenStates.loading();
@@ -266,8 +252,10 @@ class _DashboardPageState extends State<DashboardPage> {
               '${formatIndianRupees(feeInvoice.outstanding.minorUnits)} · '
               '${overdue ? 'Overdue' : 'Due $dueLabel'}',
           linkLabel: 'Pay now',
-          trailingImage:
-              _placeholderImage(context, Icons.receipt_long_outlined),
+          trailingImage: SchoolIllustrations.image(
+            SchoolIllustrations.fees,
+            semanticsLabel: 'Fee invoice illustration',
+          ),
           onTap: () => _push('/fees/invoices/${feeInvoice.id}'),
         ),
       );
@@ -282,8 +270,10 @@ class _DashboardPageState extends State<DashboardPage> {
             title: 'Next period',
             subtitle: '$period · ${next.slot.startsAt}–${next.slot.endsAt}',
             linkLabel: 'View',
-            trailingImage:
-                _placeholderImage(context, Icons.schedule_outlined),
+            trailingImage: SchoolIllustrations.image(
+              SchoolIllustrations.timetable,
+              semanticsLabel: 'Timetable illustration',
+            ),
             onTap: () => _push(
               '/learning/timetable?child=${Uri.encodeComponent(ordered.first.id)}'
               '&term=${Uri.encodeComponent(term)}'
@@ -302,8 +292,10 @@ class _DashboardPageState extends State<DashboardPage> {
             subtitle:
                 _assignment!.pickupPending ? 'Pickup pending' : 'Picked up',
             linkLabel: 'Track',
-            trailingImage:
-                _placeholderImage(context, Icons.directions_bus_outlined),
+            trailingImage: SchoolIllustrations.image(
+              SchoolIllustrations.transport,
+              semanticsLabel: 'School bus illustration',
+            ),
             onTap: () => _push('/campus/transport/trips/${_route!.id}'),
           ),
         ),
@@ -320,14 +312,18 @@ class _DashboardPageState extends State<DashboardPage> {
                 ? '$_unreadChatCount unread'
                 : 'No unread messages',
             linkLabel: 'Open',
-            trailingImage:
-                _placeholderImage(context, Icons.chat_bubble_outline),
+            trailingImage: SchoolIllustrations.image(
+              SchoolIllustrations.messages,
+              semanticsLabel: 'Messages illustration',
+            ),
             onTap: () => _push('/messages/${thread.id}'),
           ),
         ),
       );
     }
     final notice = _heroNotice;
+    final heroBanner =
+        notice == null ? null : SchoolIllustrations.heroBannerForNotice(notice.title);
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -367,8 +363,12 @@ class _DashboardPageState extends State<DashboardPage> {
                 eyebrow: 'New notice',
                 headline: notice.title,
                 linkLabel: 'Read',
-                trailingImage:
-                    _placeholderImage(context, Icons.campaign_outlined),
+                trailingImage: heroBanner == null
+                    ? null
+                    : SchoolIllustrations.image(
+                        heroBanner,
+                        semanticsLabel: 'Event illustration',
+                      ),
                 onTap: () => _push('/messages/alerts/${notice.id}'),
               ),
             ),

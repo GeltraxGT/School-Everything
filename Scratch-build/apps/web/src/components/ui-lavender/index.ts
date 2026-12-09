@@ -10,6 +10,7 @@ export { TintScaffold } from './TintScaffold';
 export { ObjectCard } from './ObjectCard';
 export { HeroPromoCard } from './HeroPromoCard';
 export { FeedCard } from './FeedCard';
+export { illustrations, illustrationSrc, avatarSrcForId, IllustrationImg } from './illustrations';
 export { RoundIconButton } from './RoundIconButton';
 export { InitialsAvatar } from './InitialsAvatar';
 export { FloatingPillNav } from './FloatingPillNav';

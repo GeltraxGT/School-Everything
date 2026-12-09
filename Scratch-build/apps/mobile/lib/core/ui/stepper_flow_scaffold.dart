@@ -9,11 +9,12 @@ import 'vertical_stepper.dart';
 /// ref 2): onboarding, link child, admission, out-pass request,
 /// and apply leave.
 ///
-/// One screen, one step at a time: a line-illustration placeholder
-/// box (plain token surface until the §6 images unit lands the real
-/// renders), one instruction sentence, the [VerticalStepper] with
-/// the caller's step states, the current step's body, and a Back /
-/// Continue bar pinned at the bottom. Continue stays disabled
+/// One screen, one step at a time: a line-illustration (§6.2)
+/// supplied by the caller through [illustration], or a plain
+/// token-surface box when the flow has no matching §6.2 line
+/// (apply leave has none); one instruction sentence, the
+/// [VerticalStepper] with the caller's step states, the current
+/// step's body, and a Back / Continue bar pinned at the bottom. Continue stays disabled
 /// until the active step is valid ([canContinue] false); the caller
 /// owns validation, progression, and submission. The scaffold owns
 /// no flow state beyond what the caller passes in, so each flow is
@@ -41,6 +42,7 @@ class StepperFlowScaffold extends StatelessWidget {
     required this.canContinue,
     required this.onBack,
     required this.onContinue,
+    this.illustration,
     this.continueLabel = 'Continue',
     this.isSubmitting = false,
     this.scrollStepBody = true,
@@ -54,6 +56,7 @@ class StepperFlowScaffold extends StatelessWidget {
   final bool canContinue;
   final VoidCallback onBack;
   final VoidCallback onContinue;
+  final Widget? illustration;
   final String continueLabel;
   final bool isSubmitting;
   final bool scrollStepBody;
@@ -69,13 +72,16 @@ class StepperFlowScaffold extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SizedBox(height: SchoolSpacing.md),
-          Container(
-            height: 120,
-            decoration: BoxDecoration(
-              color: colors.surfaceSurfaceRaised,
-              borderRadius: BorderRadius.circular(SchoolRadius.card),
+          if (illustration != null)
+            SizedBox(height: 120, child: illustration)
+          else
+            Container(
+              height: 120,
+              decoration: BoxDecoration(
+                color: colors.surfaceSurfaceRaised,
+                borderRadius: BorderRadius.circular(SchoolRadius.card),
+              ),
             ),
-          ),
           SizedBox(height: SchoolSpacing.md),
           Text(
             instruction,

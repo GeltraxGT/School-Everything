@@ -6,6 +6,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/realtime/chat_socket.dart';
+import '../../core/ui/illustrations.dart';
 import '../../core/storage/outbox.dart';
 import '../home/section_placeholder.dart';
 import '../home/screen_states.dart';
@@ -334,6 +335,10 @@ class _ConversationsPageState extends State<ConversationsPage> {
                       body: widget.announcementsOnly
                           ? 'Announcements from your institution will show up here.'
                           : 'Your conversations with teachers, parents, and staff will show up here.',
+                      illustration: SchoolIllustrations.image(
+                        SchoolIllustrations.emptyMessages,
+                        semanticsLabel: 'Empty messages illustration',
+                      ),
                     )
                   : RefreshIndicator(
                       onRefresh: _load,

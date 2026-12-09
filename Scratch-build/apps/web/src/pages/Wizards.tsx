@@ -11,6 +11,7 @@ import { useState, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { WizardSheet } from '../components/ui-lavender/WizardSheet';
+import { illustrationSrc, illustrations } from '../components/ui-lavender';
 import { EmptyState, ErrorState, Skeleton, useApiQuery } from '../components/ui';
 import type { StepperStep } from '../components/ui-lavender/types';
 import { api, ApiError } from '../lib/api';
@@ -179,6 +180,7 @@ export function AdmitStudentWizard() {
       canContinue={canContinue && submittedName === null}
       continueLabel={step === 2 ? 'Submit application' : 'Continue'}
       submitting={submitting}
+      illustrationSrc={illustrationSrc(illustrations.onboarding)}
       onBack={back}
       onContinue={next}
       onClose={close}

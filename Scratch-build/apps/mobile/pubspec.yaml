@@ -38,6 +38,11 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # Generated §6 illustrations (CHANGES.md §6). Same filenames
+  # as apps/web/public/illustrations/.
+  assets:
+    - assets/illustrations/
+
   # Hanken Grotesk, bundled from the OFL variable font in
   # google/fonts (ofl/hankengrotesk). Static instances only: the
   # theme uses weights 400/500/600/700. No network fonts anywhere.

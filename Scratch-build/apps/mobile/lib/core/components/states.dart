@@ -2,12 +2,19 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import '../ui/illustrations.dart';
 
 /// Shared screen states (brief section 7). Every state names what
 /// happened, what the user can do next, and, for errors, a
 /// correlation ID for support. Loading is a skeleton, never a bare
 /// spinner: a spinner gives no sense of what is coming.
-
+///
+/// The §6.2 line illustrations replace the plain icon wherever
+/// the state has a matching one: [EmptyState] takes an
+/// [illustration] widget (empty messages), [ErrorState] takes
+/// one for the offline case, and [PermissionDeniedState] always
+/// shows the no-permission line.
+///
 /// Empty state: explains why there is nothing and offers the next action.
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -17,6 +24,7 @@ class EmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.icon = Icons.inbox_outlined,
+    this.illustration,
   });
 
   final String title;
@@ -24,6 +32,7 @@ class EmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final IconData icon;
+  final Widget? illustration;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +43,10 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: SchoolSpacing.xxxl, color: colors.textTextMuted),
+            if (illustration != null)
+              SizedBox(height: 120, child: illustration)
+            else
+              Icon(icon, size: SchoolSpacing.xxxl, color: colors.textTextMuted),
             SizedBox(height: SchoolSpacing.lg),
             Text(title, style: SchoolType.title, textAlign: TextAlign.center),
             SizedBox(height: SchoolSpacing.sm),
@@ -63,12 +75,14 @@ class ErrorState extends StatelessWidget {
     required this.message,
     this.correlationId,
     this.onRetry,
+    this.illustration,
   });
 
   final String title;
   final String message;
   final String? correlationId;
   final VoidCallback? onRetry;
+  final Widget? illustration;
 
   @override
   Widget build(BuildContext context) {
@@ -79,11 +93,14 @@ class ErrorState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.error_outline,
-              size: SchoolSpacing.xxxl,
-              color: colors.statusDanger,
-            ),
+            if (illustration != null)
+              SizedBox(height: 120, child: illustration)
+            else
+              Icon(
+                Icons.error_outline,
+                size: SchoolSpacing.xxxl,
+                color: colors.statusDanger,
+              ),
             SizedBox(height: SchoolSpacing.lg),
             Text(title, style: SchoolType.title, textAlign: TextAlign.center),
             SizedBox(height: SchoolSpacing.sm),
@@ -135,6 +152,10 @@ class PermissionDeniedState extends StatelessWidget {
       title: title,
       body: body,
       icon: Icons.lock_outline,
+      illustration: SchoolIllustrations.image(
+        SchoolIllustrations.noPermission,
+        semanticsLabel: 'No permission illustration',
+      ),
       actionLabel: onAction == null ? null : actionLabel,
       onAction: onAction,
     );

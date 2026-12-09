@@ -22,6 +22,7 @@ export function WizardSheet({
   canContinue,
   continueLabel = 'Continue',
   submitting = false,
+  illustrationSrc,
   onBack,
   onContinue,
   onClose,
@@ -35,6 +36,8 @@ export function WizardSheet({
   canContinue: boolean;
   continueLabel?: string;
   submitting?: boolean;
+  /** §6.2 line illustration above the stepper, e.g. onboarding. */
+  illustrationSrc?: string;
   onBack: () => void;
   onContinue: () => void;
   onClose: () => void;
@@ -135,6 +138,9 @@ export function WizardSheet({
           }}
         >
           <div style={{ flexShrink: 0, width: '240px' }} data-testid="wizard-stepper">
+            {illustrationSrc ? (
+              <img src={illustrationSrc} alt="" style={{ height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
+            ) : null}
             <VerticalStepper steps={steps} testId="wizard-vertical-stepper" />
           </div>
           <div style={{ flex: 1, minWidth: 0 }} data-testid="wizard-step-body">

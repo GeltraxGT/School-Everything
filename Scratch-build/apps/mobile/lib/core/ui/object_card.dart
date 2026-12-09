@@ -11,9 +11,9 @@ import '../components/states.dart';
 /// [SchoolType.headline], a link subtitle in
 /// [SchoolColors.textLink] (for example "Grade 8 · Section A"), a
 /// trailing image on the right (a §6 cut-out object render supplied
-/// by the caller; a plain coloured placeholder box until the images
-/// unit lands), and an optional [status] slot underneath for live
-/// status such as the four health bars on a child card. Cards are
+/// by the caller, via SchoolIllustrations), and an optional [status]
+/// slot underneath for live status such as the four health bars on a
+/// child card. Cards are
 /// flat: elevation [SchoolElevation.row].
 ///
 /// States: default (title, link subtitle, image); pressed/hover

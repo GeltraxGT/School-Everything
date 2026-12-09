@@ -268,6 +268,43 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~21:34 IST: U11 IMAGES LANDED + VERIFIED.
+  Worker commit `9912ce0` (103 files, +552/-85): all 34 §6
+  images generated with the §6 style blocks and wired into
+  the placeholder slots — 11 object renders, 6 line
+  illustrations, 5 hero banners, 12 avatars; identical
+  bytes in mobile assets/illustrations/ and web
+  public/illustrations/ (sha256-verified by the worker,
+  spot-checked by the coordinator on 4 files; 0 zero-byte
+  files; ~29 MB total). Avatar hash is djb2 mod 12,
+  identical on both surfaces; InitialsAvatar stays the
+  fallback where no user id exists. Coordinator verified:
+  flutter analyze clean, flutter test 480/4 (476/4 + 4
+  new), web build green, theme-override 5/5 +
+  search-shell 12/12 = 17/17. Goldens regenerated (4,
+  image-swap diff only); the worker proved pumpAndSettle
+  alone does not wait for async asset decode (first
+  regeneration baked blank boxes) and added precacheImage
+  calls to the two golden tests. Deviations (real):
+  transparency — the image tool cannot output alpha, so
+  every PNG is RGB on a plain very-light background
+  instead of transparent; it blends with the lavender
+  canvas/cards. Sizes differ from the brief: objects
+  1600×1600 (brief 1024), lines 1792×1344/1920×1280
+  (brief 800×600), avatars 1600×1600 (brief 512),
+  heroes 2048×1152 (16:9 honoured). Unwired by design:
+  hero-annual-day + hero-sports-day shipped but no Annual
+  Day / Sports Day slot exists (no hero rotation); the
+  apply-leave stepper keeps its plain box (§6.2 has no
+  leave line); mobile campus pages have no trailing-image
+  card slot (those objects wired through web ListPage
+  cards + the mobile dashboard bus card only). Left for a
+  later unit: hero rotation/event feed, a leave-flow line,
+  downscaling/compressing the 29 MB of PNGs. U12 final
+  pass spawned (§7 item 8: NAV_MAP consistency,
+  restyle-lists.spec hardening to live counts, old-theme
+  archive, goldens + full Playwright re-run, PHASE6_GATE
+  follow-up draft).
 - 2026-12-09 ~21:16 IST: U10 STEPPERS LANDED + VERIFIED.
   Worker commit `a636652` (30 files, +4092/-17, rebased onto
   main `bc48053` first — clean, re-verified after rebase):

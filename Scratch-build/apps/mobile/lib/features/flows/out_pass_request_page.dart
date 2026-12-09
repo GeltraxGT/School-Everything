@@ -5,6 +5,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/illustrations.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/tint_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
@@ -250,6 +251,10 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
   Widget build(BuildContext context) {
     if (_submitted != null) return _success(context);
     return StepperFlowScaffold(
+      illustration: SchoolIllustrations.image(
+        SchoolIllustrations.outPass,
+        semanticsLabel: 'Out-pass illustration',
+      ),
       title: 'Request out-pass',
       subtitle: 'A hostel leave request for your child',
       instruction:

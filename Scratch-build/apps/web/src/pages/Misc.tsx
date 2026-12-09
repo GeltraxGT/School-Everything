@@ -1,6 +1,7 @@
 import { Link, useParams } from 'react-router-dom';
 import { ListPage, DetailQuery } from '../components/ListPage';
 import { PageHeader, useApiQuery, panelStyle, Skeleton, ErrorState, EmptyState } from '../components/ui';
+import { illustrationSrc, illustrations } from '../components/ui-lavender';
 import type { AuditEvent, Conversation, ListResponse, NotificationItem } from '../lib/types';
 
 // Communication: announcements are conversations of type
@@ -28,7 +29,8 @@ export function ConversationsPage() {
     <ListPage<Conversation>
       title="Conversations" breadcrumb="Communication › Conversations" endpoint="/api/v1/communication/conversations" queryKey={['conversations']}
       detailBase="/messages" emptyTitle="No conversations" emptyBody="Your conversations appear here. Start one from a student profile or the announcements list." testId="conversations-table"
-      gridCard={(c) => ({ title: c.title ?? c.id.slice(0, 8), subtitle: `${c.type} · ${c.unread_count} unread · ${c.last_message_preview ?? '—'}` })}
+      emptyIllustrationSrc={illustrationSrc(illustrations.emptyMessages)}
+      gridCard={(c) => ({ title: c.title ?? c.id.slice(0, 8), subtitle: `${c.type} · ${c.unread_count} unread · ${c.last_message_preview ?? '—'}`, imageSrc: illustrationSrc(illustrations.messages) })}
       columns={[
         { header: 'Conversation', render: (c) => c.title ?? c.id.slice(0, 8) },
         { header: 'Type', render: (c) => c.type },

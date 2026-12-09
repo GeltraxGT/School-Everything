@@ -3,7 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ListPage, DetailQuery } from '../components/ListPage';
 import { GroupCountTabs, MiniBars, StatusChipRail, ViewToggle, useListView } from '../components/ListChrome';
-import { MasonryGrid, ObjectCard } from '../components/ui-lavender';
+import { MasonryGrid, ObjectCard, illustrationSrc, illustrations, IllustrationImg } from '../components/ui-lavender';
 import { PageHeader, useApiQuery, panelStyle, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { formatDate, formatMoney } from '../lib/format';
 import type { Concession, FeePlan, Invoice, ListResponse, Payment, Refund, Waiver } from '../lib/types';
@@ -114,6 +114,7 @@ export function InvoicesPage() {
                 />
               }
               onClick={() => setDrawerId(inv.id)}
+              trailing={<IllustrationImg src={illustrationSrc(illustrations.fees)} alt="Fee invoice illustration" height={72} />}
               testId="grid-card"
             />
           ))}

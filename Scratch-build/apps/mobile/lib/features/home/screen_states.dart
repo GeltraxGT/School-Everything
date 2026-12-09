@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/components/components.dart';
 import '../../core/errors/api_error.dart';
+import '../../core/ui/illustrations.dart';
 
 /// Shared loading / error / empty states for the wired feature
 /// pages (brief section 7). Loading is a skeleton, never a bare
@@ -44,6 +45,10 @@ class ScreenStates {
               message: error.message,
               correlationId: error.correlationId,
               onRetry: onRetry,
+              illustration: SchoolIllustrations.image(
+                SchoolIllustrations.offline,
+                semanticsLabel: 'Offline illustration',
+              ),
             ),
           ),
         ],
@@ -62,12 +67,14 @@ class ScreenStates {
     required String body,
     String? actionLabel,
     VoidCallback? onAction,
+    Widget? illustration,
   }) {
     return EmptyState(
       title: title,
       body: body,
       actionLabel: actionLabel,
       onAction: onAction,
+      illustration: illustration,
     );
   }
 }

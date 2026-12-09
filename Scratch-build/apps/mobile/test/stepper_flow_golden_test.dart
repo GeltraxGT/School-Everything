@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_platform/core/network/api_client.dart';
+import 'package:school_platform/core/ui/illustrations.dart';
 import 'package:school_platform/features/flows/admission_page.dart';
 import 'package:school_platform/theme/app_theme.dart';
 import 'package:school_platform/theme/theme_mode.dart';
@@ -11,12 +12,11 @@ import 'test_client.dart';
 
 /// Goldens for one stepper flow (CHANGES.md §7 item 5): the
 /// admission flow on its Applying-for step, in lavender and
-/// lavenderDark. The step shows the VerticalStepper with the
-/// Applicant step complete, the grade radios, and the pinned
-/// Back / Continue bar. The date of birth is picked but never
-/// rendered on this step, so the golden is deterministic across
-/// run dates. Trailing images are plain coloured placeholder boxes
-/// until the §6 images unit lands the real renders.
+/// lavenderDark. The step shows the §6.2 onboarding line
+/// illustration, the VerticalStepper with the Applicant step
+/// complete, the grade radios, and the pinned Back / Continue
+/// bar. The date of birth is picked but never rendered on this
+/// step, so the golden is deterministic across run dates.
 
 Future<void> _pump(
   WidgetTester tester,
@@ -30,6 +30,15 @@ Future<void> _pump(
   await tester.pumpWidget(
     MaterialApp(theme: schoolThemeDataFor(mode), home: child),
   );
+  // The stepper illustration decodes asynchronously and
+  // pumpAndSettle alone does not wait for it, so precache it
+  // or the golden captures a blank box instead of the render.
+  await tester.runAsync(() async {
+    await precacheImage(
+      AssetImage(SchoolIllustrations.onboarding),
+      tester.element(find.byType(Scaffold).first),
+    );
+  });
   await tester.pumpAndSettle();
 }
 

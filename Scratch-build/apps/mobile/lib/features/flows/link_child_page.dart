@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/illustrations.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
 import '../../theme/app_theme.dart';
@@ -173,6 +174,10 @@ class _LinkChildPageState extends State<LinkChildPage> {
   @override
   Widget build(BuildContext context) {
     return StepperFlowScaffold(
+      illustration: SchoolIllustrations.image(
+        SchoolIllustrations.linkChild,
+        semanticsLabel: 'Link a child illustration',
+      ),
       title: 'Link a child',
       subtitle: 'Connect a student to your account',
       instruction:

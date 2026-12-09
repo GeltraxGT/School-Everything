@@ -4,7 +4,7 @@ import { canSeeSchoolWide, dashboardKind } from '../lib/permissions';
 import { formatCount, formatMoney, formatPercent, todayIso } from '../lib/format';
 import { useApiQuery, PageHeader, ErrorState, Skeleton, EmptyState, panelStyle, buttonStyle } from '../components/ui';
 import { KpiRow, type Kpi } from '../components/KpiCard';
-import { FeedCard, HeroPromoCard } from '../components/ui-lavender';
+import { FeedCard, HeroPromoCard, illustrationSrc, illustrations, IllustrationImg } from '../components/ui-lavender';
 import { TotalsBarChart } from '../components/Charts';
 import { useRoleOverride } from '../components/Shell';
 import { ApiError } from '../lib/api';
@@ -120,6 +120,7 @@ function PrincipalDashboard() {
           eyebrow="Most urgent · Finance"
           title={`${formatMoney(f.total_overdue, f.currency)} overdue`}
           ctaLabel="Review overdue invoices"
+          illustration={<IllustrationImg src={illustrationSrc(illustrations.heroFeeReminder)} alt="Fee reminder illustration" height={96} />}
           onCtaClick={() => navigate('/finance/invoices?status=overdue')}
         />
       </div>
@@ -235,6 +236,7 @@ function AccountantDashboard() {
           eyebrow="Most urgent · Finance"
           title={`${formatMoney(f.total_overdue, f.currency)} overdue across ${formatCount(overdueCount)} invoices`}
           ctaLabel="Review overdue invoices"
+          illustration={<IllustrationImg src={illustrationSrc(illustrations.heroFeeReminder)} alt="Fee reminder illustration" height={96} />}
           onCtaClick={() => navigate('/finance/invoices?status=overdue')}
         />
       </div>
@@ -353,6 +355,7 @@ function TeacherDashboard() {
           eyebrow="Needs attention · Assessments"
           title={`${formatCount(marksDueCount)} assessments awaiting marks`}
           ctaLabel="Enter marks"
+          illustration={<IllustrationImg src={illustrationSrc(illustrations.heroExamWeek)} alt="Exam week illustration" height={96} />}
           onCtaClick={() => navigate('/academics/assessments?status=marks_open')}
         />
       </div>

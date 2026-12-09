@@ -5,6 +5,7 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/illustrations.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/tint_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
@@ -255,6 +256,10 @@ class _AdmissionPageState extends State<AdmissionPage> {
   Widget build(BuildContext context) {
     if (_submitted != null) return _success(context);
     return StepperFlowScaffold(
+      illustration: SchoolIllustrations.image(
+        SchoolIllustrations.onboarding,
+        semanticsLabel: 'Admission illustration',
+      ),
       title: 'Apply for admission',
       subtitle: 'A new student application for your school',
       instruction:

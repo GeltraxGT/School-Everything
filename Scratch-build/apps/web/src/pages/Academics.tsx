@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ListPage } from '../components/ListPage';
 import { GroupCountTabs, StatusChipRail, ViewToggle, useListView } from '../components/ListChrome';
-import { ObjectCard } from '../components/ui-lavender';
+import { ObjectCard, illustrationSrc, illustrations, IllustrationImg } from '../components/ui-lavender';
 import { PageHeader, useApiQuery, panelStyle, Skeleton, ErrorState, EmptyState } from '../components/ui';
 import { formatDate, formatPercent } from '../lib/format';
 import type { AttendanceSummary, ListResponse, Student, TimetableSlot } from '../lib/types';
@@ -61,6 +61,7 @@ export function TimetablePage() {
               key={s.id}
               title={`${WEEKDAYS[s.day_of_week] ?? s.day_of_week} ${s.starts_at}–${s.ends_at}`}
               linkSubtitle={`Room ${s.room || '—'} · ${s.status}`}
+              trailing={<IllustrationImg src={illustrationSrc(illustrations.timetable)} alt="Timetable illustration" height={72} />}
               testId="grid-card"
             />
           ))}
@@ -122,7 +123,7 @@ export function AttendancePage() {
         title="Attendance sessions" breadcrumb="Academics › Attendance › Sessions" endpoint="/api/v1/attendance/sessions" queryKey={['attendance-sessions']}
         detailBase={null} statusOptions={['scheduled', 'open', 'closed']}
         emptyTitle="No attendance sessions" emptyBody="Sessions appear here once classes are marked." testId="attendance-table"
-        gridCard={(s) => ({ title: formatDate(s.date), subtitle: `${s.status} · Class ${s.structure_id.slice(0, 8)}` })}
+        gridCard={(s) => ({ title: formatDate(s.date), subtitle: `${s.status} · Class ${s.structure_id.slice(0, 8)}`, imageSrc: illustrationSrc(illustrations.attendance) })}
         columns={[
           { header: 'Date', render: (s) => formatDate(s.date) },
           { header: 'Status', render: (s) => s.status },
@@ -139,7 +140,7 @@ export function AssessmentsPage() {
       title="Assessments" breadcrumb="Academics › Assessments" endpoint="/api/v1/assessment/assessments" queryKey={['assessments']}
       detailBase={null} statusOptions={['draft', 'published', 'approved']}
       emptyTitle="No assessments" emptyBody="Assessments appear here once teachers create them for a term." testId="assessments-table"
-      gridCard={(a) => ({ title: a.title, subtitle: `${a.kind} · Held ${formatDate(a.held_on)} · ${a.status}` })}
+      gridCard={(a) => ({ title: a.title, subtitle: `${a.kind} · Held ${formatDate(a.held_on)} · ${a.status}`, imageSrc: illustrationSrc(illustrations.results) })}
       columns={[
         { header: 'Assessment', render: (a) => a.title },
         { header: 'Kind', render: (a) => a.kind },

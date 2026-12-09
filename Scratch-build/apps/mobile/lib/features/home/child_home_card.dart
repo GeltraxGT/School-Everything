@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/illustrations.dart';
 import '../../core/ui/initials_avatar.dart';
 import '../../core/ui/object_card.dart';
 import '../../theme/app_theme.dart';
@@ -103,6 +104,7 @@ class ChildHomeCard extends StatelessWidget {
       linkSubtitle: health.subtitle,
       trailingImage: InitialsAvatar(
         name: child.name,
+        image: SchoolIllustrations.avatarImage(child.id),
         size: SchoolSpacing.xxxl + SchoolSpacing.xl,
       ),
       status: HealthBars(bars: bars, onNavigate: onNavigate),

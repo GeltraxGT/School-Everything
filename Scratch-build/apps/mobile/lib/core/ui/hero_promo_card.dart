@@ -12,8 +12,7 @@ import '../components/states.dart';
 /// [SchoolType.title], an accent link label in
 /// [SchoolColors.brandOnPrimary] (for example "Explore now"), and
 /// an optional trailing image overlapping the card edge (a §6 hero
-/// illustration supplied by the caller; a plain coloured
-/// placeholder box until the images unit lands). Text uses
+/// illustration supplied by the caller, via SchoolIllustrations). Text uses
 /// [SchoolColors.brandOnPrimary], the token colour for text on the
 /// brand gradient.
 ///
