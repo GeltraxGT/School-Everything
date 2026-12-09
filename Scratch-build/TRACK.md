@@ -279,12 +279,21 @@ selected design system) starts only after the user selects.**
   extendBody + 24px bottom inset. Coordinator verified:
   flutter analyze clean, flutter test 445/4 (baseline 433/4
   + 12 new), no BottomNavigationBar, no serif in the touched
-  files. NOTE: the U5 worker's full completion report was
-  truncated in delivery (only the preview arrived); the
-  Learning-renders-for-a-parent verification (§3.3 fix 3)
-  was assigned to U7 to re-prove explicitly rather than
-  assumed. This TRACK entry is committed + pushed with the
-  U5 landing (remote main to verify after this push).
+  files. §3.3 fix 3 VERIFIED by the worker (full report
+  arrived after the landing): a parent Learning tab renders
+  TimetablePage with a slot (08:00-08:45) and no role wall
+  when the timetable endpoint answers 200; a negative
+  control with a 403 identity.forbidden response still shows
+  the wall, so the test can detect a regression. No preset
+  or permission was changed. U7 still re-proves it as
+  belt-and-braces. Three quick actions have no screen yet
+  (Apply leave, Upload document, Post notice) — their sheet
+  items show a SnackBar naming the action as not built yet;
+  building them belongs to their screen units. Stale comment
+  left in lib/features/academics/timetable_page.dart ("needs
+  academics.timetable.manage") — out of scope for U5, fix in
+  a later unit. InitialsAvatar semantics merges label +
+  initials ("Me, RS") — U2-owned, left as is.
 - 2026-12-09 ~15:47 IST: U1c TAILWIND-THEME FIX LANDED +
   VERIFIED. Worker commit `314c66a` (4 files): generate.py
   no longer emits --color-* (or --background-image-hero)
