@@ -268,6 +268,60 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~19:56 IST: U9 WEB LISTS — VERIFIED TARGETED,
+  FULL SUITE KILLED BY 18TH VM REPLACEMENT. Worker commit
+  `81df16e` (9 files, +1110/-171, rebased onto main
+  `402ae08` first — clean): new shared ListChrome.tsx
+  (CountTabs with live counts, ChipRail of server-validated
+  filter values with live counts, grid/table toggle
+  remembered per page in localStorage, 480px detail
+  drawer, 4 mini health bars); ListPage.tsx rebuilt on it;
+  grid cards/chips/tabs across Students, People,
+  Academics, Finance, Campus, Misc pages; new spec
+  restyle-lists.spec.ts (13 tests). Coordinator verified:
+  npm run build green; restyle-lists 13 + theme-override 5
+  = 18/18 on the rebased tree. Coverage: every ListPage
+  list got CountTabs + toggle + grid card (Students, Staff,
+  Guardians, Admissions, Enquiries, Classes, Attendance
+  sessions, Assessments, Fee plans, Payments, Concessions,
+  Waivers, Refunds, Hostel buildings, Transport, Library,
+  Loans, Overdue, Facilities, Announcements,
+  Conversations, Alerts, Audit, Logs, Exports); Invoices
+  hand-rolled the same; Timetable got tabs + day chips +
+  toggle; Results got CountTabs only; Finance Reports got
+  tabs + saved-reports MasonryGrid. Deliberate omissions
+  (verified per page against the Go handlers): ChipRail
+  absent where no server-validated filter dimension exists
+  (Staff, Guardians, Classes, Fee plans, Concessions,
+  Waivers, Hostel buildings, Transport, Loans, Overdue,
+  Facilities, Announcements, Conversations, Alerts, Audit,
+  Logs); Results has no toggle/chips (pickers are its
+  filters); Announcements/Conversations keep full-page
+  navigation (a thread is not a record detail); Hostel,
+  Analytics, Notification rules, Roles, Settings are not
+  list pages. Student grid cards carry the 4 health bars
+  (Homework/Results honestly "Not yet" — no endpoint).
+  Worker process note: its first writes landed in the main
+  checkout instead of the worktree (wrong cwd); it caught
+  this before committing, moved all 9 files, reverted the
+  main checkout, verified clean — nothing committed or
+  pushed from main. This also explains the stray Playwright
+  worker seen in the main checkout during the U8 landing.
+  FULL SUITE: the coordinator's run on the rebased tree
+  was killed mid-run (SIGTERM ~7 min in, no results file)
+  by the 18TH VM REPLACEMENT (~14:25 UTC): PostgreSQL
+  wiped, /tmp wiped, :8080 backend dead. NOT a U9
+  regression. PG18 worker spawned to re-provision
+  PostgreSQL per POSTGRES_SETUP.md, rebuild scratch_web +
+  smoke users, restart the backend, re-verify Go 375/375
+  both TZs + flutter 465/4, and run the full Playwright
+  suite (JSON) on the U9 worktree (expect 129/6/0 on
+  135). U9 lands only after that suite is green. U10
+  steppers worker is running in parallel (spawned before
+  the replacement; its worktree is in home, so its files
+  survive — its web verification will report blocked on
+  the dead backend per its brief, or re-verify after PG18
+  restores it).
 - 2026-12-09 ~19:44 IST: U8 MOBILE PAY LANDED + VERIFIED.
   Worker commit `6312903` (18 files, +1346/-374, rebased onto
   main `ae4b655` first — clean, re-verified after rebase):
