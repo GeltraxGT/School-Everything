@@ -61,10 +61,25 @@ def gradient_stops(stops):
     return [round(i / (n - 1), 3) for i in range(n)]
 
 
+def css_color(stop):
+    """A gradient stop as CSS. 6-digit hex passes through unchanged.
+
+    8-digit hex in tokens.json is AARRGGBB (the order Dart reads), but
+    CSS reads 8-digit hex as RRGGBBAA, so emitting it raw would swap
+    the alpha into the red channel. Convert it to rgba() instead.
+    """
+    value = stop.lstrip("#")
+    if len(value) == 8:
+        alpha = int(value[0:2], 16)
+        r, g, b = (int(value[i:i + 2], 16) for i in (2, 4, 6))
+        return "rgba(%d, %d, %d, %s)" % (r, g, b, "%g" % (alpha / 255.0))
+    return stop
+
+
 def gradient_css(gradient):
     parts = []
     for stop, pos in zip(gradient["stops"], gradient_stops(gradient["stops"])):
-        parts.append("%s %d%%" % (stop, round(pos * 100)))
+        parts.append("%s %d%%" % (css_color(stop), round(pos * 100)))
     return "linear-gradient(%ddeg, %s)" % (gradient["angle"], ", ".join(parts))
 
 

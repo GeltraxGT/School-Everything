@@ -472,6 +472,25 @@ func scanRelationship(row pgx.Row) (GuardianRelationship, error) {
 	return r, err
 }
 
+// relationshipWithGuardianColumns is the relationship row joined
+// to its guardian profile, so the student-guardians list embeds
+// the guardian's name and contact in the same query. The
+// guardian columns are qualified because guardians shares id,
+// tenant_id, created_at, and updated_at with the relationship
+// row. The join is inner: guardian_id is NOT NULL with a foreign
+// key to guardians, so every relationship has its guardian.
+const relationshipWithGuardianColumns = `gr.id::text, gr.tenant_id::text, gr.guardian_id::text, gr.student_id::text,
+	gr.relationship_type, gr.verified, gr.verified_at, gr.verified_by_user_id::text,
+	gr.created_at, gr.updated_at, g.first_name, g.last_name, g.email, g.phone`
+
+func scanRelationshipWithGuardian(row pgx.Row) (GuardianRelationship, error) {
+	var r GuardianRelationship
+	err := row.Scan(&r.ID, &r.TenantID, &r.GuardianID, &r.StudentID,
+		&r.RelationshipType, &r.Verified, &r.VerifiedAt, &r.VerifiedByUserID,
+		&r.CreatedAt, &r.UpdatedAt, &r.FirstName, &r.LastName, &r.Email, &r.Phone)
+	return r, err
+}
+
 var validRelationshipTypes = map[string]bool{
 	"father": true, "mother": true, "guardian": true, "other": true,
 }
@@ -556,9 +575,10 @@ func (s *Service) ListStudentGuardians(ctx context.Context, auth *identity.AuthC
 		return GuardianRelationshipListResponse{}, fmt.Errorf("guardians: count relationships: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
-		`SELECT `+relationshipColumns+` FROM guardian_relationships
-		 WHERE tenant_id = $1 AND student_id = $2
-		 ORDER BY created_at ASC, id ASC LIMIT $3 OFFSET $4`,
+		`SELECT `+relationshipWithGuardianColumns+` FROM guardian_relationships gr
+		 JOIN guardians g ON g.id = gr.guardian_id AND g.tenant_id = gr.tenant_id
+		 WHERE gr.tenant_id = $1 AND gr.student_id = $2
+		 ORDER BY gr.created_at ASC, gr.id ASC LIMIT $3 OFFSET $4`,
 		tenant, studentID, pageSize, (page-1)*pageSize)
 	if err != nil {
 		return GuardianRelationshipListResponse{}, fmt.Errorf("guardians: list relationships: %w", err)
@@ -566,7 +586,7 @@ func (s *Service) ListStudentGuardians(ctx context.Context, auth *identity.AuthC
 	defer rows.Close()
 	data := []GuardianRelationship{}
 	for rows.Next() {
-		rel, err := scanRelationship(rows)
+		rel, err := scanRelationshipWithGuardian(rows)
 		if err != nil {
 			return GuardianRelationshipListResponse{}, fmt.Errorf("guardians: scan relationship: %w", err)
 		}

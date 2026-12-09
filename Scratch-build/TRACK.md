@@ -222,6 +222,52 @@ selected design system) starts only after the user selects.**
   follow-up: `packages/design-tokens/README.md` is stale (three
   modes, display 34, sheet 20, old worst ratios) — assigned to
   wave 2 as a tiny unit.
+- 2026-12-09 ~14:52 IST: U0 TOKENS README LANDED + VERIFIED.
+  Worker commit `bf5d445` (README only, +167/-44): five modes,
+  radius keys, type scale, Hanken Grotesk bundling, gradientHero
+  representation, current worst ratios, warning + onPrimary
+  deviations with reasons. Coordinator verified the README's
+  numbers against check.py output and merged fast-forward to
+  main `bf5d445`; worktree pruned. FINDING from the README
+  worker (real, verified by the coordinator in tokens.css
+  line 324): the lavenderDark `--gradient-hero` emits 8-digit
+  hex `#CC3B3BF5`, which CSS reads as #RRGGBBAA (red-ish at
+  ~96% alpha) instead of the intended 80% indigo — Dart is
+  correct (AARRGGBB). Fix assigned as restyle-U1b: generator
+  must emit CSS gradient stops as rgba().
+- 2026-12-09 ~15:30 IST: WAVE 2 LANDED + VERIFIED (all three
+  rebased onto latest main first, re-verified after each
+  rebase). U1b gradient-CSS fix `f0ae840` (3 files): generator
+  emits 8-digit AARRGGBB gradient stops as rgba() for CSS;
+  lavenderDark gradient now rgba(59,59,245,0.8) etc.; Dart
+  unchanged, tokens.json unchanged; check.py PASS, flutter
+  test 404/4, web build green. U2 mobile widgets `5d6a257`
+  (41 files, +2119): 13 widgets in lib/core/ui/ + barrel,
+  26 goldens (lavender + lavenderDark) + 3 behaviour tests;
+  flutter analyze clean, flutter test 433/4; one bug found
+  and fixed by the worker (PreviewWithSheet title rendered
+  red from an inherited DefaultTextStyle — now sets an
+  explicit token text colour). U3 web components `210d661`
+  (22 files, +1806): 18 components in src/components/
+  ui-lavender/ + gallery spec (env-gated, skips without a
+  harness); build green; gallery 6/6 with a temporary harness
+  (deleted before commit); coordinator spot-checked the
+  object-card render (Asha Smoke + 4 health bars + AS avatar,
+  correct). FINDING from U3 (real, needs a generator fix as
+  restyle-U1c): the Tailwind @theme fragment emits the colour
+  variables at :root,:host AFTER the [data-theme] blocks in
+  the built CSS, so with equal specificity the pinned
+  lavender-light values win and dark/high-contrast themes do
+  NOT render on web. (The red-orange dark hero U3 also saw
+  was the pre-U1b gradient bug, already fixed.) BASELINE
+  re-verified by restyle-U4 on 965541b before these landings:
+  Go 374/374 both TZs, mobile 404/4, explorations 121/121,
+  web build green, Playwright 93/0, live smoke green. NOTE:
+  the fix run has now landed BOTH findings on main
+  (guardians embed `0f691c5`, Results port merge `8512129`,
+  docs `ce808c4`) — the Results page and Guardians files are
+  no longer reserved; the restyle may touch them. Go count on
+  new main is 375 (guardians test added by the fix run).
 - 2026-12-07 ~14:40 IST: Phase 6 coordinator spawned.
   Baseline at start: local main `c57fbd9` (timezone fix),
   remote main `a5d6861a` (561 files, no old-repos),
@@ -1286,6 +1332,10 @@ selected design system) starts only after the user selects.**
   instead — noted inconsistency). With U4d landed, item 10
   (c) has no known residual gap in the state system; the
   gate doc follow-up section + final verdict are next.
+- 2026-12-09 ~13:46 IST: Post-gate fix run spawned (user: "Both") — fix the two product/backend findings the gate-MET report named; gate stays MET regardless, polish not blockers. (1) Results page can never list (400 without student_id/term_id, no picker) — port mobile's student picker (auto-select single visible student) + term picker (default active term) to a standalone web Results page, no endpoint default. (2) Guardians blank names — embed fix, one query change joining the guardians table, plus model + OpenAPI updates, single request.
+- 2026-12-09 ~14:10 IST: Post-gate U1 (pilot: 16th re-provision + re-verify) LANDED PARTIAL. 17th VM replacement hit mid-task and wiped the just-installed PostgreSQL a second time; install repeated, all counts from after the second install. Go 374/374 under BOTH TZ=Asia/Kolkata and TZ=UTC (first UTC run 373/1, known TestWSReadEventBroadcast flake; full re-run 374/0/0), Flutter mobile 403/4, explorations 121/121, web build green, live smoke ready 200 (18 modules). Playwright did NOT fully restore: full suite 88 passed / 5 failed (27.0m), targeted re-run 6 passed / 2 failed — all 5 failures are the offline step of screen-states.spec.ts (hostel, notification rules, analytics, institution settings, dashboards-principal), changing failure modes, under VM contention (two other agents running Flutter + Playwright in parallel worktrees, load 12.08, ~6 GB RAM); web tree identical to the 93/0 tree (empty diff), so not a code regression. Seed ids renamed back to the 13th-round values; scratch_web holds exactly 2 attendance sessions (2026-12-08 closed, 2026-12-07 scheduled). Procedure deviations recorded: temp SQL under ~/tmp-build fails Permission denied (use /tmp mode 644); DISABLE TRIGGER ALL as web_smoke fails (RI triggers are system triggers — id rename must run as postgres superuser). Fix units F1/F2 spawn next; full Playwright re-run on a quiet machine still owed at final verification.
+- 2026-12-09 ~14:55 IST: Post-gate F2 (Guardians embed) LANDED — commit `0f691c5`, merged fast-forward, worktree pruned. One inner join to `guardians` in `ListStudentGuardians` + new `scanRelationshipWithGuardian`, four additive `omitempty` fields on `GuardianRelationship` (no rename/removal), OpenAPI schema + dated note (version stays `0.5.0-phase5` because `contract_test.go` asserts it), new Go test `TestStudentGuardiansEmbedGuardianNames` (HTTP-level, literal values, original link fields asserted intact) and new Playwright spec `guardians.spec.ts` (2 passed, asserts rendered names + zero requests to `/api/v1/guardians`). Worker verification: full Go suite 375/0/0, web build green, live API proof in one response. Deviations carried: worker based the worktree on current main `bf5d445` (restyle U0/U1 commits landed after the brief was written — local main is one commit ahead of remote `50453cf`, that one commit being the tokens README; the push will carry it along, no rebase); `:8080` was held by a restyle worker's server so F2 verified on `:8081`/`:5174`; `web_smoke` password now shared via `/tmp/pgfix/web_smoke_pw` after two competing resets. F1 (Results port) still running.
+- 2026-12-09 ~15:20 IST: Post-gate F1 (Results port) LANDED — commit `134c3a6`, merged `8512129`, worktree pruned. Standalone `ResultsPage` (student picker auto-selects first visible student, term picker defaults to active term, report cards fetched with student_id + term_id); seed gained idempotent `seedReportCards` (Term 1 active + Term 2, SMK-MATH, second student Ravi Smoke SMK-0002 with no guardian link, three published assessments; Asha 85 Term 1, Ravi 60 Term 1, Asha 70 Term 2). Worker verification: web build green, `results.spec.ts` 4/4, phase6-gate + kpi-parent + kpi-teacher 27/27. PARTIAL against full acceptance: PARENT TERMS GAP — `GET /terms` needs `institution.profile.read`, granted by the institution overlay to every staff role but not to parent/student, so for parents the term picker stays disabled behind a per-section error; the mobile flow fails at the same call, so the gap predates the port. The parent can still read a report card given a term id (verified 85% rank 1 by direct call). The fix is backend-side (grant family roles a terms read or add a scoped terms read) — a permission decision for the user, not taken here. Also: `screen-states.spec.ts` has 3 intentional failures (the results live-error premise is false by design) — F3 spawns next to re-point the Results entry; the other 9 failures in that run were environmental (shared :8080 backend died mid-run; re-ran 9/9 on the worker's own backend). Deviations: F1 based on `bf5d445` (restyle commits on main); first spec run failed 4/4 on a stale Vite server on :5173, re-ran green on :5174.
 
 ## Phase 5 plan (units)
 

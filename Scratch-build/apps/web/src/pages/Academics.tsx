@@ -1,12 +1,16 @@
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ListPage } from '../components/ListPage';
 import { PageHeader, useApiQuery, panelStyle, Skeleton, ErrorState, EmptyState } from '../components/ui';
 import { formatDate, formatPercent } from '../lib/format';
-import type { AttendanceSummary, TimetableSlot } from '../lib/types';
+import type { AttendanceSummary, ListResponse, Student, TimetableSlot } from '../lib/types';
+import { studentName } from '../lib/types';
 
 interface AcademicStructure { id: string; name: string; code?: string; level?: string }
 interface Assessment { id: string; title: string; kind: string; status: string; held_on: string; max_marks: number }
-interface ReportCard { id?: string; student_id: string; term_id: string; overall_percentage: number; overall_grade: string; rank: number }
+interface ReportMark { assessment_id: string; marks: number | null; grade: string | null; absent: boolean }
+interface ReportCard { student_id: string; term_id: string; overall_percentage: number | null; overall_grade: string | null; rank: number | null; assessments: ReportMark[] }
+interface TermItem { id: string; academic_year_id: string; name: string; status: string }
 interface AttendanceSession { id: string; date: string; status: string; structure_id: string }
 
 export function ClassesPage() {
@@ -120,18 +124,167 @@ export function AssessmentsPage() {
   );
 }
 
+// Results port of the mobile results flow
+// (apps/mobile/lib/features/academics/results_page.dart): the
+// student picker auto-selects the single visible student, the term
+// picker defaults to the active term, and report cards are fetched
+// with student_id + term_id. The generic ListPage cannot carry the
+// picker params (the endpoint 400s without them), so this page is
+// standalone. The term list is the one read the family roles do
+// not have: GET /terms needs institution.profile.read, which the
+// institution overlay grants to every staff role but not to
+// parent/student, so for those roles the term picker stays
+// disabled behind a per-section error instead of a fabricated
+// term id; the student picker and the rest of the page keep
+// working.
 export function ResultsPage() {
+  const studentsQuery = useApiQuery<ListResponse<Student>>(
+    ['results-students'],
+    '/api/v1/students',
+    { page: '1', page_size: '50' },
+  );
+  const students = studentsQuery.data?.data ?? [];
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [selectedTermId, setSelectedTermId] = useState<string | null>(null);
+  useEffect(() => {
+    if (students.length === 0) return;
+    if (selectedStudentId === null || !students.some((s) => s.id === selectedStudentId)) {
+      setSelectedStudentId(students[0].id);
+    }
+  }, [students, selectedStudentId]);
+  const selectedStudent = students.find((s) => s.id === selectedStudentId) ?? null;
+  const termsQuery = useApiQuery<ListResponse<TermItem>>(
+    ['results-terms', selectedStudent?.academic_year_id],
+    selectedStudent ? `/api/v1/institution/academic-years/${selectedStudent.academic_year_id}/terms` : '',
+    { page: '1', page_size: '50' },
+    selectedStudent !== null && selectedStudent.academic_year_id !== '',
+  );
+  const terms = termsQuery.data?.data ?? [];
+  useEffect(() => {
+    if (terms.length === 0) return;
+    if (selectedTermId === null || !terms.some((t) => t.id === selectedTermId)) {
+      setSelectedTermId(terms.find((t) => t.status === 'active')?.id ?? terms[0].id);
+    }
+  }, [terms, selectedTermId]);
+  const cardsQuery = useApiQuery<ListResponse<ReportCard>>(
+    ['report-cards', selectedStudentId ?? undefined, selectedTermId ?? undefined],
+    '/api/v1/assessment/report-cards',
+    { student_id: selectedStudentId ?? undefined, term_id: selectedTermId ?? undefined },
+    selectedStudentId !== null && selectedTermId !== null,
+  );
+  const cards = cardsQuery.data?.data ?? [];
+  const card = cards.length > 0 && cards[0].assessments.length > 0 ? cards[0] : null;
+  const selectStyle: React.CSSProperties = {
+    padding: 'var(--spacing-xs)',
+    borderRadius: 'var(--radius-control)',
+    background: 'var(--color-surfaceSurface)',
+    color: 'inherit',
+  };
+  if (studentsQuery.isPending) {
+    return (
+      <div>
+        <PageHeader title="Results" breadcrumb="Academics › Results" />
+        <Skeleton testId="loading-skeleton" lines={6} />
+      </div>
+    );
+  }
+  if (studentsQuery.isError) {
+    return (
+      <div>
+        <PageHeader title="Results" breadcrumb="Academics › Results" />
+        <ErrorState error={studentsQuery.error} onRetry={() => studentsQuery.refetch()} />
+      </div>
+    );
+  }
+  if (students.length === 0) {
+    return (
+      <div>
+        <PageHeader title="Results" breadcrumb="Academics › Results" />
+        <EmptyState title="No students linked" body="No student record is visible to this account yet." />
+      </div>
+    );
+  }
   return (
-    <ListPage<ReportCard>
-      title="Results" breadcrumb="Academics › Results" endpoint="/api/v1/assessment/report-cards" queryKey={['report-cards']}
-      detailBase={null} emptyTitle="No results published" emptyBody="Report cards appear here once assessments are published." testId="results-table"
-      rowKey={(r) => `${r.student_id}:${r.term_id}`}
-      columns={[
-        { header: 'Student', render: (r) => <Link to={`/students/${r.student_id}`}>{r.student_id.slice(0, 8)}…</Link> },
-        { header: 'Overall', render: (r) => `${r.overall_percentage}%` },
-        { header: 'Grade', render: (r) => r.overall_grade },
-        { header: 'Rank', render: (r) => String(r.rank) },
-      ]}
-    />
+    <div>
+      <PageHeader title="Results" breadcrumb="Academics › Results" />
+      <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-lg)', flexWrap: 'wrap' }}>
+        <label style={{ fontSize: 'var(--text-label-size)' }}>
+          Student{' '}
+          <select
+            data-testid="student-picker"
+            value={selectedStudentId ?? ''}
+            onChange={(e) => {
+              setSelectedStudentId(e.target.value);
+              setSelectedTermId(null);
+            }}
+            style={selectStyle}
+          >
+            {students.map((s) => (
+              <option key={s.id} value={s.id}>
+                {studentName(s)} ({s.admission_number})
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={{ fontSize: 'var(--text-label-size)' }}>
+          Term{' '}
+          <select
+            data-testid="term-picker"
+            value={selectedTermId ?? ''}
+            disabled={termsQuery.isPending || termsQuery.isError || terms.length === 0}
+            onChange={(e) => setSelectedTermId(e.target.value)}
+            style={selectStyle}
+          >
+            {termsQuery.isError ? (
+              <option value="">Terms unavailable</option>
+            ) : (
+              terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))
+            )}
+          </select>
+        </label>
+      </div>
+      {termsQuery.isError ? (
+        <div data-testid="terms-error" role="alert" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
+          <p style={{ margin: 0, fontWeight: 600 }}>Terms could not be loaded</p>
+          <p style={{ color: 'var(--color-textSecondary)' }}>
+            {termsQuery.error instanceof Error ? termsQuery.error.message : 'Something went wrong loading the terms.'}
+          </p>
+          <button type="button" data-testid="terms-retry" onClick={() => termsQuery.refetch()} style={{ background: 'var(--color-brandPrimary)', color: 'var(--color-brandOnPrimary)', border: 'none', borderRadius: 'var(--radius-control)', padding: 'var(--spacing-sm) var(--spacing-lg)', minHeight: 'var(--touch-min-target)', cursor: 'pointer', fontWeight: 600 }}>
+            Try again
+          </button>
+        </div>
+      ) : null}
+      {termsQuery.isError ? null : termsQuery.isPending ? (
+        <Skeleton testId="loading-skeleton" lines={6} />
+      ) : terms.length === 0 ? (
+        <EmptyState title="No terms yet" body="Terms appear here once the academic year is set up." />
+      ) : selectedTermId === null || cardsQuery.isPending ? (
+        <Skeleton testId="loading-skeleton" lines={6} />
+      ) : cardsQuery.isError ? (
+        <ErrorState error={cardsQuery.error} onRetry={() => cardsQuery.refetch()} />
+      ) : card === null ? (
+        <EmptyState title="No results published" body="Report cards appear here once assessments are published for this student and term." />
+      ) : (
+        <div className="table-scroll" style={panelStyle}>
+          <table data-testid="results-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead><tr>{['Student', 'Overall', 'Grade', 'Rank'].map((h) => <th key={h} style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)' }}>{h}</th>)}</tr></thead>
+            <tbody>
+              <tr data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
+                <td style={{ padding: 'var(--spacing-sm)' }}>
+                  <Link to={`/students/${card.student_id}`}>{selectedStudent ? studentName(selectedStudent) : card.student_id.slice(0, 8)}</Link>
+                </td>
+                <td style={{ padding: 'var(--spacing-sm)' }}>{card.overall_percentage === null ? '—' : `${card.overall_percentage}%`}</td>
+                <td style={{ padding: 'var(--spacing-sm)' }}>{card.overall_grade ?? '—'}</td>
+                <td style={{ padding: 'var(--spacing-sm)' }}>{card.rank === null ? '—' : String(card.rank)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

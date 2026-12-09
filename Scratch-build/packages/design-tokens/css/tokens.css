@@ -321,7 +321,7 @@
   --color-textTextMuted: #8F8EA6;
   --color-textTextPrimary: #F2F1FA;
   --color-textTextSecondary: #B9B8CC;
-  --gradient-hero: linear-gradient(160deg, #CC3B3BF5 0%, #CCA68BD8 50%, #CCE7A9C9 100%);
+  --gradient-hero: linear-gradient(160deg, rgba(59, 59, 245, 0.8) 0%, rgba(166, 139, 216, 0.8) 50%, rgba(231, 169, 201, 0.8) 100%);
   --spacing-xs: 4px;
   --spacing-sm: 8px;
   --spacing-md: 12px;

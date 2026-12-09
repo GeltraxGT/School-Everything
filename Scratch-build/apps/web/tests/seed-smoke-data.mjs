@@ -98,6 +98,7 @@ console.log(`seed-smoke-data: student ${student.json.id} with 2 invoices.`);
 }
 
 await seedSessions();
+await seedReportCards();
 
 // Attendance sessions for the teacher-dashboard heatmap. Two
 // sessions are seeded for Grade 8 on days before today, so the
@@ -167,4 +168,132 @@ async function seedSessions() {
       console.log(`seed-smoke-data: session ${sess.id} already closed, nothing to do.`);
     }
   }
+}
+
+// Report cards for the Results page (tests/results.spec.ts).
+// Runs on every invocation, not behind the student early exit,
+// so a database seeded by an earlier run still gets the report
+// cards. Everything goes through the API, in the assessment
+// domain's own flow: term (draft, then PATCHed active) ->
+// subject -> assessment -> marks -> moderate -> approve ->
+// publish, after which GET /report-cards returns the card.
+// Matching is by name/code/title, and a published assessment is
+// never re-entered (re-entering marks on a published assessment
+// 409s), so re-running the script is a no-op. Three published
+// assessments: Asha 85 in Term 1 (the active term), Ravi 60 in
+// Term 1, Asha 70 in Term 2, so switching either picker changes
+// the card the page shows. Ravi Smoke (SMK-0002) is a second
+// Grade 8 student with no guardian link, so the parent still
+// sees only Asha while staff see both.
+async function seedReportCards() {
+  const years = await call('/api/v1/institution/academic-years?page_size=20');
+  const year = years.json.data.find((y) => y.name === '2026-27');
+  if (!year) throw new Error('seed-smoke-data: academic year 2026-27 not found');
+  const structures = await call('/api/v1/academics/structures?page_size=20');
+  const g8 = structures.json.data.find((s) => s.code === 'G8')
+    ?? structures.json.data.find((s) => s.name === 'Grade 8');
+  if (!g8) throw new Error('seed-smoke-data: Grade 8 structure not found');
+  const students = await call('/api/v1/students?page_size=50');
+  const asha = students.json.data.find((s) => s.admission_number === 'SMK-0001');
+  if (!asha) throw new Error('seed-smoke-data: SMK-0001 not found');
+  let ravi = students.json.data.find((s) => s.admission_number === 'SMK-0002');
+  if (!ravi) {
+    const created = await call('/api/v1/students', {
+      method: 'POST',
+      body: {
+        first_name: 'Ravi',
+        last_name: 'Smoke',
+        date_of_birth: '2013-09-01',
+        admission_number: 'SMK-0002',
+        structure_id: g8.id,
+        academic_year_id: year.id,
+      },
+    });
+    ravi = created.json;
+    console.log(`seed-smoke-data: student ${ravi.id} (SMK-0002) created.`);
+  } else {
+    console.log('seed-smoke-data: SMK-0002 already exists.');
+  }
+  const terms = await call(`/api/v1/institution/academic-years/${year.id}/terms?page_size=50`);
+  const ensureTerm = async (name, startsOn, endsOn, activate) => {
+    let term = terms.json.data.find((t) => t.name === name);
+    if (!term) {
+      const created = await call(`/api/v1/institution/academic-years/${year.id}/terms`, {
+        method: 'POST',
+        body: { name, starts_on: startsOn, ends_on: endsOn },
+      });
+      term = created.json;
+      console.log(`seed-smoke-data: term ${name} (${term.id}) created.`);
+    } else {
+      console.log(`seed-smoke-data: term ${name} already exists (${term.status}).`);
+    }
+    if (activate && term.status !== 'active') {
+      const updated = await call(`/api/v1/institution/terms/${term.id}`, {
+        method: 'PATCH',
+        body: { status: 'active' },
+      });
+      term = updated.json;
+      console.log(`seed-smoke-data: term ${name} activated.`);
+    }
+    return term;
+  };
+  const term1 = await ensureTerm('Term 1', '2026-04-01', '2026-09-30', true);
+  const term2 = await ensureTerm('Term 2', '2026-10-01', '2027-03-31', false);
+  const subjects = await call('/api/v1/academics/subjects?page_size=50');
+  let subject = subjects.json.data.find((s) => s.code === 'SMK-MATH');
+  if (!subject) {
+    const created = await call('/api/v1/academics/subjects', {
+      method: 'POST',
+      body: { name: 'Mathematics', code: 'SMK-MATH' },
+    });
+    subject = created.json;
+    console.log(`seed-smoke-data: subject SMK-MATH (${subject.id}) created.`);
+  } else {
+    console.log('seed-smoke-data: subject SMK-MATH already exists.');
+  }
+  const assessments = await call('/api/v1/assessment/assessments?page_size=100');
+  const ensurePublished = async (title, termId, heldOn, marks) => {
+    let a = assessments.json.data.find((x) => x.title === title);
+    if (a && a.status === 'published') {
+      console.log(`seed-smoke-data: assessment ${title} already published, nothing to do.`);
+      return a;
+    }
+    if (!a) {
+      const created = await call('/api/v1/assessment/assessments', {
+        method: 'POST',
+        body: {
+          title, kind: 'test', subject_id: subject.id, structure_id: g8.id,
+          term_id: termId, max_marks: 100, held_on: heldOn,
+        },
+      });
+      a = created.json;
+      console.log(`seed-smoke-data: assessment ${title} (${a.id}) created.`);
+    }
+    if (a.status === 'draft' || a.status === 'marks_open') {
+      await call(`/api/v1/assessment/assessments/${a.id}/marks`, {
+        method: 'POST',
+        body: { marks },
+      });
+      console.log(`seed-smoke-data: marks entered for ${title}.`);
+      a = { ...a, status: 'marks_open' };
+    }
+    // Run only the steps the current status still needs, so a
+    // half-finished earlier run resumes instead of 409ing.
+    const remaining = a.status === 'marks_open'
+      ? ['moderate', 'approve', 'publish']
+      : a.status === 'moderated'
+        ? ['approve', 'publish']
+        : a.status === 'approved'
+          ? ['publish']
+          : [];
+    for (const step of remaining) {
+      const res = await call(`/api/v1/assessment/assessments/${a.id}/${step}`, { method: 'POST' });
+      a = res.json;
+      console.log(`seed-smoke-data: assessment ${title} ${step === 'publish' ? 'published' : `${step}d`} (${a.status}).`);
+    }
+    return a;
+  };
+  await ensurePublished('Smoke Maths Test 1', term1.id, '2026-08-15', [{ student_id: asha.id, marks: 85 }]);
+  await ensurePublished('Smoke Maths Test 2', term1.id, '2026-08-22', [{ student_id: ravi.id, marks: 60 }]);
+  await ensurePublished('Smoke Maths Test 3', term2.id, '2026-11-15', [{ student_id: asha.id, marks: 70 }]);
 }

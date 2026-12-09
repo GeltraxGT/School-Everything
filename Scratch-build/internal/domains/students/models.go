@@ -161,7 +161,10 @@ type GuardianListResponse struct {
 	Pagination PaginationMeta `json:"pagination"`
 }
 
-// GuardianRelationship is one guardian-student link.
+// GuardianRelationship is one guardian-student link. FirstName,
+// LastName, Email, and Phone are embedded from the guardian profile
+// by the student-guardians list only; the other relationship
+// endpoints return the link without them.
 type GuardianRelationship struct {
 	ID               string     `json:"id"`
 	TenantID         string     `json:"tenant_id"`
@@ -171,6 +174,10 @@ type GuardianRelationship struct {
 	Verified         bool       `json:"verified"`
 	VerifiedAt       *time.Time `json:"verified_at"`
 	VerifiedByUserID *string    `json:"verified_by_user_id"`
+	FirstName        string     `json:"first_name,omitempty"`
+	LastName         string     `json:"last_name,omitempty"`
+	Email            *string    `json:"email,omitempty"`
+	Phone            *string    `json:"phone,omitempty"`
 	CreatedAt        time.Time  `json:"created_at"`
 	UpdatedAt        time.Time  `json:"updated_at"`
 }

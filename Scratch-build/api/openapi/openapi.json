@@ -5294,6 +5294,16 @@
             "format": "date-time",
             "type": "string"
           },
+          "email": {
+            "description": "Guardian contact email, embedded from the guardian profile. Absent when the guardian has no email.",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "first_name": {
+            "description": "Guardian given name, embedded from the guardian profile.",
+            "maxLength": 64,
+            "type": "string"
+          },
           "guardian_id": {
             "description": "Guardian in this relationship.",
             "format": "uuid",
@@ -5302,6 +5312,16 @@
           "id": {
             "description": "Opaque identifier (UUID or ULID).",
             "format": "uuid",
+            "type": "string"
+          },
+          "last_name": {
+            "description": "Guardian family name, embedded from the guardian profile.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "phone": {
+            "description": "Guardian contact phone, embedded from the guardian profile. Absent when the guardian has no phone.",
+            "maxLength": 32,
             "type": "string"
           },
           "relationship_type": {
@@ -15545,7 +15565,7 @@
     "contact": {
       "name": "Scratch-build platform team"
     },
-    "description": "Contract-first API for the Scratch-build education platform (Go modular monolith, one deployable). Phase 1 covers identity, tenancy, and institution configuration. Phase 2 covers the academic core: institution academic calendar, admissions, students, guardians, academics, timetable, attendance, and assessment. Phase 3 covers communication and notifications: conversations and membership, persisted messages with idempotent sends, read states, mute and archive, moderation, attachment metadata with short-lived signed URLs, the WebSocket realtime gateway, the notification inbox, preferences with quiet hours, templates, and device registrations. Phase 4-5 domain paths are present as explicitly marked planned stubs that return 501 until their phase lands (ADR-013: an endpoint either performs its effect or returns an error, never placeholder success). Tenant resolution: for every tenant-scoped path the tenant comes from the authenticated session (server-side memberships), never from a client-supplied tenant field, header, or query parameter (ADR-011). The only exception is the platform-operator tenant administration paths under /api/v1/institution/tenants/{tenantId}, where the tenantId in the path names the tenant being administered by a platform role, not the caller's session tenant. Roles and permissions resolve server-side from the account and its tenant membership. Identifiers are UUID or ULID opaque strings. All timestamps are RFC 3339 UTC. No endpoint in this contract accepts or returns a secret value except the login password in the request body and the rotated refresh token in the refresh response, both of which must never be logged. Phase 4 covers hostel and campus operations: hostel buildings, blocks, floors, rooms, beds, applications with warden and parent approvals, allocations, transfers, check-in, check-out, vacating, waitlist, wardens and duty rosters, out-passes with approvals and return confirmation, visitors, mess menus and meal attendance, hostel tickets, roll-call, incidents with controlled access, hostel inventory and stock checks; library catalogue, copies, issue, return, renew, reservations, overdue notices and fines (fines are a finance stub reference only, finance_invoice_id is null until a finance invoice exists in Phase 5); transport routes, stops, vehicles, vehicle documents, drivers, attendants, student-route assignment, pickup and drop status, and maintenance reminders; facilities, rooms, bookings, inventory, stock checks, maintenance requests, and the facilities audit trail. HR staff stays a Phase 4 planned stub (DOMAIN_MAP 3.17, HR is a stub in this phase); no HR operations are added here. Phase 5 covers finance and analytics: fee heads, plans, and schedules; invoices, payments, receipts, refunds, waivers, instalments, concessions, and scholarships on the single fee ledger; the ledger, balances, overdue handling, reminders, and reconciliation; dashboard summaries, saved reports, scheduled reports, and CSV exports (PDF export is out of scope); and the audit trail with the log analyzer query surface, saved searches, error grouping, correlation traces, and safe export. Library fines and hostel charges link to invoices through finance_invoice_id and invoice lines. HR staff and support tickets stay explicitly marked planned stubs that return 501 until their phase lands (ADR-013).",
+    "description": "Contract-first API for the Scratch-build education platform (Go modular monolith, one deployable). Phase 1 covers identity, tenancy, and institution configuration. Phase 2 covers the academic core: institution academic calendar, admissions, students, guardians, academics, timetable, attendance, and assessment. Phase 3 covers communication and notifications: conversations and membership, persisted messages with idempotent sends, read states, mute and archive, moderation, attachment metadata with short-lived signed URLs, the WebSocket realtime gateway, the notification inbox, preferences with quiet hours, templates, and device registrations. Phase 4-5 domain paths are present as explicitly marked planned stubs that return 501 until their phase lands (ADR-013: an endpoint either performs its effect or returns an error, never placeholder success). Tenant resolution: for every tenant-scoped path the tenant comes from the authenticated session (server-side memberships), never from a client-supplied tenant field, header, or query parameter (ADR-011). The only exception is the platform-operator tenant administration paths under /api/v1/institution/tenants/{tenantId}, where the tenantId in the path names the tenant being administered by a platform role, not the caller's session tenant. Roles and permissions resolve server-side from the account and its tenant membership. Identifiers are UUID or ULID opaque strings. All timestamps are RFC 3339 UTC. No endpoint in this contract accepts or returns a secret value except the login password in the request body and the rotated refresh token in the refresh response, both of which must never be logged. Phase 4 covers hostel and campus operations: hostel buildings, blocks, floors, rooms, beds, applications with warden and parent approvals, allocations, transfers, check-in, check-out, vacating, waitlist, wardens and duty rosters, out-passes with approvals and return confirmation, visitors, mess menus and meal attendance, hostel tickets, roll-call, incidents with controlled access, hostel inventory and stock checks; library catalogue, copies, issue, return, renew, reservations, overdue notices and fines (fines are a finance stub reference only, finance_invoice_id is null until a finance invoice exists in Phase 5); transport routes, stops, vehicles, vehicle documents, drivers, attendants, student-route assignment, pickup and drop status, and maintenance reminders; facilities, rooms, bookings, inventory, stock checks, maintenance requests, and the facilities audit trail. HR staff stays a Phase 4 planned stub (DOMAIN_MAP 3.17, HR is a stub in this phase); no HR operations are added here. Phase 5 covers finance and analytics: fee heads, plans, and schedules; invoices, payments, receipts, refunds, waivers, instalments, concessions, and scholarships on the single fee ledger; the ledger, balances, overdue handling, reminders, and reconciliation; dashboard summaries, saved reports, scheduled reports, and CSV exports (PDF export is out of scope); and the audit trail with the log analyzer query surface, saved searches, error grouping, correlation traces, and safe export. Library fines and hostel charges link to invoices through finance_invoice_id and invoice lines. HR staff and support tickets stay explicitly marked planned stubs that return 501 until their phase lands (ADR-013). Post-gate fix (2026-12-09): GET /api/v1/students/{studentId}/guardians embeds the guardian's first_name, last_name, email, and phone in each GuardianRelationship. Additive fields only; no field was renamed or removed, and the contract version is unchanged.",
     "title": "Scratch-build Education Platform API",
     "version": "0.5.0-phase5"
   },
@@ -49203,7 +49223,7 @@
     },
     "/api/v1/students/{studentId}/guardians": {
       "get": {
-        "description": "Lists guardian relationships for a student of the session tenant. Requires permission students.record.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "description": "Lists guardian relationships for a student of the session tenant. Requires permission students.record.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter. Each relationship embeds the guardian's first_name, last_name, email, and phone from the guardian profile in the same response, so no per-guardian fetch is needed.",
         "parameters": [
           {
             "$ref": "#/components/parameters/CorrelationIdHeader"

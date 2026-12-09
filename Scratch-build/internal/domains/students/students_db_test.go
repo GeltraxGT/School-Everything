@@ -610,6 +610,52 @@ func TestGuardiansAndRelationships(t *testing.T) {
 	}
 }
 
+// TestStudentGuardiansEmbedGuardianNames proves the student-guardians
+// list embeds the guardian's name and contact in the same response,
+// so the student-detail page renders them without a per-guardian
+// fetch. One request, additive fields only.
+func TestStudentGuardiansEmbedGuardianNames(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.login(t, "admin-a@example.test")
+	st := env.createStudent(t, admin, "ADM-060")
+	res := env.do(t, http.MethodPost, "/api/v1/guardians",
+		map[string]any{"first_name": "Meera", "last_name": "Nair",
+			"email": "meera@example.test", "phone": "+91-90000-00060"}, admin, true)
+	if res.Code != http.StatusCreated {
+		t.Fatalf("create guardian = %d, want 201: %s", res.Code, res.Body.String())
+	}
+	var g Guardian
+	_ = json.Unmarshal(res.Body.Bytes(), &g)
+	res = env.do(t, http.MethodPost, "/api/v1/guardians/"+g.ID+"/relationships",
+		map[string]any{"student_id": st.ID, "relationship_type": "mother"}, admin, true)
+	if res.Code != http.StatusCreated {
+		t.Fatalf("link guardian = %d: %s", res.Code, res.Body.String())
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/students/"+st.ID+"/guardians", nil, admin, false)
+	if res.Code != http.StatusOK {
+		t.Fatalf("student guardians = %d, want 200: %s", res.Code, res.Body.String())
+	}
+	var rels GuardianRelationshipListResponse
+	_ = json.Unmarshal(res.Body.Bytes(), &rels)
+	if len(rels.Data) != 1 {
+		t.Fatalf("student guardians = %+v, want the 1 link", rels.Data)
+	}
+	rel := rels.Data[0]
+	if rel.GuardianID != g.ID || rel.StudentID != st.ID ||
+		rel.RelationshipType != "mother" || rel.Verified {
+		t.Fatalf("student guardians = %+v, want the original link fields intact", rel)
+	}
+	if rel.FirstName != "Meera" || rel.LastName != "Nair" {
+		t.Fatalf("student guardians = %+v, want embedded first_name Meera and last_name Nair", rel)
+	}
+	if rel.Email == nil || *rel.Email != "meera@example.test" {
+		t.Fatalf("student guardians = %+v, want embedded email meera@example.test", rel)
+	}
+	if rel.Phone == nil || *rel.Phone != "+91-90000-00060" {
+		t.Fatalf("student guardians = %+v, want embedded phone +91-90000-00060", rel)
+	}
+}
+
 func TestParentAndStudentOwnershipNarrowing(t *testing.T) {
 	env := newTestEnv(t)
 	admin := env.login(t, "admin-a@example.test")

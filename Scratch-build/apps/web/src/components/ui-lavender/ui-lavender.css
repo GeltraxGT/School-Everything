@@ -1,0 +1,50 @@
+/* Interactive states for the lavender component library.
+   Every value comes from the generated token variables; nothing
+   here hard-codes a colour, size or radius. Layout lives in the
+   components as inline styles; this file owns only the states
+   inline styles cannot express: hover, pressed, focused, disabled. */
+
+.lv-interactive {
+  transition:
+    background-color var(--motion-press) var(--motion-easing),
+    color var(--motion-press) var(--motion-easing),
+    transform var(--motion-press) var(--motion-easing),
+    opacity var(--motion-press) var(--motion-easing);
+}
+
+.lv-interactive:focus-visible {
+  outline: var(--focus-width) solid var(--color-brandPrimary);
+  outline-offset: var(--focus-offset);
+}
+
+.lv-interactive:disabled,
+.lv-interactive[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Clickable flat card (ObjectCard, FeedCard): lift the surface on
+   hover, press in slightly on active. */
+.lv-card-btn {
+  cursor: pointer;
+}
+.lv-card-btn:hover {
+  background: var(--color-surfaceSurfaceRaised);
+}
+.lv-card-btn:active {
+  transform: scale(0.99);
+}
+
+/* Round icon button, nav pill item, tab, chip, caps row: hover
+   tints the surface, active presses in. */
+.lv-hoverable:hover {
+  background: var(--color-surfaceSurfaceRaised);
+}
+.lv-hoverable:active {
+  transform: scale(0.97);
+}
+
+/* Selected chip / tab keeps its selected background on hover. */
+.lv-selected:hover {
+  filter: brightness(0.97);
+}
