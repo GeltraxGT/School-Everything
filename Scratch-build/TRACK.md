@@ -268,6 +268,44 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~22:05 IST: U12 FINAL PASS — VERIFIED EXCEPT
+  PLAYWRIGHT, BLOCKED BY 19TH VM REPLACEMENT. Worker commit
+  `2c9316e` (21 files, +116/-987, base `9912ce0`): NAV_MAP
+  re-verified against code with a scripted route diff (zero
+  missing routes; 9 stale rows fixed, incl. gap-3 timetable
+  roles now correct for teachers, the /fees/invoices/:id
+  redirect preserving the id, and /me moving from tab to
+  avatar entry point); restyle-lists.spec.ts hardened so
+  every seed-dependent count assertion reads the live count
+  from the API at test time (exact match, en-IN
+  formatting); dead pre-lavender bento Home deleted
+  (home_bento.dart 192 lines, tiles.dart 221 lines, TopBar
+  class 56 lines, 12 bento tests + 12 goldens); greps
+  confirm no BottomNavigationBar / NavigationBar / Georgia
+  / serif / teal still renders (only the sans-serif font
+  fallback and one historical README sentence). Legacy
+  light/dark/highContrast token modes kept by design.
+  Coordinator verified: flutter analyze clean, mobile test
+  456/4 (480 at U11 minus the 24 deleted bento tests),
+  explorations 121/121, spec --list loads 139 tests in 16
+  files, bento files gone with zero references. Full
+  Playwright suite BLOCKED: the run was killed ~19 min in
+  by the 19TH VM REPLACEMENT (~16:29 UTC): PostgreSQL
+  wiped, PG18 backend dead, /tmp wiped. PG19 worker
+  spawned to re-provision, rebuild scratch_web + smoke
+  users (clean seed — zero extra applications/fee plans),
+  re-verify Go 375/375 both TZs + flutter 456/4 +
+  explorations 121/121, and run the full suite (JSON) on
+  the U12 worktree (expect 133/6/0 on 139). U12 lands
+  only after that suite is green. The hardened
+  restyle-lists.spec.ts has NEVER had a live run yet —
+  PG19 was briefed to treat its first failures as suspect
+  and report exact assertions + live counts. U12's
+  PHASE6_GATE.md follow-up draft is in hand; the
+  coordinator writes it in at landing (with the measured
+  Playwright numbers, and correcting the draft's "nothing
+  in this program has been pushed" line — restyle commits
+  U1–U11 ARE on remote main already).
 - 2026-12-09 ~21:34 IST: U11 IMAGES LANDED + VERIFIED.
   Worker commit `9912ce0` (103 files, +552/-85): all 34 §6
   images generated with the §6 style blocks and wired into
