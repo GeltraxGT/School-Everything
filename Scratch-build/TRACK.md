@@ -268,6 +268,33 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~20:47 IST: U9 WEB LISTS LANDED + VERIFIED
+  (PG18 full suite green). Worker commit `4ed7d44` (9 files,
+  +1110/-171, rebased onto main `94a36c1` first): ListChrome
+  + ListPage rebuild + grid cards/chips/tabs across the
+  pages + restyle-lists.spec.ts (13 tests), as recorded in
+  the ~19:56 entry. PG18 full suite (raw JSON read by the
+  coordinator): 129 passed / 6 skipped / 0 failed / 0
+  flaky on 135 — exactly the expected 116/6/0 baseline +
+  13 new tests; Go 375/0 both TZs; flutter 465/4. The
+  rebase 81df16e..4ed7d44 changed TRACK.md ONLY (+54
+  lines), so the PG18 suite evidence fully covers the
+  landed code. One targeted re-run on the rebased tree
+  showed 17/18: "People tabs" expects the Admissions tab
+  to read 0, but it read "Admissions 2" — DIAGNOSED as
+  seed pollution, not a U9 regression: the U10 steppers
+  worker's web verification submitted 2 real applications
+  ("CurlFirst CurlLast", "WizardFirst WizardLast") to the
+  shared scratch_web DB, and the tab correctly shows the
+  live count 2 — the feature works, the test's hard-coded
+  0 is the brittle part. Nothing was deleted (U10 is still
+  running and may need its rows); U10 was asked to delete
+  its 2 synthetic admissions when its verification is
+  done, and to report whether it did. FOLLOW-UP OWED for
+  the final §7 item-8 pass: harden restyle-lists.spec.ts
+  so the Admissions assertion reads the live count from
+  the API instead of hard-coding 0 (same class of
+  shared-DB brittleness as the Phase 4 flakes).
 - 2026-12-09 ~19:56 IST: U9 WEB LISTS — VERIFIED TARGETED,
   FULL SUITE KILLED BY 18TH VM REPLACEMENT. Worker commit
   `81df16e` (9 files, +1110/-171, rebased onto main

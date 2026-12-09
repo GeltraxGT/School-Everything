@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ListPage } from '../components/ListPage';
+import { GroupCountTabs, StatusChipRail, ViewToggle, useListView } from '../components/ListChrome';
+import { ObjectCard } from '../components/ui-lavender';
 import { PageHeader, useApiQuery, panelStyle, Skeleton, ErrorState, EmptyState } from '../components/ui';
 import { formatDate, formatPercent } from '../lib/format';
 import type { AttendanceSummary, ListResponse, Student, TimetableSlot } from '../lib/types';
@@ -18,6 +20,7 @@ export function ClassesPage() {
     <ListPage<AcademicStructure>
       title="Classes & Sections" breadcrumb="Academics › Classes & Sections" endpoint="/api/v1/academics/structures" queryKey={['structures']}
       detailBase={null} emptyTitle="No classes yet" emptyBody="Academic structures (classes and sections) appear here once the academic year is set up." testId="classes-table"
+      gridCard={(s) => ({ title: s.name, subtitle: `${s.code ?? '—'} · ${s.level ?? '—'}` })}
       columns={[
         { header: 'Class', render: (s) => s.name },
         { header: 'Code', render: (s) => s.code ?? '—' },
@@ -27,29 +30,49 @@ export function ClassesPage() {
   );
 }
 
+const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+
 export function TimetablePage() {
   const [params] = useSearchParams();
+  const day = params.get('day_of_week') ?? '';
+  const [view, setView] = useListView('/academics/timetable');
   const query = useApiQuery<{ data: TimetableSlot[]; pagination: { total_items: number } }>(
     ['timetable', params.get('staff_user_id') ?? undefined, params.get('day_of_week') ?? undefined],
     '/api/v1/timetable',
     { staff_user_id: params.get('staff_user_id') ?? undefined, day_of_week: params.get('day_of_week') ?? undefined, page_size: '50' },
   );
-  const days = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const slots = query.data?.data ?? [];
   return (
     <div>
       <PageHeader title="Timetable" breadcrumb="Academics › Timetable" />
+      <GroupCountTabs activeTo="/academics/timetable" />
+      <StatusChipRail endpoint="/api/v1/timetable" param="day_of_week" options={['1', '2', '3', '4', '5', '6', '7']} labels={{ '1': 'Monday', '2': 'Tuesday', '3': 'Wednesday', '4': 'Thursday', '5': 'Friday', '6': 'Saturday', '7': 'Sunday' }} />
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--spacing-lg)' }}>
+        <ViewToggle view={view} onChange={setView} />
+      </div>
       {query.isPending ? <Skeleton testId="loading-skeleton" lines={6} /> : query.isError ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : (query.data?.data.length ?? 0) === 0 ? (
+      ) : slots.length === 0 ? (
         <EmptyState title="No timetable slots" body="Slots appear here once the timetable is published for the term." />
+      ) : view === 'grid' ? (
+        <div data-testid="timetable-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--spacing-lg)' }}>
+          {slots.map((s) => (
+            <ObjectCard
+              key={s.id}
+              title={`${WEEKDAYS[s.day_of_week] ?? s.day_of_week} ${s.starts_at}–${s.ends_at}`}
+              linkSubtitle={`Room ${s.room || '—'} · ${s.status}`}
+              testId="grid-card"
+            />
+          ))}
+        </div>
       ) : (
         <div className="table-scroll" style={panelStyle}>
           <table data-testid="timetable-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead><tr>{['Day', 'Time', 'Room', 'Status'].map((h) => <th key={h} style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)' }}>{h}</th>)}</tr></thead>
             <tbody>
-              {query.data!.data.map((s) => (
+              {slots.map((s) => (
                 <tr key={s.id} data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>{days[s.day_of_week] ?? s.day_of_week}</td>
+                  <td style={{ padding: 'var(--spacing-sm)' }}>{WEEKDAYS[s.day_of_week] ?? s.day_of_week}</td>
                   <td style={{ padding: 'var(--spacing-sm)' }}>{s.starts_at}–{s.ends_at}</td>
                   <td style={{ padding: 'var(--spacing-sm)' }}>{s.room || '—'}</td>
                   <td style={{ padding: 'var(--spacing-sm)' }}>{s.status}</td>
@@ -59,6 +82,7 @@ export function TimetablePage() {
           </table>
         </div>
       )}
+      {day ? <p style={{ color: 'var(--color-textSecondary)' }}>Filtered: {WEEKDAYS[Number(day)] ?? day}.</p> : null}
     </div>
   );
 }
@@ -96,7 +120,9 @@ export function AttendancePage() {
       ) : null}
       <ListPage<AttendanceSession>
         title="Attendance sessions" breadcrumb="Academics › Attendance › Sessions" endpoint="/api/v1/attendance/sessions" queryKey={['attendance-sessions']}
-        detailBase={null} emptyTitle="No attendance sessions" emptyBody="Sessions appear here once classes are marked." testId="attendance-table"
+        detailBase={null} statusOptions={['scheduled', 'open', 'closed']}
+        emptyTitle="No attendance sessions" emptyBody="Sessions appear here once classes are marked." testId="attendance-table"
+        gridCard={(s) => ({ title: formatDate(s.date), subtitle: `${s.status} · Class ${s.structure_id.slice(0, 8)}` })}
         columns={[
           { header: 'Date', render: (s) => formatDate(s.date) },
           { header: 'Status', render: (s) => s.status },
@@ -113,6 +139,7 @@ export function AssessmentsPage() {
       title="Assessments" breadcrumb="Academics › Assessments" endpoint="/api/v1/assessment/assessments" queryKey={['assessments']}
       detailBase={null} statusOptions={['draft', 'published', 'approved']}
       emptyTitle="No assessments" emptyBody="Assessments appear here once teachers create them for a term." testId="assessments-table"
+      gridCard={(a) => ({ title: a.title, subtitle: `${a.kind} · Held ${formatDate(a.held_on)} · ${a.status}` })}
       columns={[
         { header: 'Assessment', render: (a) => a.title },
         { header: 'Kind', render: (a) => a.kind },
@@ -184,6 +211,7 @@ export function ResultsPage() {
     return (
       <div>
         <PageHeader title="Results" breadcrumb="Academics › Results" />
+        <GroupCountTabs activeTo="/academics/results" />
         <Skeleton testId="loading-skeleton" lines={6} />
       </div>
     );
@@ -192,6 +220,7 @@ export function ResultsPage() {
     return (
       <div>
         <PageHeader title="Results" breadcrumb="Academics › Results" />
+        <GroupCountTabs activeTo="/academics/results" />
         <ErrorState error={studentsQuery.error} onRetry={() => studentsQuery.refetch()} />
       </div>
     );
@@ -200,6 +229,7 @@ export function ResultsPage() {
     return (
       <div>
         <PageHeader title="Results" breadcrumb="Academics › Results" />
+        <GroupCountTabs activeTo="/academics/results" />
         <EmptyState title="No students linked" body="No student record is visible to this account yet." />
       </div>
     );
@@ -207,6 +237,7 @@ export function ResultsPage() {
   return (
     <div>
       <PageHeader title="Results" breadcrumb="Academics › Results" />
+      <GroupCountTabs activeTo="/academics/results" />
       <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-lg)', flexWrap: 'wrap' }}>
         <label style={{ fontSize: 'var(--text-label-size)' }}>
           Student{' '}

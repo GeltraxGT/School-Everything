@@ -2,6 +2,8 @@ import { useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ListPage, DetailQuery } from '../components/ListPage';
+import { GroupCountTabs, MiniBars, StatusChipRail, ViewToggle, useListView } from '../components/ListChrome';
+import { MasonryGrid, ObjectCard } from '../components/ui-lavender';
 import { PageHeader, useApiQuery, panelStyle, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { formatDate, formatMoney } from '../lib/format';
 import type { Concession, FeePlan, Invoice, ListResponse, Payment, Refund, Waiver } from '../lib/types';
@@ -68,24 +70,54 @@ export function InvoicesPage() {
   const status = params.get('status') ?? '';
   const studentId = params.get('student_id') ?? '';
   const [drawerId, setDrawerId] = useState<string | null>(null);
+  const [view, setView] = useListView('/finance/invoices');
   const query = useApiQuery<ListResponse<Invoice>>(
     ['invoices', status, studentId],
     '/api/v1/finance/invoices',
     { status: status || undefined, student_id: studentId || undefined, page_size: '20' },
   );
   const drawerQuery = useApiQuery<Invoice>(['invoice', drawerId ?? undefined], `/api/v1/finance/invoices/${drawerId ?? ''}`, {}, drawerId !== null);
+  const invoices = query.data?.data ?? [];
   return (
     <div>
       <PageHeader title="Invoices" breadcrumb="Finance › Invoices" />
-      <p style={{ color: 'var(--color-textSecondary)' }}>
-        {status ? <>Filtered: status = {status}. </> : null}
-        {studentId ? <>Filtered: one student. </> : null}
-        <Link to="/finance/invoices?status=overdue">Overdue only ›</Link>
-      </p>
+      <GroupCountTabs activeTo="/finance/invoices" />
+      <StatusChipRail endpoint="/api/v1/finance/invoices" param="status" options={['draft', 'issued', 'partially_paid', 'paid', 'overdue', 'void']} />
+      <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-lg)', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
+        <p style={{ color: 'var(--color-textSecondary)', margin: 0 }}>
+          {status ? <>Filtered: status = {status}. </> : null}
+          {studentId ? <>Filtered: one student. </> : null}
+          <Link to="/finance/invoices?status=overdue">Overdue only ›</Link>
+        </p>
+        <ViewToggle view={view} onChange={setView} />
+      </div>
       {query.isPending ? <Skeleton testId="loading-skeleton" lines={6} /> : query.isError ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : (query.data?.data.length ?? 0) === 0 ? (
+      ) : invoices.length === 0 ? (
         <EmptyState title="No invoices match" body="Try clearing the status filter, or check back after the next fee schedule runs." />
+      ) : view === 'grid' ? (
+        <div data-testid="invoices-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--spacing-lg)' }}>
+          {invoices.map((inv) => (
+            <ObjectCard
+              key={inv.id}
+              title={inv.invoice_number}
+              linkSubtitle={`${formatMoney(inv.outstanding_amount, inv.currency)} outstanding · Due ${formatDate(inv.due_date)} · ${inv.status}`}
+              status={
+                <MiniBars
+                  bars={[
+                    {
+                      label: 'Paid',
+                      value: inv.total_amount > 0 ? inv.paid_amount / inv.total_amount : null,
+                      color: inv.status === 'overdue' ? 'var(--color-statusDanger)' : 'var(--color-subjectsScience)',
+                    },
+                  ]}
+                />
+              }
+              onClick={() => setDrawerId(inv.id)}
+              testId="grid-card"
+            />
+          ))}
+        </div>
       ) : (
         <div className="table-scroll" style={panelStyle}>
           <table data-testid="invoices-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -97,7 +129,7 @@ export function InvoicesPage() {
               </tr>
             </thead>
             <tbody>
-              {query.data!.data.map((inv) => (
+              {invoices.map((inv) => (
                 <tr key={inv.id} data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
                   <td style={{ padding: 'var(--spacing-sm)' }}>
                     <button
@@ -155,6 +187,7 @@ export function FeePlansPage() {
     <ListPage<FeePlan>
       title="Fee plans" breadcrumb="Finance › Fee plans" endpoint="/api/v1/finance/fee-plans" queryKey={['fee-plans']}
       detailBase={null} emptyTitle="No fee plans" emptyBody="Create a fee plan from a fee head and schedule; plans appear here once saved." testId="fee-plans-table"
+      gridCard={(p) => ({ title: p.name, subtitle: `${formatMoney(p.amount, p.currency)} · ${p.instalment_count} instalments · ${p.is_active ? 'Active' : 'Inactive'}` })}
       columns={[
         { header: 'Plan', render: (p) => p.name },
         { header: 'Amount', render: (p) => <span className="tnum">{formatMoney(p.amount, p.currency)}</span> },
@@ -171,6 +204,7 @@ export function PaymentsPage() {
       title="Payments" breadcrumb="Finance › Payments" endpoint="/api/v1/finance/payments" queryKey={['payments']}
       detailBase={null} statusOptions={['recorded', 'reconciled', 'reversed']}
       emptyTitle="No payments" emptyBody="Payments recorded against invoices appear here." testId="payments-table"
+      gridCard={(p) => ({ title: `Payment ${p.id.slice(0, 8)}`, subtitle: `${formatMoney(p.amount, p.currency)} · ${p.method} · ${p.status}` })}
       columns={[
         { header: 'Payment', render: (p) => p.id.slice(0, 8) },
         { header: 'Invoice', render: (p) => <Link to={`/finance/invoices/${p.invoice_id}`}>{p.invoice_id.slice(0, 8)}…</Link> },
@@ -189,6 +223,7 @@ export function ConcessionsPage() {
       <ListPage<Concession>
         title="Concessions & Waivers" breadcrumb="Finance › Concessions & Waivers" endpoint="/api/v1/finance/concessions" queryKey={['concessions']}
         detailBase={null} emptyTitle="No concessions" emptyBody="Approved concessions and waivers appear here." testId="concessions-table"
+        gridCard={(c) => ({ title: `Student ${c.student_id.slice(0, 8)}`, subtitle: `${c.type} · ${c.value} (${c.value_type}) · ${c.status}` })}
         columns={[
           { header: 'Student', render: (c) => <Link to={`/students/${c.student_id}`}>{c.student_id.slice(0, 8)}…</Link> },
           { header: 'Type', render: (c) => c.type },
@@ -208,6 +243,7 @@ export function WaiversPage() {
     <ListPage<Waiver>
       title="Waivers" breadcrumb="Finance › Concessions & Waivers › Waivers" endpoint="/api/v1/finance/waivers" queryKey={['waivers']}
       detailBase={null} emptyTitle="No waivers" emptyBody="Waivers requested against invoices appear here." testId="waivers-table"
+      gridCard={(w) => ({ title: `Invoice ${w.invoice_id.slice(0, 8)}`, subtitle: `${formatMoney(w.amount, w.currency)} · ${w.reason} · ${w.status}` })}
       columns={[
         { header: 'Invoice', render: (w) => <Link to={`/finance/invoices/${w.invoice_id}`}>{w.invoice_id.slice(0, 8)}…</Link> },
         { header: 'Amount', render: (w) => <span className="tnum">{formatMoney(w.amount, w.currency)}</span> },
@@ -224,6 +260,7 @@ export function RefundsPage() {
       title="Refunds" breadcrumb="Finance › Refunds" endpoint="/api/v1/finance/refunds" queryKey={['refunds']}
       detailBase={null} statusOptions={['requested', 'approved', 'rejected']}
       emptyTitle="No refunds" emptyBody="Refund requests appear here; requesting one does not move money until it is approved." testId="refunds-table"
+      gridCard={(r) => ({ title: `Invoice ${r.invoice_id.slice(0, 8)}`, subtitle: `${formatMoney(r.amount, r.currency)} · ${r.reason} · ${r.status}` })}
       columns={[
         { header: 'Invoice', render: (r) => <Link to={`/finance/invoices/${r.invoice_id}`}>{r.invoice_id.slice(0, 8)}…</Link> },
         { header: 'Amount', render: (r) => <span className="tnum">{formatMoney(r.amount, r.currency)}</span> },
@@ -243,6 +280,7 @@ export function FinanceReportsPage() {
   return (
     <div>
       <PageHeader title="Finance reports" breadcrumb="Finance › Reports" />
+      <GroupCountTabs activeTo="/finance/reports" />
       <section data-testid="reconciliation" style={panelStyle}>
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Reconciliation</h2>
         {recon.isPending ? <Skeleton lines={3} /> : recon.isError ? <ErrorState error={recon.error} onRetry={() => recon.refetch()} /> : recon.data ? (
@@ -257,10 +295,17 @@ export function FinanceReportsPage() {
         <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Saved reports</h2>
         {reports.isPending ? <Skeleton lines={2} /> : reports.isError ? (
           <ErrorState error={reports.error} onRetry={() => reports.refetch()} />
-        ) : (reports.data?.data.length ?? 0) === 0 ? (
-          <p style={{ color: 'var(--color-textSecondary)' }}>No saved reports yet.</p>
         ) : (
-          <ul>{reports.data!.data.map((r) => <li key={r.id}>{r.name} — {r.status}</li>)}</ul>
+          <MasonryGrid
+            columns={3}
+            testId="reports-grid"
+            emptyTitle="No saved reports yet."
+            emptyBody="Saved reports appear here once a report run finishes."
+          >
+            {(reports.data?.data ?? []).map((r) => (
+              <ObjectCard key={r.id} title={r.name} linkSubtitle={r.status} testId="report-card" />
+            ))}
+          </MasonryGrid>
         )}
       </section>
     </div>

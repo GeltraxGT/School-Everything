@@ -16,6 +16,11 @@ export function StaffPage() {
     <ListPage<StaffMember>
       title="Staff" breadcrumb="People › Staff" endpoint="/api/v1/hr/staff" queryKey={['staff']}
       detailBase={null} emptyTitle="No staff records" emptyBody="Staff records appear here once HR lands." testId="staff-table"
+      gridCard={(s) => ({
+        title: `${s.first_name ?? ''} ${s.last_name ?? ''}`.trim() || s.id,
+        subtitle: `${s.email ?? '—'} · ${s.role ?? '—'}`,
+        avatarName: `${s.first_name ?? ''} ${s.last_name ?? ''}`.trim() || undefined,
+      })}
       columns={[
         { header: 'Name', render: (s) => `${s.first_name ?? ''} ${s.last_name ?? ''}`.trim() || s.id },
         { header: 'Email', render: (s) => s.email ?? '—' },
@@ -30,6 +35,11 @@ export function GuardiansPage() {
     <ListPage<Guardian>
       title="Guardians" breadcrumb="People › Guardians" endpoint="/api/v1/guardians" queryKey={['guardians']}
       detailBase={null} emptyTitle="No guardians" emptyBody="Guardians appear here once they are linked to a student." testId="guardians-table"
+      gridCard={(g) => ({
+        title: `${g.first_name} ${g.last_name}`,
+        subtitle: `${g.email} · ${g.phone}`,
+        avatarName: `${g.first_name} ${g.last_name}`,
+      })}
       columns={[
         { header: 'Guardian', render: (g) => `${g.first_name} ${g.last_name}` },
         { header: 'Email', render: (g) => g.email },
@@ -44,7 +54,13 @@ export function AdmissionsPage() {
     <div>
       <ListPage<Application>
         title="Admissions" breadcrumb="People › Admissions" endpoint="/api/v1/admissions/applications" queryKey={['applications']}
-        detailBase={null} emptyTitle="No applications" emptyBody="Applications appear here once an enquiry converts or a family applies." testId="admissions-table"
+        detailBase={null} statusOptions={['submitted', 'under_review', 'accepted', 'rejected', 'enrolled', 'withdrawn']}
+        emptyTitle="No applications" emptyBody="Applications appear here once an enquiry converts or a family applies." testId="admissions-table"
+        gridCard={(a) => ({
+          title: `${a.applicant_first_name} ${a.applicant_last_name}`,
+          subtitle: `${a.status} · Applied ${a.created_at.slice(0, 10)}`,
+          avatarName: `${a.applicant_first_name} ${a.applicant_last_name}`,
+        })}
         columns={[
           { header: 'Applicant', render: (a) => `${a.applicant_first_name} ${a.applicant_last_name}` },
           { header: 'Status', render: (a) => a.status },
@@ -62,7 +78,13 @@ export function EnquiriesPage() {
   return (
     <ListPage<Enquiry>
       title="Admission enquiries" breadcrumb="People › Admissions › Enquiries" endpoint="/api/v1/admissions/enquiries" queryKey={['enquiries']}
-      detailBase={null} emptyTitle="No enquiries" emptyBody="Enquiries from prospective families appear here." testId="enquiries-table"
+      detailBase={null} statusOptions={['open', 'converted', 'closed']}
+      emptyTitle="No enquiries" emptyBody="Enquiries from prospective families appear here." testId="enquiries-table"
+      gridCard={(e) => ({
+        title: e.enquirer_name,
+        subtitle: `${e.enquirer_phone} · ${e.status}`,
+        avatarName: e.enquirer_name,
+      })}
       columns={[
         { header: 'Enquirer', render: (e) => e.enquirer_name },
         { header: 'Phone', render: (e) => e.enquirer_phone },

@@ -13,6 +13,7 @@ export function AnnouncementsPage() {
     <ListPage<Conversation>
       title="Announcements" breadcrumb="Communication › Announcements" endpoint="/api/v1/communication/conversations" queryKey={['announcements']}
       detailBase="/messages" emptyTitle="No announcements" emptyBody="Announcements to the school appear here." testId="announcements-table"
+      gridCard={(c) => ({ title: c.title ?? c.id.slice(0, 8), subtitle: `${c.member_count} members · ${c.last_message_at?.slice(0, 10) ?? '—'}` })}
       columns={[
         { header: 'Announcement', render: (c) => c.title ?? c.id.slice(0, 8) },
         { header: 'Members', render: (c) => String(c.member_count) },
@@ -27,6 +28,7 @@ export function ConversationsPage() {
     <ListPage<Conversation>
       title="Conversations" breadcrumb="Communication › Conversations" endpoint="/api/v1/communication/conversations" queryKey={['conversations']}
       detailBase="/messages" emptyTitle="No conversations" emptyBody="Your conversations appear here. Start one from a student profile or the announcements list." testId="conversations-table"
+      gridCard={(c) => ({ title: c.title ?? c.id.slice(0, 8), subtitle: `${c.type} · ${c.unread_count} unread · ${c.last_message_preview ?? '—'}` })}
       columns={[
         { header: 'Conversation', render: (c) => c.title ?? c.id.slice(0, 8) },
         { header: 'Type', render: (c) => c.type },
@@ -77,6 +79,7 @@ export function AlertsPage() {
     <ListPage<NotificationItem>
       title="Alerts" breadcrumb="Communication › Alerts" endpoint="/api/v1/notifications/inbox" queryKey={['inbox']}
       detailBase={null} emptyTitle="No notifications" emptyBody="Notifications appear here when something needs your attention." testId="alerts-table"
+      gridCard={(n) => ({ title: n.title, subtitle: `${n.category} · ${n.is_read ? 'Read' : 'Unread'} · ${n.created_at.slice(0, 10)}` })}
       columns={[
         { header: 'Notification', render: (n) => n.title },
         { header: 'Category', render: (n) => n.category },
@@ -126,6 +129,7 @@ export function AuditPage() {
     <ListPage<AuditEvent>
       title="Audit log" breadcrumb="Admin › Audit log" endpoint="/api/v1/audit/events" queryKey={['audit-events']}
       detailBase={null} emptyTitle="No audit events" emptyBody="Audit events appear here as actions happen in the school." testId="audit-table"
+      gridCard={(e) => ({ title: e.action, subtitle: `${e.domain} · ${e.resource_type} ${e.resource_id.slice(0, 8)} · ${e.occurred_at}` })}
       columns={[
         { header: 'When', render: (e) => e.occurred_at },
         { header: 'Action', render: (e) => e.action },
@@ -142,6 +146,7 @@ export function SystemLogsPage() {
     <ListPage<LogEntry>
       title="System logs" breadcrumb="Admin › System logs" endpoint="/api/v1/audit/logs" queryKey={['audit-logs']}
       detailBase={null} emptyTitle="No log entries" emptyBody="Application log entries appear here." testId="logs-table"
+      gridCard={(l) => ({ title: l.message, subtitle: `${l.level} · ${l.correlation_id ?? '—'}` })}
       columns={[
         { header: 'Level', render: (l) => l.level },
         { header: 'Message', render: (l) => l.message },
@@ -191,7 +196,9 @@ export function ExportsPage() {
   return (
     <ListPage<ExportJob>
       title="Exports" breadcrumb="Insights › Exports" endpoint="/api/v1/analytics/exports" queryKey={['exports']}
-      detailBase={null} emptyTitle="No exports" emptyBody="CSV exports you request appear here with a download link once ready." testId="exports-table"
+      detailBase={null} statusOptions={['queued', 'running', 'succeeded', 'failed']}
+      emptyTitle="No exports" emptyBody="CSV exports you request appear here with a download link once ready." testId="exports-table" masonry
+      gridCard={(e) => ({ title: `Export ${e.id.slice(0, 8)}`, subtitle: `${e.status} · ${e.created_at.slice(0, 10)}` })}
       columns={[
         { header: 'Export', render: (e) => e.id.slice(0, 8) },
         { header: 'Status', render: (e) => e.status },

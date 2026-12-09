@@ -63,6 +63,7 @@ export function HostelBuildingsPage() {
     <ListPage<HostelBuilding>
       title="Hostel buildings" breadcrumb="Campus › Hostel › Buildings" endpoint="/api/v1/hostel/buildings" queryKey={['hostel-buildings']}
       detailBase={null} emptyTitle="No hostel buildings" emptyBody="Buildings appear here once the hostel is set up." testId="hostel-buildings-table"
+      gridCard={(b) => ({ title: b.name, subtitle: `${b.building_type} · ${b.status}` })}
       columns={[
         { header: 'Building', render: (b) => b.name },
         { header: 'Type', render: (b) => b.building_type },
@@ -77,6 +78,7 @@ export function TransportPage() {
     <ListPage<TransportRoute>
       title="Transport" breadcrumb="Campus › Transport" endpoint="/api/v1/transport/routes" queryKey={['transport-routes']}
       detailBase={null} emptyTitle="No transport routes" emptyBody="Routes appear here once transport is set up." testId="transport-table"
+      gridCard={(r) => ({ title: r.name, subtitle: `${r.code} · ${r.start_point} → ${r.end_point} · ${r.status}` })}
       columns={[
         { header: 'Route', render: (r) => r.name },
         { header: 'Code', render: (r) => r.code },
@@ -93,7 +95,9 @@ export function LibraryPage() {
     <div>
       <ListPage<LibraryItem>
         title="Library" breadcrumb="Campus › Library" endpoint="/api/v1/library/catalogue" queryKey={['library-catalogue']}
-        detailBase={null} emptyTitle="No catalogue items" emptyBody="Catalogue items appear here once the library is catalogued." testId="library-table"
+        detailBase={null} statusOptions={['active', 'archived']}
+        emptyTitle="No catalogue items" emptyBody="Catalogue items appear here once the library is catalogued." testId="library-table"
+        gridCard={(i) => ({ title: i.title, subtitle: i.author ?? '—' })}
         columns={[
           { header: 'Title', render: (i) => i.title },
           { header: 'Author', render: (i) => i.author ?? '—' },
@@ -111,6 +115,7 @@ export function LibraryLoansPage() {
     <ListPage<LibraryLoan>
       title="Library loans" breadcrumb="Campus › Library › Loans" endpoint="/api/v1/library/loans" queryKey={['library-loans']}
       detailBase={null} emptyTitle="No loans" emptyBody="Issued books appear here." testId="library-loans-table"
+      gridCard={(l) => ({ title: `Student ${l.student_id.slice(0, 8)}`, subtitle: `${l.status} · Due ${l.due_at.slice(0, 10)}` })}
       columns={[
         { header: 'Student', render: (l) => <Link to={`/students/${l.student_id}`}>{l.student_id.slice(0, 8)}…</Link> },
         { header: 'Status', render: (l) => l.status },
@@ -125,6 +130,7 @@ export function LibraryOverduePage() {
     <ListPage<LibraryLoan>
       title="Overdue library loans" breadcrumb="Campus › Library › Overdue" endpoint="/api/v1/library/overdue" queryKey={['library-overdue']}
       detailBase={null} emptyTitle="Nothing overdue" emptyBody="No loans are overdue right now." testId="library-overdue-table"
+      gridCard={(l) => ({ title: `Student ${l.student_id.slice(0, 8)}`, subtitle: `${l.status} · Due ${l.due_at.slice(0, 10)}` })}
       columns={[
         { header: 'Student', render: (l) => <Link to={`/students/${l.student_id}`}>{l.student_id.slice(0, 8)}…</Link> },
         { header: 'Status', render: (l) => l.status },
@@ -139,6 +145,7 @@ export function FacilitiesPage() {
     <ListPage<Facility>
       title="Facilities" breadcrumb="Campus › Facilities" endpoint="/api/v1/facilities" queryKey={['facilities']}
       detailBase={null} emptyTitle="No facilities" emptyBody="Facilities appear here once they are registered." testId="facilities-table"
+      gridCard={(f) => ({ title: f.name, subtitle: `${f.facility_type} · Capacity ${f.capacity} · ${f.status}` })}
       columns={[
         { header: 'Facility', render: (f) => f.name },
         { header: 'Type', render: (f) => f.facility_type },
