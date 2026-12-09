@@ -10,6 +10,7 @@ import 'package:school_platform/features/academics/fees_page.dart';
 import 'package:school_platform/features/academics/timetable_page.dart';
 import 'package:school_platform/features/campus/incidents_page.dart';
 import 'package:school_platform/features/campus/out_pass_page.dart';
+import 'package:school_platform/features/flows/leave_page.dart';
 import 'package:school_platform/features/notifications/inbox_page.dart';
 import 'package:school_platform/features/settings/profile_page.dart';
 import 'package:school_platform/features/staff/attendance_marking_page.dart';
@@ -154,7 +155,7 @@ void main() {
       expect(currentLocation(router).split('?').first, '/fees');
     });
 
-    testWidgets('an unbuilt + action says so instead of going nowhere', (
+    testWidgets('the + Apply leave action opens the real leave flow', (
       tester,
     ) async {
       final router = await routerFor(['parent']);
@@ -165,8 +166,20 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Apply leave'));
       await tester.pumpAndSettle();
-      expect(find.text('Apply leave is not built yet.'), findsOneWidget);
-      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.byType(LeavePage), findsOneWidget);
+      expect(
+        find.textContaining('Pick your child, the dates'),
+        findsOneWidget,
+      );
+      // A push over the shell does not move currentLocation (the
+      // helper reads the shell branch URI), so assert on the
+      // match list: /leave/apply is on top of /home.
+      expect(
+        router.routerDelegate.currentConfiguration.matches
+            .map((m) => m.matchedLocation)
+            .toList(),
+        contains('/leave/apply'),
+      );
     });
 
     testWidgets('the teacher + sheet has Mark attendance and Post notice', (

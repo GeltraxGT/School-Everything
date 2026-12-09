@@ -34,6 +34,11 @@ import '../../features/campus/rooms_page.dart';
 import '../../features/campus/route_detail_page.dart';
 import '../../features/campus/transport_page.dart';
 import '../../features/campus/trip_detail_page.dart';
+import '../../features/flows/admission_page.dart';
+import '../../features/flows/leave_page.dart';
+import '../../features/flows/link_child_page.dart';
+import '../../features/flows/onboarding_page.dart';
+import '../../features/flows/out_pass_request_page.dart';
 import '../../features/chat/conversations_page.dart';
 import '../../features/chat/message_thread_page.dart';
 import '../../features/finance/analytics_dashboard_page.dart';
@@ -262,6 +267,35 @@ GoRouter buildAppRouter(
       GoRoute(
         path: '/upload-document',
         builder: (context, state) => const UploadDocumentPage(),
+      ),
+      // Stepper flows (CHANGES.md §3.2, ref 2). Top-level routes
+      // outside the shell, like /upload-document: they are reached
+      // from quick actions and empty states, not tabs.
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => OnboardingPage(
+          apiClient: deps.apiClient,
+          auth: deps.auth,
+        ),
+      ),
+      GoRoute(
+        path: '/link-child',
+        builder: (context, state) =>
+            LinkChildPage(apiClient: deps.apiClient),
+      ),
+      GoRoute(
+        path: '/admissions/new',
+        builder: (context, state) =>
+            AdmissionPage(apiClient: deps.apiClient),
+      ),
+      GoRoute(
+        path: '/out-pass/new',
+        builder: (context, state) =>
+            OutPassRequestPage(apiClient: deps.apiClient),
+      ),
+      GoRoute(
+        path: '/leave/apply',
+        builder: (context, state) => LeavePage(apiClient: deps.apiClient),
       ),
       GoRoute(
         path: '/campus',

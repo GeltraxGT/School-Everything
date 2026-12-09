@@ -1,3 +1,6 @@
+import 'package:uuid/uuid.dart';
+
+import '../../core/models/campus_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 
@@ -299,6 +302,47 @@ class AcademicRepository {
         'decision': decision,
         'notes': ?notes,
       },
+    );
+    final body = response.body;
+    if (body is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected application response');
+    }
+    return AdmissionApplication.fromJson(body);
+  }
+
+  /// Academic years (`GET /api/v1/institution/academic-years`).
+  /// The server gates this list on `institution.profile.read`;
+  /// a parent's call 403s, and the admission flow falls back to
+  /// the years on the caller's linked children instead.
+  Future<List<AcademicYear>> fetchAcademicYears() async {
+    final response = await _api.get(
+      '/api/v1/institution/academic-years',
+      query: {'page': '1', 'page_size': '50'},
+    );
+    return _list(response.body, AcademicYear.fromJson);
+  }
+
+  /// Submits an admission application (`POST
+  /// /api/v1/admissions/applications`). The caller must hold
+  /// `admissions.application.create` (the parent preset does);
+  /// the idempotency key makes a retried tap safe.
+  Future<AdmissionApplication> createApplication({
+    required String firstName,
+    required String lastName,
+    required String dateOfBirth,
+    required String structureId,
+    required String academicYearId,
+  }) async {
+    final response = await _api.post(
+      '/api/v1/admissions/applications',
+      jsonBody: {
+        'applicant_first_name': firstName,
+        'applicant_last_name': lastName,
+        'date_of_birth': dateOfBirth,
+        'applying_for_structure_id': structureId,
+        'academic_year_id': academicYearId,
+      },
+      idempotencyKey: const Uuid().v4(),
     );
     final body = response.body;
     if (body is! Map<String, dynamic>) {

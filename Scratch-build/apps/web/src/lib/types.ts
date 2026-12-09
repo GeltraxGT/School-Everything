@@ -134,6 +134,31 @@ export interface Student {
   user_id: string;
 }
 
+export interface FeeHead {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  description: string;
+  is_active: boolean;
+}
+
+export interface AcademicYear {
+  id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  status: string;
+}
+
+export interface AcademicStructure {
+  id: string;
+  name: string;
+  kind: string;
+  code: string | null;
+  academic_year_id: string | null;
+}
+
 export interface FeePlan {
   id: string;
   name: string;

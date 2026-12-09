@@ -17,5 +17,6 @@ export 'object_card.dart';
 export 'preview_with_sheet.dart';
 export 'round_icon_button.dart';
 export 'settings_row.dart';
+export 'stepper_flow_scaffold.dart';
 export 'tint_scaffold.dart';
 export 'vertical_stepper.dart';

@@ -1451,3 +1451,43 @@ class AdmissionApplication {
 
   bool get isDecidable => status == 'submitted' || status == 'under_review';
 }
+
+/// A guardian record (`GET /api/v1/guardians`). The link-child
+/// flow shows the caller's own record; the server scopes the list
+/// to the guardians the caller may see.
+class GuardianRecord {
+  const GuardianRecord({
+    required this.id,
+    required this.firstName,
+    required this.lastName,
+    this.email,
+    this.phone,
+    this.userId,
+  });
+
+  factory GuardianRecord.fromJson(Map<String, dynamic> json) {
+    return GuardianRecord(
+      id: _string(json, 'id'),
+      firstName: json['first_name'] is String
+          ? json['first_name'] as String
+          : '',
+      lastName: json['last_name'] is String
+          ? json['last_name'] as String
+          : '',
+      email: json['email'] is String ? json['email'] as String : null,
+      phone: json['phone'] is String ? json['phone'] as String : null,
+      userId: json['user_id'] is String
+          ? json['user_id'] as String
+          : null,
+    );
+  }
+
+  final String id;
+  final String firstName;
+  final String lastName;
+  final String? email;
+  final String? phone;
+  final String? userId;
+
+  String get displayName => '$firstName $lastName'.trim();
+}

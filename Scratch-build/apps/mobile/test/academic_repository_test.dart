@@ -347,4 +347,71 @@ void main() {
       expect(approved.isModerated, isFalse);
     });
   });
+
+  group('AcademicRepository admission create', () {
+    test('fetchAcademicYears parses the year list', () async {
+      final api = apiWith([
+        jsonResponse(
+          pageOf([
+            {
+              'id': 'year-1',
+              'name': '2026-27',
+              'starts_on': '2026-04-01',
+              'ends_on': '2027-03-31',
+              'status': 'active',
+              'created_at': '2026-12-01T00:00:00Z',
+            },
+          ]),
+          200,
+        ),
+      ]);
+      final years = await AcademicRepository(apiClient: api)
+          .fetchAcademicYears();
+      expect(years, hasLength(1));
+      expect(years.first.name, '2026-27');
+      expect(years.first.startsOn, '2026-04-01');
+    });
+
+    test('createApplication posts the application body', () async {
+      final fake = FakeHttpClient([
+        jsonResponse(
+          {
+            'id': 'app-1',
+            'applicant_first_name': 'Asha',
+            'applicant_last_name': 'Smoke',
+            'applying_for_structure_id': 'struct-g8',
+            'academic_year_id': 'year-1',
+            'date_of_birth': '2020-06-15',
+            'status': 'submitted',
+            'created_at': '2026-12-09T00:00:00Z',
+            'updated_at': '2026-12-09T00:00:00Z',
+          },
+          200,
+        ),
+      ]);
+      final api = ApiClient(
+        baseUrl: Uri.parse('http://localhost:8080'),
+        httpClient: fake,
+        maxAttempts: 1,
+      );
+      api.csrfToken = 'csrf-1';
+      final created = await AcademicRepository(apiClient: api)
+          .createApplication(
+        firstName: 'Asha',
+        lastName: 'Smoke',
+        dateOfBirth: '2020-06-15',
+        structureId: 'struct-g8',
+        academicYearId: 'year-1',
+      );
+      expect(created.status, 'submitted');
+      expect(created.applicantName, 'Asha Smoke');
+      final sentBody = jsonDecode(fake.requestBodies.first!)
+          as Map<String, dynamic>;
+      expect(sentBody['applicant_first_name'], 'Asha');
+      expect(sentBody['applying_for_structure_id'], 'struct-g8');
+      expect(sentBody['academic_year_id'], 'year-1');
+      expect(sentBody['date_of_birth'], '2020-06-15');
+      expect(fake.requests.first.headers['Idempotency-Key'], isNotEmpty);
+    });
+  });
 }

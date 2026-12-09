@@ -16,6 +16,7 @@ export { FloatingPillNav } from './FloatingPillNav';
 export { GlassPillNav } from './GlassPillNav';
 export type { GlassPillNavItem } from './GlassPillNav';
 export { VerticalStepper } from './VerticalStepper';
+export { WizardSheet } from './WizardSheet';
 export { PreviewWithSheet } from './PreviewWithSheet';
 export { ActionDock } from './ActionDock';
 export { SettingsRow } from './SettingsRow';

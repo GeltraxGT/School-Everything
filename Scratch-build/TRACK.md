@@ -268,6 +268,53 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~21:16 IST: U10 STEPPERS LANDED + VERIFIED.
+  Worker commit `a636652` (30 files, +4092/-17, rebased onto
+  main `bc48053` first — clean, re-verified after rebase):
+  mobile stepper flows on a shared StepperFlowScaffold +
+  VerticalStepper — onboarding (/onboarding: account →
+  school → linked children → alerts), link-child
+  (/link-child), admission (/admissions/new: applicant →
+  applying-for → review → real POST with idempotency key),
+  out-pass (/out-pass/new, also from "+" on the list),
+  apply leave (/leave/apply), post notice (validated
+  bottom-sheet form); all quick actions now open real
+  screens/sheets, notBuiltYet helper removed; web
+  WizardSheet (centred sheet + vertical stepper) — Admit
+  student (/people/admissions/new) + Create fee plan
+  (/finance/fee-plans/new), both guarded in SUBPAGE_PERMS
+  and mapped from Shell "+ New"; NAV_MAP.md updated with
+  all 7 new routes. Coordinator verified: flutter analyze
+  clean, flutter test 476/4 (465/4 + 11 new), web build
+  green, wizards.spec 4/4 + theme-override 5/5 = 9/9.
+  Real bug fixed by the worker: ScreenStates.loading is a
+  ListView rendered inside a SingleChildScrollView threw
+  "vertical viewport given unbounded height" on first
+  paint of out-pass/leave/link-child — scrollStepBody
+  added to the scaffold. Deliberately submit-less (no
+  endpoint / no permission): leave submit (no leave
+  endpoint server-side — validates/reviews/copies a
+  summary), post notice submit (teacher preset lacks
+  communication.conversation.manage), link-child submit
+  (needs students.record.manage + lookup by admission
+  number); admission lists for parents (no structure /
+  profile read in the parent preset — child-derived grade
+  fallback, but a parent with no linked children cannot
+  pick a grade). FINDING for a later auth fix (out of
+  scope here): the web CSRF token lives only in JS
+  memory — a full page reload after login drops it, so a
+  wizard POST 403s (identity.csrf_invalid, proven from
+  the trace) until a 401 triggers a refresh; the spec
+  navigates client-side only, as a user does. Cleanup
+  DONE by the worker: deleted its 2 synthetic admissions
+  (CurlFirst/WizardLast) + the Wizard fee plan from
+  scratch_web; verified via API afterwards: applications
+  0, fee-plans 0, backend still ready. Process note: the
+  worker's first Playwright run hit the stale U9 vite on
+  :5173 (reuseExistingServer) and tested stale code; it
+  used :5174 after that — and once killed the U9 vite
+  with a pkill matching its own shell (self-healed, U9
+  restarted its own vite; PG18 backend never touched).
 - 2026-12-09 ~20:47 IST: U9 WEB LISTS LANDED + VERIFIED
   (PG18 full suite green). Worker commit `4ed7d44` (9 files,
   +1110/-171, rebased onto main `94a36c1` first): ListChrome

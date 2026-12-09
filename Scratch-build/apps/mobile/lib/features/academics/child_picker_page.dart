@@ -74,6 +74,8 @@ class _ChildPickerPageState extends State<ChildPickerPage> {
                       title: 'No children linked',
                       body:
                           'No student record is visible to this account yet. Ask your institution to link a student to this account.',
+                      actionLabel: 'Get set up',
+                      onAction: () => context.push('/onboarding'),
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.all(16),

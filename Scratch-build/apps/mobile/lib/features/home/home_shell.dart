@@ -12,6 +12,7 @@ import '../../core/navigation/navigation_scope.dart';
 import '../../core/network/connectivity_monitor.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/ui/floating_pill_nav.dart';
+import '../../features/flows/post_notice_sheet.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
@@ -193,8 +194,7 @@ class _HomeShellState extends State<HomeShell> {
 }
 
 /// One entry in the role quick-action sheet: its label, icon, and
-/// what a tap does. Actions whose screen does not exist yet close
-/// the sheet and say so, instead of navigating nowhere.
+/// what a tap does. Every action opens a real screen or sheet.
 typedef _QuickAction = ({
   String label,
   IconData icon,
@@ -204,18 +204,18 @@ typedef _QuickAction = ({
 List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
   void go(String location) => context.go(location);
   void push(String location) => unawaited(context.push(location));
-  void notBuiltYet(String label) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$label is not built yet.')),
-    );
-  }
 
   return switch (role) {
     AppRole.family => [
       (
         label: 'Apply leave',
         icon: Icons.event_busy_outlined,
-        onTap: () => notBuiltYet('Apply leave'),
+        onTap: () => push('/leave/apply'),
+      ),
+      (
+        label: 'Request out-pass',
+        icon: Icons.directions_walk_outlined,
+        onTap: () => push('/out-pass/new'),
       ),
       (
         label: 'Upload document',
@@ -237,7 +237,7 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
       (
         label: 'Post notice',
         icon: Icons.campaign_outlined,
-        onTap: () => notBuiltYet('Post notice'),
+        onTap: () => unawaited(showPostNoticeSheet(context)),
       ),
     ],
     AppRole.warden => [
@@ -269,7 +269,7 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
 
 /// The `+` quick-action sheet (CHANGES.md §3.1): the role's
 /// actions from [_quickActionsFor]. A tap closes the sheet first,
-/// then navigates or reports the action as not built yet.
+/// then navigates to the action's screen.
 Future<void> _showQuickActionSheet(BuildContext context, AppRole role) {
   final colors = schoolColorsOf(context);
   final actions = _quickActionsFor(context, role);

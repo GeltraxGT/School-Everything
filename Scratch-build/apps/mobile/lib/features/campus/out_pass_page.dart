@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
@@ -90,7 +91,16 @@ class _OutPassPageState extends State<OutPassPage> {
         ? _passes
         : _passes.where((p) => p.status == _filter).toList(growable: false);
     return Scaffold(
-      appBar: AppBar(title: const Text('Out-passes')),
+      appBar: AppBar(
+        title: const Text('Out-passes'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: 'Request out-pass',
+            onPressed: () => context.push('/out-pass/new'),
+          ),
+        ],
+      ),
       body: _loading
           ? ScreenStates.loading()
           : _error != null

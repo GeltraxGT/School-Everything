@@ -19,6 +19,7 @@ import {
 } from './pages/Finance';
 import { AssessmentsPage, AttendancePage, ClassesPage, ResultsPage, TimetablePage } from './pages/Academics';
 import { AdmissionsPage, EnquiriesPage, GuardiansPage, InstitutionSettingsPage, RolesPage, StaffPage } from './pages/People';
+import { AdmitStudentWizard, CreateFeePlanWizard } from './pages/Wizards';
 import { FacilitiesPage, HostelBuildingsPage, HostelPage, LibraryLoansPage, LibraryOverduePage, LibraryPage, TransportPage } from './pages/Campus';
 import {
   AlertsPage,
@@ -133,6 +134,7 @@ export default function App() {
         <Route path="/people/staff" element={<RequireDomain path="/people/staff"><StaffPage /></RequireDomain>} />
         <Route path="/people/guardians" element={<RequireDomain path="/people/guardians"><GuardiansPage /></RequireDomain>} />
         <Route path="/people/admissions" element={<RequireDomain path="/people/admissions"><AdmissionsPage /></RequireDomain>} />
+        <Route path="/people/admissions/new" element={<RequireDomain path="/people/admissions/new"><AdmitStudentWizard /></RequireDomain>} />
         <Route path="/people/admissions/enquiries" element={<RequireDomain path="/people/admissions/enquiries"><EnquiriesPage /></RequireDomain>} />
         <Route path="/academics/classes" element={<RequireDomain path="/academics/classes"><ClassesPage /></RequireDomain>} />
         <Route path="/academics/timetable" element={<RequireDomain path="/academics/timetable"><TimetablePage /></RequireDomain>} />
@@ -140,6 +142,7 @@ export default function App() {
         <Route path="/academics/assessments" element={<RequireDomain path="/academics/assessments"><AssessmentsPage /></RequireDomain>} />
         <Route path="/academics/results" element={<RequireDomain path="/academics/results"><ResultsPage /></RequireDomain>} />
         <Route path="/finance/fee-plans" element={<RequireDomain path="/finance/fee-plans"><FeePlansPage /></RequireDomain>} />
+        <Route path="/finance/fee-plans/new" element={<RequireDomain path="/finance/fee-plans/new"><CreateFeePlanWizard /></RequireDomain>} />
         <Route path="/finance/invoices" element={<RequireDomain path="/finance/invoices"><InvoicesPage /></RequireDomain>} />
         <Route path="/finance/invoices/:id" element={<RequireDomain path="/finance/invoices/:id"><InvoiceDetailPage /></RequireDomain>} />
         <Route path="/finance/payments" element={<RequireDomain path="/finance/payments"><PaymentsPage /></RequireDomain>} />

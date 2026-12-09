@@ -104,6 +104,8 @@ const SUBPAGE_PERMS: Record<string, string[]> = {
   '/finance/invoices/:id': ['finance.invoice.read'],
   '/finance/waivers': ['finance.concession.read'],
   '/people/admissions/enquiries': ['admissions.application.review', 'students.record.manage'],
+  '/people/admissions/new': ['admissions.application.create'],
+  '/finance/fee-plans/new': ['finance.fee.configure'],
   '/campus/hostel/buildings': ['hostel.structure.read'],
   '/campus/library/loans': ['library.circulation.read'],
   '/campus/library/overdue': ['library.circulation.read', 'library.fine.read'],

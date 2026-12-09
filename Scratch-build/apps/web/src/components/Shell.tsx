@@ -164,11 +164,14 @@ function destinationForScope(scope: string, query: string): string {
   }
 }
 
-// Context-aware "+ New". No create routes exist yet, so the pill
-// deep-links to the intake or list page for the current domain:
-// admissions is the intake for a new student, the invoices list
+// Context-aware "+ New". Where a create wizard exists, the pill
+// opens it: the fee-plan wizard on fee plans, the admit-student
+// wizard on admissions. Otherwise the pill deep-links to the
+// intake or list page for the current domain: the invoices list
 // for a new invoice, announcements for a new notice.
 function newActionForPath(pathname: string): { label: string; to: string } {
+  if (pathname.startsWith('/finance/fee-plans')) return { label: 'New fee plan', to: '/finance/fee-plans/new' };
+  if (pathname.startsWith('/people/admissions')) return { label: 'New student', to: '/people/admissions/new' };
   if (pathname.startsWith('/finance')) return { label: 'New invoice', to: '/finance/invoices' };
   if (pathname.startsWith('/communication') || pathname.startsWith('/messages')) return { label: 'New notice', to: '/communication/announcements' };
   return { label: 'New student', to: '/people/admissions' };

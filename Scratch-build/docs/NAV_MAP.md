@@ -55,6 +55,11 @@ redirect.
 | `/me/campus` | mobile | Campus services (inside Me) | all shells | Me link |
 | `/me/analytics` | mobile | Analytics dashboard | all shells (server enforces `analytics.dashboard.read`) | Me link |
 | `/upload-document` | mobile | Upload document (capture review) | family shell | quick-action sheet (+) |
+| `/onboarding` | mobile | Get set up (4-step: account, school, children, alerts) | all shells | empty state in child picker ("Get set up"), deep link |
+| `/link-child` | mobile | Link a child (guardian record, child details, review; copies the request — no self-link endpoint) | family shell | onboarding step 3, deep link |
+| `/leave/apply` | mobile | Apply leave (child, dates, reason, review; copies a summary — no leave endpoint) | family shell | quick-action sheet (+) |
+| `/admissions/new` | mobile | Apply for admission (applicant, applying for, review; real submit) | family shell | onboarding step 3, deep link |
+| `/out-pass/new` | mobile | Request out-pass (child, leave & return, reason, review; real submit) | family shell | quick-action sheet (+), "+" on the out-pass list |
 
 ## People
 
@@ -65,6 +70,7 @@ redirect.
 | `/people/staff` | web | Staff (HR stub; endpoint unregistered, gap 6) | `hr.staff.manage`: hr_staff_administrator, admin* | SideNav |
 | `/people/guardians` | web | Guardians | `students.record.read` / `manage`: as `/students` | SideNav, link |
 | `/people/admissions` | web | Admissions applications | `admissions.application.review` / `students.record.manage`: preset-admin, academic coordinator | SideNav, KPI (Open approvals) |
+| `/people/admissions/new` | web | Admit student wizard (centred sheet, vertical stepper: applicant, applying for, review) | `admissions.application.create`: parent, preset-admin, academic coordinator | Shell "+ New" on Admissions, deep link |
 | `/people/admissions/enquiries` | web | Admission enquiries | as `/people/admissions` | link from Admissions |
 
 ## Academics
@@ -88,6 +94,7 @@ redirect.
 | Route | Surface | Screen | Roles allowed | Entry points |
 |---|---|---|---|---|
 | `/finance/fee-plans` | web | Fee plans | `finance.fee.read`: accountant, preset-admin, auditor | SideNav |
+| `/finance/fee-plans/new` | web | Create fee plan wizard (centred sheet, vertical stepper: plan, fee head & year, review) | `finance.fee.configure`: accountant | Shell "+ New" on Fee plans, deep link |
 | `/finance/invoices` | web | Invoices list (`?status=`, `?student_id=`) | `finance.invoice.read`: accountant, parent (preset-admin refused, gap 2) | SideNav, KPI (Fee collected, Outstanding, Overdue accounts, Fees), link from student profile |
 | `/finance/invoices/:id` | web | Invoice detail (full page; same content as the drawer) | `finance.invoice.read`: as `/finance/invoices` | link from drawer ("Open as a full page"), link from student profile / payments / waivers / refunds, deep link |
 | `/finance/payments` | web | Payments | `finance.payment.read`: accountant, parent, preset-admin | SideNav, KPI (Collected) |
