@@ -313,6 +313,15 @@ GoRouter buildAppRouter(
             StatefulShellBranch(
               routes: [_branchRoute(tab, deps, effectiveRole)],
             ),
+          // Me is not a pill item (CHANGES.md §3.1): it opens
+          // from the top-right avatar. It stays a shell branch
+          // so `/me`, `/me/campus`, and `/me/analytics` keep
+          // their own back stack and the shell's detail handling.
+          // The pill never renders while this branch is active:
+          // HomeShell short-circuits on isDetailWithOwnScaffold.
+          StatefulShellBranch(
+            routes: [_branchRoute(meTab, deps, effectiveRole)],
+          ),
         ],
       ),
     ],

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import '../ui/initials_avatar.dart';
+import '../ui/round_icon_button.dart';
 
 /// Top bar for a Home screen: a title, an optional subtitle, and
 /// trailing actions. States: default, with actions, with a back
@@ -55,6 +57,58 @@ class TopBar extends StatelessWidget implements PreferredSizeWidget {
         ],
       ),
       actions: actions,
+    );
+  }
+}
+
+/// Top-right shell controls (CHANGES.md §3.1, ref 1): the `+`
+/// quick-action button, the bell that opens the Alerts inbox, and
+/// the initials avatar that opens Me, in that order. The shell
+/// drops this into its AppBar actions, after the child and role
+/// switchers. Each control owns only its entry point: the avatar
+/// goes to `/me`, the bell opens the alerts sheet, and `+` opens
+/// the role quick-action sheet. The sheets themselves live with
+/// the shell.
+class ShellTopBarActions extends StatelessWidget {
+  const ShellTopBarActions({
+    super.key,
+    required this.displayName,
+    required this.onQuickAction,
+    required this.onAlerts,
+    required this.onAvatar,
+  });
+
+  final String displayName;
+  final VoidCallback onQuickAction;
+  final VoidCallback onAlerts;
+  final VoidCallback onAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        RoundIconButton(
+          icon: Icons.add,
+          tooltip: 'Quick actions',
+          semanticsLabel: 'Quick actions',
+          onPressed: onQuickAction,
+        ),
+        const SizedBox(width: SchoolSpacing.sm),
+        RoundIconButton(
+          icon: Icons.notifications_outlined,
+          tooltip: 'Alerts',
+          semanticsLabel: 'Alerts',
+          onPressed: onAlerts,
+        ),
+        const SizedBox(width: SchoolSpacing.sm),
+        InitialsAvatar(
+          name: displayName,
+          semanticsLabel: 'Me',
+          onTap: onAvatar,
+        ),
+        const SizedBox(width: SchoolSpacing.sm),
+      ],
     );
   }
 }

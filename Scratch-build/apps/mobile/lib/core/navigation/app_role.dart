@@ -16,9 +16,10 @@ enum AppRole {
   driver,
 }
 
-/// The tabs one role gets. At most five, per brief section 4.2.
+/// The tabs one role gets. Four per role, per CHANGES.md §3.1.
 /// Campus (Library, Transport, Hostel, Facilities) is never a tab:
-/// it lives under Home tiles and Me > Campus services.
+/// it lives under Home tiles and Me > Campus services. Me is never
+/// a tab either: it opens from the top-right initials avatar.
 enum AppTab {
   home,
   learning,
@@ -62,19 +63,27 @@ const _messagesTab = ShellTab(
   icon: Icons.chat_bubble_outlined,
   rootPath: '/messages',
 );
-const _meTab = ShellTab(
+
+/// Me is not a tab (CHANGES.md §3.1): it stays a shell branch so
+/// `/me` keeps its own back stack, but it opens from the top-right
+/// initials avatar, never from the pill.
+const ShellTab meTab = ShellTab(
   tab: AppTab.me,
   label: 'Me',
   icon: Icons.person_outlined,
   rootPath: '/me',
 );
 
-/// The bottom tabs for a role, from the section 4.2 table.
+/// The bottom tabs for a role, from the CHANGES.md §3.1 table.
+/// Four per role; Me is not a tab for any role.
 ///
-/// Parent/Student: Home, Learning, Fees, Messages, Me.
-/// Teacher: Home, Classes, Approvals, Messages, Me.
-/// Warden: Home, Hostel, Approvals, Messages, Me.
-/// Transport/Driver: Home, Routes, Incidents, Messages, Me.
+/// Family: Home, Learning, Pay, Messages.
+/// Teacher: Home, Classes, Approvals, Messages.
+/// Warden: Home, Hostel, Approvals, Messages.
+/// Driver: Home, Route, Incidents, Messages.
+///
+/// The Pay tab keeps the `/fees` route path: only its pill label
+/// changes, so no route or deep link moves.
 List<ShellTab> tabsForRole(AppRole role) {
   return switch (role) {
     AppRole.family => const [
@@ -87,12 +96,11 @@ List<ShellTab> tabsForRole(AppRole role) {
       ),
       ShellTab(
         tab: AppTab.fees,
-        label: 'Fees',
+        label: 'Pay',
         icon: Icons.receipt_long_outlined,
         rootPath: '/fees',
       ),
       _messagesTab,
-      _meTab,
     ],
     AppRole.teacher => const [
       _homeTab,
@@ -109,7 +117,6 @@ List<ShellTab> tabsForRole(AppRole role) {
         rootPath: '/approvals',
       ),
       _messagesTab,
-      _meTab,
     ],
     AppRole.warden => const [
       _homeTab,
@@ -126,13 +133,12 @@ List<ShellTab> tabsForRole(AppRole role) {
         rootPath: '/approvals',
       ),
       _messagesTab,
-      _meTab,
     ],
     AppRole.driver => const [
       _homeTab,
       ShellTab(
         tab: AppTab.routes,
-        label: 'Routes',
+        label: 'Route',
         icon: Icons.directions_bus_outlined,
         rootPath: '/routes',
       ),
@@ -143,7 +149,6 @@ List<ShellTab> tabsForRole(AppRole role) {
         rootPath: '/incidents',
       ),
       _messagesTab,
-      _meTab,
     ],
   };
 }

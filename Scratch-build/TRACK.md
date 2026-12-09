@@ -268,6 +268,23 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~15:53 IST: U5 MOBILE NAV LANDED + VERIFIED.
+  Worker commit `1f970ab` (8 files, +632): FloatingPillNav
+  replaces the 5-tab bar — family Home · Learning · Pay ·
+  Messages, teacher Home · Classes · Approvals · Messages,
+  warden Home · Hostel · Approvals · Messages, driver Home ·
+  Route · Incidents · Messages; Me → top-right InitialsAvatar;
+  bell → Alerts sheet; + → role quick-action sheet; /me
+  stays a route from the avatar; StatefulShellRoute kept,
+  extendBody + 24px bottom inset. Coordinator verified:
+  flutter analyze clean, flutter test 445/4 (baseline 433/4
+  + 12 new), no BottomNavigationBar, no serif in the touched
+  files. NOTE: the U5 worker's full completion report was
+  truncated in delivery (only the preview arrived); the
+  Learning-renders-for-a-parent verification (§3.3 fix 3)
+  was assigned to U7 to re-prove explicitly rather than
+  assumed. This TRACK entry is committed + pushed with the
+  U5 landing (remote main to verify after this push).
 - 2026-12-09 ~15:47 IST: U1c TAILWIND-THEME FIX LANDED +
   VERIFIED. Worker commit `314c66a` (4 files): generate.py
   no longer emits --color-* (or --background-image-hero)

@@ -94,31 +94,31 @@ Future<GoRouter> gateRouter(ThemeModeController controller) async {
 /// records them PARTIAL or OPEN with the evidence, never as PASS.
 
 void main() {
-  group('gate 9.3: at most five tabs per role', () {
-    test('every role gets five or fewer tabs, Home first', () {
+  group('gate 9.3: four tabs per role (CHANGES.md §3.1)', () {
+    test('every role gets exactly four tabs, Home first', () {
       for (final role in AppRole.values) {
         final tabs = tabsForRole(role);
-        expect(tabs.length, lessThanOrEqualTo(5), reason: '$role');
+        expect(tabs.length, 4, reason: '$role');
         expect(tabs.first.label, 'Home', reason: '$role');
       }
     });
 
-    test('the tab sets match the brief section 4.2 table', () {
+    test('the tab sets match the CHANGES.md §3.1 table', () {
       expect(
         tabsForRole(AppRole.family).map((t) => t.label),
-        ['Home', 'Learning', 'Fees', 'Messages', 'Me'],
+        ['Home', 'Learning', 'Pay', 'Messages'],
       );
       expect(
         tabsForRole(AppRole.teacher).map((t) => t.label),
-        ['Home', 'Classes', 'Approvals', 'Messages', 'Me'],
+        ['Home', 'Classes', 'Approvals', 'Messages'],
       );
       expect(
         tabsForRole(AppRole.warden).map((t) => t.label),
-        ['Home', 'Hostel', 'Approvals', 'Messages', 'Me'],
+        ['Home', 'Hostel', 'Approvals', 'Messages'],
       );
       expect(
         tabsForRole(AppRole.driver).map((t) => t.label),
-        ['Home', 'Routes', 'Incidents', 'Messages', 'Me'],
+        ['Home', 'Route', 'Incidents', 'Messages'],
       );
     });
   });
@@ -284,7 +284,7 @@ void main() {
       expect(currentLocation(router).split('?').first, '/learning/results');
     });
 
-    testWidgets('invoice opened from the Fees tab pops to the Fees list', (
+    testWidgets('invoice opened from the Pay tab pops to the Pay list', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 1400);
@@ -294,7 +294,7 @@ void main() {
       final router = await gateRouter(ThemeModeController());
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Fees'));
+      await tester.tap(find.bySemanticsLabel('Pay'));
       await tester.pumpAndSettle();
       expect(find.byType(FeesPage), findsOneWidget);
       await tester.tap(find.text('Invoice INV-2026-0114'));

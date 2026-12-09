@@ -106,12 +106,26 @@ class LenientFakeClient extends http.BaseClient {
   }
 }
 
+Map<String, dynamic> timetableSlotJson() => {
+  'id': 'slot-1',
+  'structure_id': 'struct-1',
+  'subject_id': 'subj-1',
+  'staff_user_id': 'teacher-1',
+  'day_of_week': DateTime.now().weekday,
+  'starts_at': '08:00',
+  'ends_at': '08:45',
+  'status': 'scheduled',
+  'room': 'Room 8-A',
+};
+
 Map<String, http.Response Function(Uri)> pageHandlers() {
   return {
     '/api/v1/students': (_) => jsonResponse(
       pageOf([studentJson(), studentJson(id: 'child-2', firstName: 'Aarav')]),
       200,
     ),
+    '/api/v1/timetable': (_) =>
+        jsonResponse(pageOf([timetableSlotJson()]), 200),
     '/api/v1/attendance/summary': (_) => jsonResponse({
       'student_id': 'child-1',
       'from': '2026-11-07',
@@ -229,37 +243,41 @@ String currentLocation(GoRouter router) {
 
 void main() {
   group('tabsForRole', () {
-    test('every role has at most 5 tabs', () {
+    test('every role has exactly 4 tabs, Me is never a tab', () {
       for (final role in AppRole.values) {
-        expect(tabsForRole(role).length, lessThanOrEqualTo(5));
+        expect(tabsForRole(role).length, 4);
+        expect(
+          tabsForRole(role).map((t) => t.tab),
+          isNot(contains(AppTab.me)),
+        );
       }
     });
 
-    test('parent tabs are Home, Learning, Fees, Messages, Me', () {
+    test('parent tabs are Home, Learning, Pay, Messages', () {
       expect(
         tabsForRole(AppRole.family).map((t) => t.label).toList(),
-        ['Home', 'Learning', 'Fees', 'Messages', 'Me'],
+        ['Home', 'Learning', 'Pay', 'Messages'],
       );
     });
 
-    test('teacher tabs are Home, Classes, Approvals, Messages, Me', () {
+    test('teacher tabs are Home, Classes, Approvals, Messages', () {
       expect(
         tabsForRole(AppRole.teacher).map((t) => t.label).toList(),
-        ['Home', 'Classes', 'Approvals', 'Messages', 'Me'],
+        ['Home', 'Classes', 'Approvals', 'Messages'],
       );
     });
 
-    test('warden tabs are Home, Hostel, Approvals, Messages, Me', () {
+    test('warden tabs are Home, Hostel, Approvals, Messages', () {
       expect(
         tabsForRole(AppRole.warden).map((t) => t.label).toList(),
-        ['Home', 'Hostel', 'Approvals', 'Messages', 'Me'],
+        ['Home', 'Hostel', 'Approvals', 'Messages'],
       );
     });
 
-    test('driver tabs are Home, Routes, Incidents, Messages, Me', () {
+    test('driver tabs are Home, Route, Incidents, Messages', () {
       expect(
         tabsForRole(AppRole.driver).map((t) => t.label).toList(),
-        ['Home', 'Routes', 'Incidents', 'Messages', 'Me'],
+        ['Home', 'Route', 'Incidents', 'Messages'],
       );
     });
 
@@ -454,11 +472,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AttendancePage), findsOneWidget);
 
-        await tester.tap(find.text('Fees'));
+        await tester.tap(find.bySemanticsLabel('Pay'));
         await tester.pumpAndSettle();
         expect(find.byType(AttendancePage), findsNothing);
 
-        await tester.tap(find.text('Learning'));
+        await tester.tap(find.bySemanticsLabel('Learning'));
         await tester.pumpAndSettle();
         expect(find.byType(AttendancePage), findsOneWidget);
         expect(
@@ -502,25 +520,25 @@ void main() {
       final router = await routerFor(['teacher']);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      expect(find.text('Classes'), findsOneWidget);
-      expect(find.text('Approvals'), findsOneWidget);
-      expect(find.text('Learning'), findsNothing);
-      expect(find.text('Fees'), findsNothing);
+      expect(find.bySemanticsLabel('Classes'), findsOneWidget);
+      expect(find.bySemanticsLabel('Approvals'), findsOneWidget);
+      expect(find.bySemanticsLabel('Learning'), findsNothing);
+      expect(find.bySemanticsLabel('Pay'), findsNothing);
     });
 
-    testWidgets('a warden shell shows Hostel, a driver shell shows Routes', (
+    testWidgets('a warden shell shows Hostel, a driver shell shows Route', (
       tester,
     ) async {
       final wardenRouter = await routerFor(['warden']);
       await tester.pumpWidget(MaterialApp.router(routerConfig: wardenRouter));
       await tester.pumpAndSettle();
-      expect(find.text('Hostel'), findsOneWidget);
+      expect(find.bySemanticsLabel('Hostel'), findsOneWidget);
 
       final driverRouter = await routerFor(['driver']);
       await tester.pumpWidget(MaterialApp.router(routerConfig: driverRouter));
       await tester.pumpAndSettle();
-      expect(find.text('Routes'), findsOneWidget);
-      expect(find.text('Incidents'), findsOneWidget);
+      expect(find.bySemanticsLabel('Route'), findsOneWidget);
+      expect(find.bySemanticsLabel('Incidents'), findsOneWidget);
     });
   });
 
