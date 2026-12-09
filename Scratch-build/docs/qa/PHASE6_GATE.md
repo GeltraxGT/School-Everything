@@ -384,3 +384,111 @@ UI" brief §9 — is MET.
   gaps and the missing endpoints remain out of scope; no
   real-device check exists (headless only); contrast is
   proven at token level only.
+## Follow-up — post-gate fix run, both findings (2026-12-09)
+
+The user chose "Both" on 2026-12-09 ~13:46 IST. The gate stays MET
+regardless; these are post-gate polish, not gate items. Units: U1
+pilot (16th + 17th re-provision + re-verify), F2 Guardians embed,
+F1 Results port, F3 screen-states Results entry.
+
+### Finding 1 — Results page can never list: PARTIAL
+
+The web Results page is now a standalone page (student picker
+auto-selects the first visible student, term picker defaults to the
+active term, report cards fetched with student_id + term_id), ported
+from the mobile flow; no endpoint default was built. Seed gained
+idempotent `seedReportCards` (Term 1 active + Term 2, SMK-MATH,
+second student Ravi Smoke SMK-0002 with no guardian link, three
+published assessments; Asha 85 Term 1, Ravi 60 Term 1, Asha 70
+Term 2). `results.spec.ts` 4/4: list renders for staff with both
+pickers pre-filled, switching either picker re-filters (85 to 70
+across terms, 85 to 60 across students and back), and as parent the
+student picker shows exactly 1 option, Asha Smoke (SMK-0001).
+PARTIAL because of the PARENT TERMS GAP: `GET /terms` needs
+`institution.profile.read`, which the institution overlay grants to
+every staff role but not to parent/student, so for parents the term
+picker stays disabled behind a per-section error. The gap predates
+the port (the mobile flow fails at the same call). The parent can
+still read a report card given a term id (verified 85 percent rank
+1 by direct call). The fix is backend-side (grant family roles a
+terms read or add a scoped terms read) — a permission decision for
+the user, not taken here.
+
+### Finding 2 — Guardians show blank names: MET
+
+One inner join to `guardians` in `ListStudentGuardians` plus a new
+`scanRelationshipWithGuardian`, four additive `omitempty` fields on
+`GuardianRelationship` (no field renamed or removed), OpenAPI schema
++ dated note (version stays `0.5.0-phase5` because
+`contract_test.go` asserts it). New Go test
+`TestStudentGuardiansEmbedGuardianNames` (HTTP-level, literal
+values, original link fields asserted intact) and new Playwright
+spec `guardians.spec.ts` (2 passed: renders `Smoke Parent`,
+`parent@smoke.test`, `9876500001`, and asserts zero requests to
+`/api/v1/guardians` while the section renders). `Students.tsx` was
+not changed — it already rendered the four fields. `GET
+/api/v1/guardians` needs no embed: it uses the separate
+`ListGuardians` path returning `Guardian`, which already carries
+names.
+
+### Screen-states Results entry (F3)
+
+The `screen-states.spec.ts` Results entry moved from `liveError` to
+the normal list coverage: loading delays the report-cards endpoint
+and settles on the table; empty is live via a no-marks Term 3
+seeded with none; error fails the report-cards endpoint with a 500
+plus correlation ID and retry recovers; offline aborts it and retry
+recovers. Full spec 35/35. Seed note from F3: `marks.student_id`
+has no foreign key to `students`, so FK-based id renames miss it —
+2 `marks` rows were corrected in the seed data only; any future id
+rename must also cover the non-FK `student_id` columns (`marks`,
+`mark_corrections`, `roster_memberships`, `attendance_records`,
+`attendance_corrections`).
+
+### Coordinator verification numbers (merged main `299dd2a`)
+
+- Go: `gofmt -l .` clean, `go vet ./...` pass.
+- Go with a real DB (recreated `scratch_test` after the 18th
+  re-provision; F3 had rebuilt only `scratch_web`): **375 pass /
+  0 fail / 0 skip under `TZ=Asia/Kolkata`, 375 / 0 / 0 under
+  `TZ=UTC`** (`go test -count=1 -p 1 -v ./...` IST, `-p 1`
+  UTC). The known `TestWSReadEventBroadcast` timing flake did not
+  appear in either run.
+- Go without `TEST_DATABASE_URL`: 141 pass / 0 fail / 233 skip
+  (BLOCKED skips, as expected; the +1 skip over the gate-10 count
+  is the new guardians test).
+- Flutter mobile: `flutter analyze` no issues; `flutter test`
+  **445 pass / 4 skipped** (403 at gate MET + 42 from the restyle
+  program's mobile-nav work, which landed on main meanwhile).
+- Flutter explorations (archive-marked, untouched): `flutter
+  analyze` no issues; `flutter test` **121/121**.
+- Web: `npm run build` green.
+- Playwright (headless shell 1248, live Go backend on :8080
+  against rebuilt `scratch_web`, seed no-op): full suite **104
+  passed, 6 skipped, 0 failed** (29.1m). The 6 skips are the
+  restyle program's `component-gallery.spec.ts`, skipped by design
+  when `COMPONENT_GALLERY_URL` is unset. New specs in the count:
+  `results.spec.ts` 4, `guardians.spec.ts` 2, `screen-states.spec.ts`
+  35 (was 35 at gate MET; the Results entry is re-pointed, not
+  added).
+- Live smoke on a built binary from the module root (`/health/ready`
+  200, db ready, 18 modules; unauthenticated finance invoices 401;
+  unauthenticated WS 401; admin login 200).
+- OpenAPI: 275 paths / 401 ops (unchanged count; four additive
+  GuardianRelationship properties).
+
+### Done / In progress / Left (post-gate fix close)
+
+- Done: finding 2 MET; finding 1 ported and proven for staff
+  roles, PARTIAL on the parent terms gap; screen-states Results
+  entry re-pointed and green; `POSTGRES_SETUP.md` 16th re-provision
+  note (17th and 18th replacements recorded in the U1/F3 reports
+  and this section).
+- In progress: none. No workers running.
+- Left: the parent terms-read decision (grant family roles a terms
+  read vs a scoped terms read) is the one open item from this run;
+  the 8 other U6 backend gaps (incl. `/institution/config` open to
+  all authenticated users) and the missing endpoints (live
+  trip/position, rooms list, report-card by id) remain out of scope;
+  no real-device check exists (headless only); contrast is proven
+  at token level only.
