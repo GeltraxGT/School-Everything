@@ -1,12 +1,23 @@
 /* Design tokens are the single source of truth. tokens.css defines
    every colour, spacing, radius, type and motion value per mode
-   (light default, [data-theme="dark"], [data-theme="high-contrast"]).
-   tailwind-theme.css names the light defaults for Tailwind v4.
+   (light default, [data-theme="dark"], [data-theme="high-contrast"],
+   [data-theme="lavender"], [data-theme="lavender-dark"]).
+   tailwind-theme.css names the lavender defaults for Tailwind v4.
    No colour, size, radius or duration is hard-coded in components:
    they use var(--...) or the Tailwind theme utilities derived here. */
 @import "../../../packages/design-tokens/css/tokens.css";
 @import "../../../packages/design-tokens/css/tailwind-theme.css";
 @import "tailwindcss";
+
+/* Hanken Grotesk, bundled in public/fonts from the OFL variable font
+   in google/fonts (ofl/hankengrotesk). Never fetched at runtime. */
+@font-face {
+  font-family: "Hanken Grotesk";
+  src: url("/fonts/HankenGrotesk-Variable.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 @theme inline {
   --color-brand-primary: var(--color-brandPrimary);

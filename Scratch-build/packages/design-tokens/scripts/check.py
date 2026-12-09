@@ -8,8 +8,10 @@ Exit code 0 means every check passed. Fails on any missing key between
 modes, any malformed hex value, or any text pair below its contrast bar.
 
 Contrast bar: body text >= 4.5:1, large numerals (>= 24px, bold) >= 3:1,
-in light, dark, and high-contrast modes. Subject hues are accents only,
-never body text, so they are excluded from the text bar.
+in light, dark, high-contrast, lavender, and lavender-dark modes.
+Subject hues are accents only, never body text, so they are excluded
+from the text bar. Gradient stops are decoration, not text, so they
+are validated as hex but never contrast-checked.
 """
 
 import json
@@ -18,9 +20,31 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKENS = ROOT / "tokens.json"
+MODES = ("light", "dark", "highContrast", "lavender", "lavenderDark")
 TEXT_BAR = 4.5
 LARGE_BAR = 3.0
 HEX_DIGITS = set("0123456789abcdefABCDEF")
+
+
+def is_hex(value):
+    return (isinstance(value, str) and value[0] == "#"
+            and len(value) in (7, 9)
+            and all(c in HEX_DIGITS for c in value[1:]))
+
+
+def check_gradient(mode, group, key, value, errors):
+    if not isinstance(value, dict):
+        fail(errors, "%s.%s.%s: gradient must be an object" % (mode, group, key))
+        return
+    if not isinstance(value.get("angle"), (int, float)):
+        fail(errors, "%s.%s.%s: gradient angle must be a number" % (mode, group, key))
+    stops = value.get("stops")
+    if not isinstance(stops, list) or len(stops) < 2:
+        fail(errors, "%s.%s.%s: gradient needs at least 2 stops" % (mode, group, key))
+        return
+    for stop in stops:
+        if not is_hex(stop):
+            fail(errors, "%s.%s.%s: malformed gradient stop %r" % (mode, group, key, stop))
 
 
 def fail(errors, message):
@@ -52,14 +76,21 @@ def check_shape(tokens, errors):
                   "elevation", "motion", "touch", "focus"):
         if group not in tokens:
             fail(errors, "missing top-level group: %s" % group)
-    for mode in ("light", "dark", "highContrast"):
+    if tokens.get("meta", {}).get("modes") != list(MODES):
+        fail(errors, "meta.modes is %r, expected %r" % (
+            tokens.get("meta", {}).get("modes"), list(MODES)))
+    for mode in MODES:
         if mode not in tokens.get("color", {}):
             fail(errors, "missing color mode: %s" % mode)
         if mode not in tokens.get("focus", {}):
             fail(errors, "missing focus mode: %s" % mode)
+        if mode not in tokens.get("elevation", {}).get("shadow", {}):
+            fail(errors, "missing elevation shadow mode: %s" % mode)
     modes = tokens["color"]
     ref = modes["light"]
-    for mode in ("dark", "highContrast"):
+    for mode in MODES:
+        if mode == "light":
+            continue
         for group in ref:
             if group not in modes[mode]:
                 fail(errors, "%s: missing color group %s" % (mode, group))
@@ -74,14 +105,15 @@ def check_shape(tokens, errors):
     for mode in modes:
         for group in modes[mode]:
             for key, value in modes[mode][group].items():
-                if not (isinstance(value, str) and len(value) == 7
-                        and value[0] == "#" and all(c in HEX_DIGITS for c in value[1:])):
+                if isinstance(value, dict):
+                    check_gradient(mode, group, key, value, errors)
+                elif not is_hex(value):
                     fail(errors, "%s.%s.%s: malformed hex %r" % (mode, group, key, value))
     for name in ("display", "title", "headline", "body", "label", "caption"):
         if name not in tokens["type"]["styles"]:
             fail(errors, "missing type style: %s" % name)
-    expected_sizes = {"display": 34, "title": 22, "headline": 17,
-                      "body": 15, "label": 13, "caption": 12}
+    expected_sizes = {"display": 30, "title": 22, "headline": 20,
+                      "body": 15, "label": 12, "caption": 13}
     for name, size in expected_sizes.items():
         got = tokens["type"]["styles"].get(name, {}).get("size")
         if got != size:
@@ -91,7 +123,8 @@ def check_shape(tokens, errors):
             fail(errors, "missing spacing key: %s" % key)
     if tokens["spacing"].get("xs") != 4:
         fail(errors, "spacing must start on a 4pt grid")
-    for key, value in (("control", 8), ("tile", 14), ("sheet", 20)):
+    for key, value in (("control", 8), ("tile", 14), ("sheet", 28),
+                       ("card", 22), ("pill", 999), ("button", 26)):
         if tokens["radius"].get(key) != value:
             fail(errors, "radius %s is %r, expected %d" % (key, tokens["radius"].get(key), value))
     if tokens["motion"].get("pressMs") != 150 or tokens["motion"].get("pushMs") != 250:
@@ -104,7 +137,7 @@ def check_shape(tokens, errors):
 
 def check_contrast(tokens, errors):
     worst = {}
-    for mode in ("light", "dark", "highContrast"):
+    for mode in MODES:
         color = tokens["color"][mode]
         surfaces = {"bg": color["surface"]["bg"],
                     "surface": color["surface"]["surface"],
@@ -118,6 +151,10 @@ def check_contrast(tokens, errors):
                       color["brand"]["onPrimary"], color["brand"]["primary"], TEXT_BAR))
         pairs.append(("primary on bg (links)",
                       color["brand"]["primary"], color["surface"]["bg"], TEXT_BAR))
+        pairs.append(("link on bg",
+                      color["text"]["link"], color["surface"]["bg"], TEXT_BAR))
+        pairs.append(("link on surface",
+                      color["text"]["link"], color["surface"]["surface"], TEXT_BAR))
         pairs.append(("textPrimary on primaryContainer",
                       color["text"]["textPrimary"],
                       color["brand"]["primaryContainer"], TEXT_BAR))
@@ -149,7 +186,7 @@ def main():
     check_shape(tokens, errors)
     print("Shape check: %s" % ("PASS" if not errors else "FAIL (%d errors)" % len(errors)))
     worst = check_contrast(tokens, errors)
-    for mode in ("light", "dark", "highContrast"):
+    for mode in MODES:
         label, ratio = worst[mode]
         print("Worst ratio %s: %.2f:1 (%s)" % (mode, ratio, label))
     if errors:

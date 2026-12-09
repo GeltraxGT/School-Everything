@@ -22,7 +22,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKENS = ROOT / "tokens.json"
-MODES = ("light", "dark", "highContrast")
+MODES = ("light", "dark", "highContrast", "lavender", "lavenderDark")
+# Modes whose surfaces are light (brightness.light). Every other mode is
+# brightness.dark, including highContrast, whose surfaces are white.
+LIGHT_MODES = ("light", "lavender")
 
 
 def load_tokens():
@@ -31,8 +34,38 @@ def load_tokens():
 
 
 def hex_to_argb(value):
+    """6-digit hex -> 0xFFRRGGBB; 8-digit hex -> 0xAARRGGBB (alpha kept)."""
     value = value.lstrip("#")
+    if len(value) == 8:
+        return "0x" + value.upper()
     return "0xFF" + value.upper()
+
+
+def gradient_angle_to_alignment(angle):
+    """CSS gradient angle (0deg = to top, clockwise) to Flutter begin/end.
+
+    The gradient travels toward (sin a, -cos a); begin is its opposite.
+    """
+    import math
+    a = math.radians(angle)
+    x = math.sin(a)
+    y = -math.cos(a)
+    return (-x, -y), (x, y)
+
+
+def gradient_stops(stops):
+    """Evenly spaced stop positions for n colour stops."""
+    n = len(stops)
+    if n == 1:
+        return [0.0]
+    return [round(i / (n - 1), 3) for i in range(n)]
+
+
+def gradient_css(gradient):
+    parts = []
+    for stop, pos in zip(gradient["stops"], gradient_stops(gradient["stops"])):
+        parts.append("%s %d%%" % (stop, round(pos * 100)))
+    return "linear-gradient(%ddeg, %s)" % (gradient["angle"], ", ".join(parts))
 
 
 def hex_to_rgb(value):
@@ -45,11 +78,29 @@ def camel(group, key):
 
 
 def flat_colors(mode_colors):
-    """Flatten nested colour groups to (camelCase name, hex) pairs, sorted."""
+    """Flatten nested colour groups to (camelCase name, hex) pairs, sorted.
+
+    Gradient values are dicts, not hex strings; they are skipped here
+    and emitted separately by gradient handling, never through hex_to_argb.
+    """
     out = []
     for group in sorted(mode_colors):
         for key in sorted(mode_colors[group]):
-            out.append((camel(group, key), mode_colors[group][key]))
+            value = mode_colors[group][key]
+            if isinstance(value, dict):
+                continue
+            out.append((camel(group, key), value))
+    return out
+
+
+def flat_gradients(mode_colors):
+    """Gradient tokens as (camelCase name, gradient dict) pairs, sorted."""
+    out = []
+    for group in sorted(mode_colors):
+        for key in sorted(mode_colors[group]):
+            value = mode_colors[group][key]
+            if isinstance(value, dict):
+                out.append((camel(group, key), value))
     return out
 
 
@@ -60,9 +111,10 @@ def generate_dart(tokens):
     lines.append("")
     lines.append("import 'package:flutter/material.dart';")
     lines.append("")
-    lines.append("/// Theme mode. High contrast is the D13 rule set (black on white,")
+    lines.append("/// Theme mode. Lavender is the product default; dark is the")
+    lines.append("/// legacy dark, highContrast is the D13 rule set (black on white,")
     lines.append("/// 3px focus outlines, 48px targets, status as text plus symbol).")
-    lines.append("enum SchoolThemeMode { light, dark, highContrast }")
+    lines.append("enum SchoolThemeMode { light, dark, highContrast, lavender, lavenderDark }")
     lines.append("")
     lines.append("/// All colours for one mode, generated from tokens.json.")
     lines.append("class SchoolColors {")
@@ -82,6 +134,35 @@ def generate_dart(tokens):
             lines.append("  %s: Color(%s)," % (name, hex_to_argb(value)))
         lines.append(");")
         lines.append("")
+    lines.append("/// Hero gradient per mode, generated from tokens.json.")
+    lines.append("/// The gradient is not a Colour, so it lives outside SchoolColors.")
+    for mode in MODES:
+        for name, gradient in flat_gradients(tokens["color"][mode]):
+            begin, end = gradient_angle_to_alignment(gradient["angle"])
+            lines.append("const LinearGradient school%s%s = LinearGradient(" % (
+                name[0].upper() + name[1:], mode[0].upper() + mode[1:]))
+            lines.append("  begin: Alignment(%.3f, %.3f)," % begin)
+            lines.append("  end: Alignment(%.3f, %.3f)," % end)
+            lines.append("  colors: <Color>[")
+            for stop in gradient["stops"]:
+                lines.append("    Color(%s)," % hex_to_argb(stop))
+            lines.append("  ],")
+            lines.append("  stops: <%s>[%s]," % (
+                "double",
+                ", ".join("%s" % p for p in gradient_stops(gradient["stops"]))))
+            lines.append(");")
+            lines.append("")
+    lines.append("/// Hero gradient for a mode.")
+    lines.append("LinearGradient gradientHeroFor(SchoolThemeMode mode) {")
+    lines.append("  switch (mode) {")
+    for mode in MODES:
+        for name, _ in flat_gradients(tokens["color"][mode]):
+            lines.append("    case SchoolThemeMode.%s:" % mode)
+            lines.append("      return school%s%s;" % (
+                name[0].upper() + name[1:], mode[0].upper() + mode[1:]))
+    lines.append("  }")
+    lines.append("}")
+    lines.append("")
     lines.append("/// Spacing in logical pixels (4pt grid).")
     lines.append("class SchoolSpacing {")
     for key in sorted(tokens["spacing"]):
@@ -114,12 +195,13 @@ def generate_dart(tokens):
     lines.append("}")
     lines.append("")
     lines.append("/// Type scale. All figures use tabular numerals (FontFeature.tabularFigures).")
+    lines.append("/// The font family comes from tokens.json; no family is hard-coded here.")
     lines.append("class SchoolType {")
     for name in ("display", "title", "headline", "body", "label", "caption"):
         style = tokens["type"]["styles"][name]
+        family = tokens["type"]["families"][style["family"]].split(",")[0].strip().strip("'\"")
         lines.append("  static const TextStyle %s = TextStyle(" % name)
-        if style["family"] == "display":
-            lines.append("    fontFamily: 'Georgia',")
+        lines.append("    fontFamily: '%s'," % family)
         lines.append("    fontSize: %d," % style["size"])
         lines.append("    height: %s," % style["lineHeight"])
         lines.append("    fontWeight: FontWeight.w%d," % style["weight"])
@@ -131,19 +213,17 @@ def generate_dart(tokens):
     lines.append("")
     lines.append("SchoolColors colorsFor(SchoolThemeMode mode) {")
     lines.append("  switch (mode) {")
-    lines.append("    case SchoolThemeMode.light:")
-    lines.append("      return schoolColorsLight;")
-    lines.append("    case SchoolThemeMode.dark:")
-    lines.append("      return schoolColorsDark;")
-    lines.append("    case SchoolThemeMode.highContrast:")
-    lines.append("      return schoolColorsHighContrast;")
+    for mode in MODES:
+        lines.append("    case SchoolThemeMode.%s:" % mode)
+        lines.append("      return schoolColors%s;" % (mode[0].upper() + mode[1:]))
     lines.append("  }")
     lines.append("}")
     lines.append("")
     lines.append("/// ThemeData built only from generated tokens. No hard-coded values.")
     lines.append("ThemeData schoolThemeData(SchoolThemeMode mode) {")
     lines.append("  final SchoolColors c = colorsFor(mode);")
-    lines.append("  final bool dark = mode != SchoolThemeMode.light;")
+    lines.append("  final bool dark = !{%s}.contains(mode);" % (
+        ", ".join("SchoolThemeMode.%s" % m for m in LIGHT_MODES)))
     lines.append("  return ThemeData(")
     lines.append("    brightness: dark ? Brightness.dark : Brightness.light,")
     lines.append("    scaffoldBackgroundColor: c.surfaceBg,")
@@ -187,15 +267,23 @@ def generate_css(tokens):
     lines.append("/* GENERATED FILE. Do not edit by hand. */")
     lines.append("/* Source: tokens.json. Regenerate: python3 scripts/generate.py */")
     lines.append("")
-    lines.append("/* Light mode is the default. Dark and high-contrast follow. */")
+    lines.append("/* Light mode is :root. Lavender is the product default: the")
+    lines.append("   web shell sets data-theme=\"lavender\" when nothing is stored. */")
     for mode, selector in (
         ("light", ":root"),
         ("dark", '[data-theme="dark"]'),
         ("highContrast", '[data-theme="high-contrast"]'),
+        ("lavender", '[data-theme="lavender"]'),
+        ("lavenderDark", '[data-theme="lavender-dark"]'),
     ):
         lines.append("%s {" % selector)
         for name, value in flat_colors(tokens["color"][mode]):
             lines.append("  %s: %s;" % (css_var_name(name), value))
+        for name, gradient in flat_gradients(tokens["color"][mode]):
+            short = name
+            if short.startswith("brandGradient"):
+                short = short[len("brandGradient"):]
+            lines.append("  --gradient-%s: %s;" % (short.lower(), gradient_css(gradient)))
         lines.append("  --spacing-xs: %dpx;" % tokens["spacing"]["xs"])
         lines.append("  --spacing-sm: %dpx;" % tokens["spacing"]["sm"])
         lines.append("  --spacing-md: %dpx;" % tokens["spacing"]["md"])
@@ -203,9 +291,8 @@ def generate_css(tokens):
         lines.append("  --spacing-xl: %dpx;" % tokens["spacing"]["xl"])
         lines.append("  --spacing-xxl: %dpx;" % tokens["spacing"]["xxl"])
         lines.append("  --spacing-xxxl: %dpx;" % tokens["spacing"]["xxxl"])
-        lines.append("  --radius-control: %dpx;" % tokens["radius"]["control"])
-        lines.append("  --radius-tile: %dpx;" % tokens["radius"]["tile"])
-        lines.append("  --radius-sheet: %dpx;" % tokens["radius"]["sheet"])
+        for key in sorted(tokens["radius"]):
+            lines.append("  --radius-%s: %dpx;" % (key, tokens["radius"][key]))
         lines.append("  --elevation-row: %d;" % tokens["elevation"]["row"])
         lines.append("  --elevation-tile: %d;" % tokens["elevation"]["tile"])
         lines.append("  --elevation-sheet: %d;" % tokens["elevation"]["sheet"])
@@ -254,10 +341,13 @@ def generate_tailwind(tokens):
     lines.append("/* Source: tokens.json. Regenerate: python3 scripts/generate.py */")
     lines.append("/* Tailwind v4 @theme fragment. Import after tokens.css. */")
     lines.append("/* Dark and high-contrast values live in tokens.css under */")
-    lines.append("/* [data-theme] selectors; this fragment names the light defaults. */")
+    lines.append("/* [data-theme] selectors; this fragment names the lavender */")
+    lines.append("/* defaults, because lavender is the product default theme. */")
     lines.append("@theme {")
-    for name, value in flat_colors(tokens["color"]["light"]):
+    for name, value in flat_colors(tokens["color"]["lavender"]):
         lines.append("  --color-%s: %s;" % (name.replace("_", "-"), value))
+    for name, gradient in flat_gradients(tokens["color"]["lavender"]):
+        lines.append("  --background-image-hero: %s;" % gradient_css(gradient))
     for key in sorted(tokens["spacing"]):
         lines.append("  --spacing-%s: %dpx;" % (key, tokens["spacing"][key]))
     for key in sorted(tokens["radius"]):

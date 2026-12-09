@@ -177,6 +177,51 @@ selected design system) starts only after the user selects.**
 
 ## Phase 6 progress
 
+- 2026-12-09 ~14:04 IST: User pasted CHANGES.md — new UI direction
+  "Soft Lavender Campus" (7 reference screens; borrow patterns,
+  never brands). Lavender + lavenderDark tokens (lavender default),
+  Hanken Grotesk, flat 22-radius cards, FloatingPillNav (4 icon-only
+  tabs, Me → avatar), Home as My Children ObjectCards with 4 health
+  bars, Pay as feed → invoice preview + bottom sheet, steppers,
+  capture review; web becomes search-first (SearchScope + ⌘K,
+  Explore ▾ mega menu replacing the letter sidebar, CountTabs +
+  ChipRail + MasonryGrid, 480px detail drawers). Plus §3.3/§4.3
+  fixes and §6 generated images (11 object renders, 6 line
+  illustrations, 5 hero banners, 12 avatars; never from a real
+  child's photo). Brief saved verbatim to
+  `Scratch-build/docs/CHANGES.md` (local commit `b0a79c8`,
+  unpushed). Restyle coordinator spawned ~14:04 IST. Baseline at
+  start: local main `b0a79c8`, remote main `ed7c9c42` (1,163 files,
+  no old-repos), Go 374/374 both TZs, mobile 403/4, explorations
+  121/121, Playwright 93/0. SEQUENCING: a second program is in
+  flight in the same repo (post-gate fix run, coordinator
+  5bdf3e83 — Results page pickers + guardians embed; its U1
+  pg16 re-provision still running at spawn time). Restyle does
+  NOT re-provision PostgreSQL itself, does NOT touch the web
+  Results page or student-detail Guardians files until the fix
+  run's merges appear on main, and starts with non-overlapping
+  work per CHANGES §7 order (tokens first). Both coordinators
+  share main; workers branch from latest main and rebase onto
+  latest main before landing.
+- 2026-12-09 ~14:46 IST: U1 TOKENS PILOT LANDED + VERIFIED.
+  Worker commit `8976d91` (33 files, +1012/-161): lavender +
+  lavenderDark modes in tokens.json (gradientHero as data with
+  angle + stops; lavenderDark stops at 80% opacity), generate.py
+  + check.py extended to the new modes, Hanken Grotesk bundled
+  (4 static TTFs + OFL mobile, variable woff2 + OFL web, no
+  network fonts), lavender default on both surfaces. One
+  deliberate deviation: lavender status.warning darkened one
+  step to #7F5200 (light's #8a5a00 measured 4.36:1 on the
+  lavender canvas, below the 4.5 bar). Coordinator verified:
+  generate.py deterministic (md5 zero diff on re-run), check.py
+  PASS (worst lavender 4.80:1, lavenderDark 4.64:1), flutter
+  analyze clean, flutter test 404 pass / 4 skipped (12 goldens
+  regenerated, token-only diffs), web build green, no Go files
+  touched, no Results/Guardians files touched. Merged
+  fast-forward to main `8976d91`; worktree pruned. Known
+  follow-up: `packages/design-tokens/README.md` is stale (three
+  modes, display 34, sheet 20, old worst ratios) — assigned to
+  wave 2 as a tiny unit.
 - 2026-12-07 ~14:40 IST: Phase 6 coordinator spawned.
   Baseline at start: local main `c57fbd9` (timezone fix),
   remote main `a5d6861a` (561 files, no old-repos),

@@ -195,6 +195,14 @@ class ThemeModeSelector extends StatelessWidget {
         return RoleSwitcher<SchoolThemeMode>(
           options: const [
             SwitcherOption(
+              value: SchoolThemeMode.lavender,
+              label: 'Lavender',
+            ),
+            SwitcherOption(
+              value: SchoolThemeMode.lavenderDark,
+              label: 'Lavender dark',
+            ),
+            SwitcherOption(
               value: SchoolThemeMode.light,
               label: 'Light',
             ),

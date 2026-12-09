@@ -2,16 +2,17 @@ import 'package:flutter/material.dart';
 
 import 'app_theme.dart';
 
-/// Theme-mode state for the app. Light, dark, and high contrast are
-/// all token modes, so switching mode only swaps the generated
-/// [ThemeData]; no widget hard-codes a colour for a mode.
+/// Theme-mode state for the app. Lavender is the default; light, dark,
+/// lavenderDark, and high contrast are all token modes, so switching mode
+/// only swaps the generated [ThemeData]; no widget hard-codes a colour
+/// for a mode.
 ///
 /// The controller is held by [SchoolApp] and handed to the settings
 /// surface later (U5 wires it into Me). A settings-level switch is
 /// enough for this unit: [ThemeModeSelector] in the component library
 /// calls [setMode].
 class ThemeModeController extends ChangeNotifier {
-  ThemeModeController([this._mode = SchoolThemeMode.light]);
+  ThemeModeController([this._mode = SchoolThemeMode.lavender]);
 
   SchoolThemeMode _mode;
 
@@ -25,9 +26,11 @@ class ThemeModeController extends ChangeNotifier {
 
   void cycle() {
     setMode(switch (_mode) {
+      SchoolThemeMode.lavender => SchoolThemeMode.lavenderDark,
+      SchoolThemeMode.lavenderDark => SchoolThemeMode.light,
       SchoolThemeMode.light => SchoolThemeMode.dark,
       SchoolThemeMode.dark => SchoolThemeMode.highContrast,
-      SchoolThemeMode.highContrast => SchoolThemeMode.light,
+      SchoolThemeMode.highContrast => SchoolThemeMode.lavender,
     });
   }
 }

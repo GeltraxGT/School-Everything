@@ -8,15 +8,21 @@ import type { ListResponse, NotificationItem } from '../lib/types';
 
 // Shell: grouped SideNav left, TopBar, breadcrumb, content.
 // Responsive: SideNav collapses to icons under 1280px, becomes a
-// drawer under 768px. Theme (light / dark / high-contrast) comes
-// from the tokens via data-theme on <html>; the choice is a UI
-// preference stored locally, never a credential.
+// drawer under 768px. Theme (lavender / lavender-dark / light / dark /
+// high-contrast) comes from the tokens via data-theme on <html>; the
+// choice is a UI preference stored locally, never a credential.
+// Lavender is the default when nothing is stored.
 
-export type ThemeMode = 'light' | 'dark' | 'high-contrast';
+export type ThemeMode = 'lavender' | 'lavender-dark' | 'light' | 'dark' | 'high-contrast';
 
 function themeFromStored(): ThemeMode {
   const stored = localStorage.getItem('school-theme');
-  return stored === 'dark' || stored === 'high-contrast' ? stored : 'light';
+  return stored === 'dark' ||
+    stored === 'high-contrast' ||
+    stored === 'light' ||
+    stored === 'lavender-dark'
+    ? stored
+    : 'lavender';
 }
 
 export const RoleOverrideContext = createContext<{ role: string | null; setRole: (r: string | null) => void }>({
@@ -230,6 +236,8 @@ export function Shell() {
                 aria-label="Colour theme"
                 style={{ padding: 'var(--spacing-xs)', borderRadius: 'var(--radius-control)', background: 'var(--color-surfaceBg)', color: 'inherit' }}
               >
+                <option value="lavender">Lavender</option>
+                <option value="lavender-dark">Lavender dark</option>
                 <option value="light">Light</option>
                 <option value="dark">Dark</option>
                 <option value="high-contrast">High contrast</option>

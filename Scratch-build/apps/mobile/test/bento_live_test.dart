@@ -314,7 +314,7 @@ void main() {
       router.go('/me');
       await tester.pumpAndSettle();
       expect(find.byType(ThemeModeSelector), findsOneWidget);
-      expect(controller.mode, SchoolThemeMode.light);
+      expect(controller.mode, SchoolThemeMode.lavender);
 
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();
@@ -337,7 +337,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         schoolModeOf(tester.element(find.byType(ThemeModeSelector))),
-        SchoolThemeMode.light,
+        SchoolThemeMode.lavender,
       );
       await tester.tap(find.text('Dark'));
       await tester.pumpAndSettle();

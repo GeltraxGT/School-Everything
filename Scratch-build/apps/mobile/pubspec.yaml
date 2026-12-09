@@ -37,3 +37,19 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  # Hanken Grotesk, bundled from the OFL variable font in
+  # google/fonts (ofl/hankengrotesk). Static instances only: the
+  # theme uses weights 400/500/600/700. No network fonts anywhere.
+  # Licence: assets/fonts/OFL.txt.
+  fonts:
+    - family: Hanken Grotesk
+      fonts:
+        - asset: assets/fonts/HankenGrotesk-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/HankenGrotesk-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/HankenGrotesk-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/HankenGrotesk-Bold.ttf
+          weight: 700

@@ -275,5 +275,21 @@ void main() {
         );
       }
     });
+
+    test('lavender is the default theme and carries the §2.1 tokens', () {
+      expect(ThemeModeController().mode, SchoolThemeMode.lavender);
+      final theme = schoolThemeDataFor(SchoolThemeMode.lavender);
+      expect(theme.scaffoldBackgroundColor, const Color(0xFFDCDBF0));
+      expect(theme.colorScheme.primary, const Color(0xFF3B3BF5));
+      expect(theme.colorScheme.surface, const Color(0xFFFFFFFF));
+      final dark = schoolThemeDataFor(SchoolThemeMode.lavenderDark);
+      expect(dark.scaffoldBackgroundColor, const Color(0xFF14131F));
+      expect(dark.colorScheme.primary, const Color(0xFF8C8CFF));
+      expect(dark.brightness, Brightness.dark);
+      expect(SchoolType.display.fontFamily, 'Hanken Grotesk');
+      expect(SchoolType.display.fontSize, 30);
+      expect(gradientHeroFor(SchoolThemeMode.lavender).colors.first,
+          const Color(0xFF3B3BF5));
+    });
   });
 }
