@@ -155,7 +155,7 @@ void main() {
     });
   });
 
-  group('TopBar, switchers, inputs', () {
+  group('Switchers, inputs', () {
     testWidgets('RoleSwitcher fires the selected role', (tester) async {
       String? picked;
       await tester.pumpWidget(

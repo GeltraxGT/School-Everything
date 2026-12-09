@@ -5,62 +5,6 @@ import '../../theme/theme_mode.dart';
 import '../ui/initials_avatar.dart';
 import '../ui/round_icon_button.dart';
 
-/// Top bar for a Home screen: a title, an optional subtitle, and
-/// trailing actions. States: default, with actions, with a back
-/// affordance. The title names the person or the screen, never a
-/// mock label.
-class TopBar extends StatelessWidget implements PreferredSizeWidget {
-  const TopBar({
-    super.key,
-    required this.title,
-    this.subtitle,
-    this.actions = const [],
-    this.onBack,
-  });
-
-  final String title;
-  final String? subtitle;
-  final List<Widget> actions;
-  final VoidCallback? onBack;
-
-  @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight);
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = schoolColorsOf(context);
-    return AppBar(
-      backgroundColor: colors.surfaceSurface,
-      foregroundColor: colors.textTextPrimary,
-      elevation: SchoolElevation.row,
-      leading: onBack == null
-          ? null
-          : IconButton(
-              icon: const Icon(Icons.arrow_back),
-              onPressed: onBack,
-              tooltip: 'Back',
-            ),
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(title, style: SchoolType.title),
-          if (subtitle != null)
-            Text(
-              subtitle!,
-              style: SchoolType.caption.copyWith(
-                color: colors.textTextSecondary,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-        ],
-      ),
-      actions: actions,
-    );
-  }
-}
-
 /// Top-right shell controls (CHANGES.md §3.1, ref 1): the `+`
 /// quick-action button, the bell that opens the Alerts inbox, and
 /// the initials avatar that opens Me, in that order. The shell

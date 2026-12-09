@@ -20,7 +20,7 @@ shell and get the teacher shell as the closest operational shell
 (`app_role.dart`, `roleFor`).
 
 Entry-point key: SideNav, KPI (dashboard tile), tile (Home tile),
-row (list row), link (in-page link), tab (bottom tab), push
+row (list row), link (in-page link), tab (floating pill item), push
 (notification tap), deep link (`schoolapp://` / https app link),
 redirect.
 
@@ -45,7 +45,7 @@ redirect.
 | `/learning` | mobile | Timetable (tab root) | family | tab, deep link (`schoolapp://timetable`) |
 | `/fees` | mobile | Fees list (tab root) | family | tab, deep link (`schoolapp://fees`) |
 | `/messages` | both | Conversations | web: `communication.conversation.read` (teacher, parent, warden, preset-admin); mobile: all shells | tab, SideNav, tile, link from student profile, push, deep link (`schoolapp://chat`) |
-| `/me` | mobile | Profile (Me) | all shells | tab, deep link (`schoolapp://profile`) |
+| `/me` | mobile | Profile (Me) | all shells | avatar (top-right InitialsAvatar), deep link (`schoolapp://profile`) |
 | `/classes` | mobile | Mark attendance (tab root) | teacher shell | tab, tile |
 | `/approvals` | mobile | Approvals (admissions + refunds queue) | teacher, warden shells | tab, tile |
 | `/hostel` | mobile | Hostel (tab root) | warden shell | tab, tile |
@@ -78,7 +78,7 @@ redirect.
 | Route | Surface | Screen | Roles allowed | Entry points |
 |---|---|---|---|---|
 | `/academics/classes` | web | Classes & Sections | `academics.structure.read`: teacher, preset-admin, academic coordinator, auditor | SideNav |
-| `/academics/timetable` | web | Timetable | `academics.timetable.manage`: preset-admin, academic coordinator. Teacher and parent are refused (gap 3) | SideNav, KPI (My classes today, Timetable), link |
+| `/academics/timetable` | web | Timetable | `academics.timetable.manage` OR `academics.structure.read` (gap 3 fixed, option (i)): preset-admin, academic coordinator, teacher. Parent is refused (holds neither) | SideNav, KPI (My classes today, Timetable), link |
 | `/academics/attendance` | web | Attendance sessions + per-student summary (`?student_id=`) | `attendance.mark` / `correct`, `students.record.read` / `manage`: teacher, warden, parent, accountant, preset-admin | SideNav, KPI (Attendance today, Attendance unmarked, Attendance this month), link from student profile |
 | `/academics/assessments` | web | Assessments | `assessment.marks.enter`: teacher only (preset-admin holds `moderate`, not `enter`, and is refused) | SideNav, KPI (Marks due) |
 | `/academics/results` | web | Results / report cards | `students.record.read`: teacher, parent, accountant, warden, librarian, transport manager (preset-admin refused: no `read`) | SideNav, KPI, link from student profile |
@@ -150,7 +150,7 @@ redirect.
 | Route | Surface | Screen | Roles allowed | Entry points |
 |---|---|---|---|---|
 | `/fees` | web | Redirect to `/finance/invoices` | all authenticated | typed URL, shared mobile link |
-| `/fees/invoices/:id` | web | Redirect to `/finance/invoices` (detail id is dropped) | all authenticated | typed URL, shared mobile link |
+| `/fees/invoices/:id` | web | Redirect to `/finance/invoices/:id`, preserving the id | all authenticated | typed URL, shared mobile link |
 | `/learning/timetable` | web | Redirect to `/academics/timetable` | all authenticated | typed URL, shared mobile link |
 | `/learning/attendance` | web | Redirect to `/academics/attendance` | all authenticated | typed URL, shared mobile link |
 | `/learning/results` | web | Redirect to `/academics/results` | all authenticated | typed URL, shared mobile link |
@@ -165,7 +165,7 @@ redirect.
 
 ## Where the surfaces diverge
 
-- **Web has no family/student tab roots.** Mobile `/learning`, `/fees`, `/me`, `/classes`, `/approvals`, `/hostel`, `/routes`, `/incidents` exist only as mobile tab roots; on web they are redirects (`/learning/*`, `/fees`, `/me`) or have no equivalent at all (`/classes`, `/approvals`, `/hostel`, `/routes`, `/incidents`). There is no web approvals queue, marks-entry, out-pass, roll-call, rooms, route-detail or incident screen.
+- **Web has no family/student tab roots.** Mobile `/learning`, `/fees`, `/classes`, `/approvals`, `/hostel`, `/routes`, `/incidents` exist only as mobile tab roots, and `/me` only as a mobile route opened from the top-right avatar; on web they are redirects (`/learning/*`, `/fees`, `/me`) or have no equivalent at all (`/classes`, `/approvals`, `/hostel`, `/routes`, `/incidents`). There is no web approvals queue, marks-entry, out-pass, roll-call, rooms, route-detail or incident screen.
 - **Mobile has no list screens for most web domains.** Web `/students`, `/people/*`, `/academics/*`, `/finance/*` (except the family fees flow), `/campus/hostel/buildings`, `/campus/library/loans`, `/campus/library/overdue`, `/communication/*`, `/insights/*`, `/admin/*` have no mobile route. Mobile reaches the same data through its tab roots and Home tiles.
 - **Same noun, different path.** Invoices are `/finance/invoices` on web and `/fees` (+ `/fees/invoices/:id`) on mobile. Timetable/attendance/results are `/academics/*` on web and `/learning/*` on mobile. Hostel is `/campus/hostel` on web and `/hostel` (tab) plus `/campus/hostel` (full-screen) on mobile. The web redirects above bridge the mobile nouns.
 - **Same path, different screen.** `/campus/hostel` is the web hostel dashboard and the mobile full-screen hostel page; `/messages/alerts` is the web alerts list and the mobile inbox; `/home` is the web role dashboard and the mobile tab home (family dashboard vs staff dashboard).
@@ -177,11 +177,11 @@ redirect.
 
 - **Gap 1 (backend).** No preset grants any `hostel.*`, `library.*`, `transport.*` or `facilities.*` permission, so every web Campus route refuses every preset role (warden included) and the Campus SideNav group hides for all of them. The mobile campus routes exist but the server refuses the same calls.
 - **Gap 2 (backend).** The `institution_administrator` preset lacks `students.record.read`, `finance.invoice.read`, `attendance.mark` and `assessment.marks.enter`, so the preset admin gets the no-permission guard on `/finance/invoices`, `/finance/invoices/:id` and the student profile, and an error state on the attendance-session list, even though its dashboard KPIs link there.
-- **Gap 3 (backend).** `ListSlots` requires `academics.timetable.manage`, so `/academics/timetable` (and the mobile timetable tab for staff) 403s for teachers and parents; the KPI tiles that point there land on the guard.
-- **Gap 4 (backend).** No `analytics.dashboard.read` for accountant or teacher presets. The accountant dashboard routes around it with reconciliation; the teacher dashboard does not and hard-fails (gap 10).
+- **Gap 3 (backend) — FIXED for teachers, option (i), 2026-12-08.** `ListSlots`/`GetSlot` now accept `academics.timetable.manage` OR `academics.structure.read` (`internal/domains/timetable/service.go`, `requireAnyPermission`); all 7 write paths stay manage-only. Teachers hold `structure.read`, so `/academics/timetable` (and the mobile timetable tab for staff) now renders for them, and the teacher KPI "My classes today" drills down to the rendered page (`apps/web/tests/kpi-teacher.spec.ts`). Parents still hold neither permission, so a parent's timetable read still 403s and Learning still shows the role wall for parents — that half is an open user decision (grant a read, add a parent-scoped read, or accept the wall).
+- **Gap 4 (backend).** No `analytics.dashboard.read` for accountant or teacher presets. The accountant dashboard routes around it with reconciliation; the teacher dashboard now routes around it too (its KPI row reads only what the teacher preset holds — see gap 10).
 - **Gap 6 (backend).** `GET /api/v1/hr/staff` is not registered (404), so `/people/staff` always renders the error state.
-- **Gap 10 (new, found by the Playwright drill-down tests 2026-12-07).** The teacher dashboard calls the academic analytics dashboard, which 403s for teachers, so the whole teacher dashboard is an error state and its four KPI tiles never render. The KPI destinations themselves were verified by direct navigation in `apps/web/tests/kpi-teacher.spec.ts`.
+- **Gap 10 (found by the Playwright drill-down tests 2026-12-07) — FIXED at UI level, 2026-12-08.** The teacher dashboard no longer calls the academic analytics dashboard as a gate: it renders its KPI row from reads the teacher preset holds (Attendance unmarked, Marks due, Messages, My classes today — the last now works via the gap-3 fix), each with a live value and a drill-down; the generic error state is load-failure-only. The analytics dashboard itself still 403s for teachers (gap 4), and the heatmap table path is proven only against the two seeded Grade 8 sessions.
 - **`/biometric-opt-in` is a stand-in.** No dedicated screen exists; the route renders the login page, which offers biometric enrolment after a password login (`app_router.dart` GAP comment).
 - **`/profile` is a redirect, not a screen.** It redirects to `/me`.
-- **`/fees/invoices/:id` on web drops the id.** The redirect goes to the unfiltered invoices list, not to the invoice detail.
+- **`/fees/invoices/:id` on web preserves the id (fixed 2026-12-08).** The redirect goes to `/finance/invoices/:id` (`FeesInvoiceRedirect` in `App.tsx`), so a shared mobile link lands on the invoice detail.
 - **Web write UI is missing.** Messages can be read but not sent, institution settings and notification preferences are read-only, and roles cannot be edited (no role-management endpoint). The routes exist; the actions do not.

@@ -569,3 +569,49 @@ its servers.
   Proposed alternative for the user: a scoped terms/calendar read
   (new permission for calendar reads only) or section-filtered
   `GetConfig` for family roles. The gate stays MET.
+
+## Follow-up — Soft Lavender Campus restyle (CHANGES.md), post-gate direction change (2026-12-09)
+
+The user pasted a new UI direction on 2026-12-09 ~14:04 IST ("Soft Lavender Campus", 7 reference screens; borrow patterns, never brands). The gate stays MET: this is a post-gate direction change, not a re-gate. Nothing below changes an API call, a permission, or a backend preset; the restyle units touched UI surfaces only. Work landed on main as restyle commits U1 through U12 plus U12b (tokens, widgets, navigation, Home, Pay, lists, steppers, images, final pass); the coordinator verified each landing on the rebased tree. Verification numbers for the final tree are at the end of this section.
+
+### Per-section verdicts
+
+| Section | Verdict | Evidence |
+|---|---|---|
+| Tokens | MET | `lavender` + `lavenderDark` in `tokens.json`, generator deterministic (zero diff on re-run), `check.py` PASS (worst lavender 4.80:1, lavenderDark 4.64:1), Hanken Grotesk bundled on both surfaces (no network fonts), lavender the default on both surfaces. Gradient-CSS bug found and fixed in the program (generator emits 8-digit AARRGGBB stops as `rgba()` for CSS; Dart was already correct). Tailwind-theme bug found and fixed (the `@theme` fragment no longer emits `--color-*`, so `[data-theme]` blocks win). Legacy `light` / `dark` / `highContrast` modes kept by design. |
+| Navigation | MET | Mobile: `FloatingPillNav` replaces the 5-tab bar (4 icon-only items per role, Me moved to the top-right initials avatar, bell opens the Alerts sheet, `+` opens the role quick-action sheet; `StatefulShellRoute` kept). Web: search-first shell (SearchScope + scope dropdown + ⌘K palette, Explore ▾ mega menu from role-filtered `nav.ts` groups, bell + avatar + context-aware `+ New`, 1280px max width). `docs/NAV_MAP.md` was re-verified against the code in the final pass (every route in `app_router.dart`, `App.tsx` and `nav.ts` present; 9 stale rows fixed, incl. the gap-3 timetable roles, the `/fees/invoices/:id` redirect now preserving the id, and the `/me` entry point moving from tab to avatar). |
+| Mobile screens | MET | Home is "My Children" (one `ObjectCard` per child, 4 health bars, hero promo, feed; every card/bar/row deep-links through `app_router.dart`). Pay is feed → invoice preview + bottom sheet → Pay (idempotency key kept). Upload document is a real route with capture review + action dock. Stepper flows (onboarding, link-child, admission with real POST, out-pass, apply leave, post notice) share one scaffold + `VerticalStepper`. `flutter analyze` clean; `flutter test` 456 pass / 4 skipped (480 at U11 minus 24 tests deleted with the dead pre-lavender bento Home in the final pass; no behaviour lost, the live Home is the lavender DashboardPage). |
+| Web shell | MET | Letter sidebar removed; header is logo · SearchScope · Explore ▾ · bell + unread badge · initials avatar · `+ New` pill. Dashboard rebuilt (greeting, urgent-item hero per role, 4 KPI cards with unchanged destinations, chart cards, Approvals/Activity feed). All three §4.3 fixes landed: footer renders nothing when `tenant_name` is undefined; invoices no longer stick on skeletons after hard reload (single-flight bootstrap + refresh); "Attendance today 0.0%" with 0 sessions reads "No sessions marked yet". `npm run build` green; search-shell 12/12, theme-override 5/5. |
+| Web pages | MET | Every list page rebuilt on `ListChrome` (CountTabs with live counts, ChipRail of server-validated filter values with live counts, grid/table toggle remembered per page, 480px detail drawer; student grid cards carry the 4 mini health bars). Wizards (Admit student, Create fee plan) use a centred sheet with a vertical stepper. Playwright proves every KPI and every count tab lands on its filtered destination; `restyle-lists.spec.ts` was hardened in the final pass so its count assertions read the live count from the API at test time instead of hard-coding seed values (the shared DB holds applications created by other units' verification). |
+| Images | MET (with limits) | All 34 §6 images generated and wired under identical filenames on both surfaces (11 object renders, 6 line illustrations, 5 hero banners, 12 avatars, never from a real child's photo). Mobile selects heroes by notice title (`heroBannerForNotice`); web wires the fee-reminder and exam-week heroes on the dashboard. Limits, honestly: the image tool cannot output true transparency, so objects/lines sit on a plain very light lavender/white background instead of alpha; the two surfaces ship ~29 MB of unoptimized PNGs each; the annual-day and sports-day heroes have no web selector (no events endpoint, no title matcher on web). |
+| Fixes (§3.3 / §4.3) | PARTIAL | Done: §3.3 fix 1 (Home renders children + feed with missing data, empty-state card never hides), fix 2 (overdue maps to `status.danger` with an "Overdue" label), fix 4 (parent balance computed from readable invoices, never the ledger), fix 5 (no serif anywhere, no teal pill, no `BottomNavigationBar`; verified by grep in the final pass), fix 6 (Firebase `try/catch` fallback kept in `main.dart`); §4.3 fixes 1–3 (above). NOT done: §3.3 fix 3, the Learning wall for a parent — see the open decisions below. |
+
+### User decisions still open
+
+1. **Learning wall for parents.** A parent's timetable read 403s (the parent preset holds neither `academics.timetable.manage` nor `academics.structure.read`), so Learning shows "Timetable is not available for your role". Gap 3 option (i) fixed this for teachers only. The user has not chosen: grant parents a read, add a parent-scoped timetable read, or accept the wall.
+2. **Parent terms read.** The Results port is proven for staff, but for parents the term picker stays disabled (`GET /terms` needs `institution.profile.read`, staff-only). The broad grant to family roles was audited and STOPPED (2026-12-09 ~18:51 IST): that permission also gates `GET /institution/config`, which returns the full tenant config blob as free-form JSON with no section filtering. The alternatives awaiting the user are a scoped terms/calendar read, or a section-filtered `GetConfig` for family roles.
+
+### Known limitations (carried, not blockers)
+
+- The web CSRF token lives only in JS memory: a full page reload after login drops it, so a wizard POST 403s (`identity.csrf_invalid`) until a 401 triggers a refresh. The specs navigate client-side only, as a user does.
+- Three stepper submits are deliberately submit-less: apply leave (no leave endpoint server-side — validates, reviews, copies a summary), post notice (teacher preset lacks `communication.conversation.manage`), link-child (needs `students.record.manage` plus lookup by admission number). Admission submit is real.
+- The annual-day and sports-day heroes have no web selector; the two surfaces ship ~29 MB of unoptimized PNGs each; generated objects sit on a light background, not true alpha.
+- No real-device check exists (mobile is headless widget tests, web is headless Playwright); contrast is proven at token level only; offline is proven at widget level, not with a real network drop.
+- The 8 other U6 backend gaps (incl. `/institution/config` open to all authenticated users) and the missing endpoints (live trip/position, rooms list, report-card by id) remain out of scope, as before. The pre-lavender bento Home (`home_bento.dart`, `StatTile`/`BentoGrid`, the old `TopBar`) was deleted as dead code in the final pass; the legacy light/dark/high-contrast token modes stay by design.
+
+### Coordinator verification numbers (final restyle tree, local main `9aaf919`)
+
+- Go: `gofmt -l .` clean, `go vet ./...` pass.
+- Go with a real DB: **375 pass / 0 fail / 0 skip under `TZ=Asia/Kolkata`, 375 / 0 / 0 under `TZ=UTC`** (`go test -count=1 -p 1 -v ./...`, re-provisioned after the 19th VM replacement).
+- Flutter mobile: `flutter analyze` no issues; `flutter test` **456 pass / 4 skipped**.
+- Flutter explorations (archive-marked, untouched): `flutter test` **121/121**.
+- Web: `npm run build` green (922.03 kB JS, chunk-size warning, no code splitting yet).
+- Playwright (headless shell 1248, live Go backend on :8080 against `scratch_web`, JSON reporter, run by the coordinator on the merged main tree): **133 passed / 6 skipped / 0 failed / 0 flaky on 139** (the 6 skips are `component-gallery.spec.ts` by design). This run closed the loop on the final tree: PG19's run 1 on the pre-fix tree was 130/6/3, the 3 failures being spec-string mismatches in the hardened `restyle-lists.spec.ts` (wrong tab label, missing space in chip text), fixed by U12b and proven 13/13 live twice before landing.
+- Tokens: `check.py` PASS (worst lavender 4.80:1, lavenderDark 4.64:1).
+- No API or permission changes in the restyle: the final diff touches no Go code, no preset, no `tokens.json` and no generator.
+
+### Done / In progress / Left (restyle close)
+
+- Done: tokens, navigation, mobile screens, web shell, web pages, images, §3.3/§4.3 fixes except the Learning wall; NAV_MAP.md re-verified against code; `restyle-lists.spec.ts` hardened to live API counts; old theme archived (dead bento Home deleted, legacy modes kept); full verification green on the final tree (above).
+- In progress: none. No workers running.
+- Left: the two user decisions above; the carried limitations above. Restyle units were pushed incrementally through the program per standing practice (remote main already held U1–U11 before this section was written); U12 + U12b + this section push with the close.

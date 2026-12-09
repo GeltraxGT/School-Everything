@@ -1,9 +1,55 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   SEEDED_INVOICE_NUMBER,
   SEEDED_OVERDUE_INVOICE_NUMBER,
   loginAs,
 } from './helpers';
+
+// Live counts, read from the API at test time, in the logged-in
+// page's context (the API is cookie-authenticated, so fetch carries
+// the session). The shared scratch_web DB legitimately holds rows
+// created by other units' verification — U10's wizard applications
+// made the old hard-coded Admissions 0 fail — so no count in this
+// spec is hard-coded: every expected count comes from the same list
+// endpoint (same filter, page_size=1, pagination.total_items) the
+// tab or chip itself reads. What stays hard-coded is only the
+// seeded fixture's own identity (Asha Smoke, INV-000001/000002),
+// which exists regardless of extra rows.
+async function liveCount(
+  page: Page,
+  endpoint: string,
+  query: Record<string, string> = {},
+): Promise<number> {
+  const params = new URLSearchParams({ ...query, page_size: '1' }).toString();
+  return page.evaluate(async (url) => {
+    const res = await fetch(url, { credentials: 'include' });
+    if (!res.ok) throw new Error(`live count ${url} -> ${res.status}`);
+    const body = (await res.json()) as { pagination: { total_items: number } };
+    return body.pagination.total_items;
+  }, `${endpoint}?${params}`);
+}
+
+/** Assert a count tab / chip shows its live API count. The label is
+ *  exact (no substring match, so 12 never passes as 2); the count is
+ *  formatted the same way the component formats it. Returns the
+ *  live count for the caller to reuse against the destination list.
+ *  `separator` mirrors how the component joins label and count:
+ *  CountTabs renders "Label 1" (space), ChipRail renders "Label1"
+ *  (no space), so chip calls pass ''. */
+async function expectLiveCount(
+  page: Page,
+  testId: string,
+  label: string,
+  endpoint: string,
+  query: Record<string, string> = {},
+  separator = ' ',
+): Promise<number> {
+  const live = await liveCount(page, endpoint, query);
+  await expect(page.getByTestId(testId)).toHaveText(
+    `${label}${separator}${live.toLocaleString('en-IN')}`,
+  );
+  return live;
+}
 
 // Lavender list pages (CHANGES §4.2, restyle-U9): CountTabs,
 // ChipRail and the grid/table toggle on every list page, the 480px
@@ -19,11 +65,14 @@ test.describe('count tabs land on their filtered destination', () => {
     await page.goto('/students');
     await expect(page.getByTestId('students-table')).toBeVisible();
     await expect(page.getByTestId('count-tabs')).toBeVisible();
-    // Live counts from the list endpoints: 2 students, 1 guardian,
-    // 0 applications. Staff has no count: its endpoint 404s.
-    await expect(page.getByTestId('count-tab-students')).toContainText('2');
-    await expect(page.getByTestId('count-tab-guardians')).toContainText('1');
-    await expect(page.getByTestId('count-tab-admissions')).toContainText('0');
+    // Live counts from the list endpoints, read at test time: the
+    // shared DB holds applications created by other units'
+    // verification, so the Admissions tab correctly shows a live
+    // count instead of the seed's 0. Staff has no count: its
+    // endpoint 404s.
+    await expectLiveCount(page, 'count-tab-students', 'Students', '/api/v1/students');
+    await expectLiveCount(page, 'count-tab-guardians', 'Guardians', '/api/v1/guardians');
+    await expectLiveCount(page, 'count-tab-admissions', 'Admissions', '/api/v1/admissions/applications');
 
     await page.getByTestId('count-tab-guardians').click();
     await expect(page).toHaveURL(/\/people\/guardians$/);
@@ -39,12 +88,12 @@ test.describe('count tabs land on their filtered destination', () => {
     await expect(page.getByTestId('students-table')).toBeVisible();
   });
 
-  test('Finance tabs: Invoices 2, Payments 0, Reports 0', async ({ page }) => {
+  test('Finance tabs: Invoices, Payments, Reports with live counts', async ({ page }) => {
     await page.goto('/finance/invoices');
     await expect(page.getByTestId('invoices-table')).toBeVisible();
-    await expect(page.getByTestId('count-tab-invoices')).toContainText('2');
-    await expect(page.getByTestId('count-tab-payments')).toContainText('0');
-    await expect(page.getByTestId('count-tab-finance-reports')).toContainText('0');
+    await expectLiveCount(page, 'count-tab-invoices', 'Invoices', '/api/v1/finance/invoices');
+    await expectLiveCount(page, 'count-tab-payments', 'Payments', '/api/v1/finance/payments');
+    await expectLiveCount(page, 'count-tab-finance-reports', 'Reports', '/api/v1/analytics/reports');
 
     await page.getByTestId('count-tab-payments').click();
     await expect(page).toHaveURL(/\/finance\/payments$/);
@@ -55,12 +104,12 @@ test.describe('count tabs land on their filtered destination', () => {
     await expect(page.getByTestId('invoices-table')).toBeVisible();
   });
 
-  test('Academics tabs: Classes 1, Attendance 2, Assessments 3', async ({ page }) => {
+  test('Academics tabs: Classes, Attendance, Assessments with live counts', async ({ page }) => {
     await page.goto('/academics/classes');
     await expect(page.getByTestId('classes-table')).toBeVisible();
-    await expect(page.getByTestId('count-tab-classes')).toContainText('1');
-    await expect(page.getByTestId('count-tab-attendance')).toContainText('2');
-    await expect(page.getByTestId('count-tab-assessments')).toContainText('3');
+    await expectLiveCount(page, 'count-tab-classes', 'Classes & Sections', '/api/v1/academics/structures');
+    await expectLiveCount(page, 'count-tab-attendance', 'Attendance', '/api/v1/attendance/sessions');
+    await expectLiveCount(page, 'count-tab-assessments', 'Assessments', '/api/v1/assessment/assessments');
 
     await page.getByTestId('count-tab-assessments').click();
     await expect(page).toHaveURL(/\/academics\/assessments$/);
@@ -88,35 +137,47 @@ test.describe('chip rail filters the list', () => {
     await loginAs(page, 'admin');
   });
 
-  test('Students: Enrolled chip keeps both students, Withdrawn empties the list', async ({ page }) => {
+  test('Students: Enrolled chip keeps the enrolled students, Withdrawn filters to the withdrawn ones', async ({ page }) => {
     await page.goto('/students');
     await expect(page.getByTestId('students-table')).toBeVisible();
     await expect(page.getByTestId('chip-rail')).toBeVisible();
-    await expect(page.getByTestId('chip-rail-enrolled')).toContainText('2');
+    const enrolled = await expectLiveCount(page, 'chip-rail-enrolled', 'Enrolled', '/api/v1/students', {
+      enrollment_status: 'enrolled',
+    }, '');
+    const withdrawn = await expectLiveCount(page, 'chip-rail-withdrawn', 'Withdrawn', '/api/v1/students', {
+      enrollment_status: 'withdrawn',
+    }, '');
 
     await page.getByTestId('chip-rail-enrolled').click();
     await expect(page).toHaveURL(/enrollment_status=enrolled/);
-    await expect(page.getByTestId('table-row')).toHaveCount(2);
+    await expect(page.getByTestId('table-row')).toHaveCount(enrolled);
 
     await page.getByTestId('chip-rail-withdrawn').click();
     await expect(page).toHaveURL(/enrollment_status=withdrawn/);
-    await expect(page.getByTestId('empty-state')).toBeVisible();
-    await expect(page.getByTestId('empty-state')).toContainText('No students yet');
+    await expect(page.getByTestId('table-row')).toHaveCount(withdrawn);
+    // The empty state only renders when no student is withdrawn;
+    // when the live count is non-zero the rows above are the proof.
+    if (withdrawn === 0) {
+      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await expect(page.getByTestId('empty-state')).toContainText('No students yet');
+    }
 
     await page.getByTestId('chip-rail-all').click();
     await expect(page).toHaveURL(/\/students$/);
-    await expect(page.getByTestId('table-row')).toHaveCount(2);
+    await expect(page.getByTestId('table-row')).toHaveCount(await liveCount(page, '/api/v1/students'));
   });
 
-  test('Invoices: Overdue chip shows only the overdue invoice', async ({ page }) => {
+  test('Invoices: Overdue chip shows only the overdue invoices', async ({ page }) => {
     await page.goto('/finance/invoices');
     await expect(page.getByTestId('invoices-table')).toBeVisible();
-    await expect(page.getByTestId('chip-rail-overdue')).toContainText('1');
-    await expect(page.getByTestId('chip-rail-issued')).toContainText('1');
+    const overdue = await expectLiveCount(page, 'chip-rail-overdue', 'Overdue', '/api/v1/finance/invoices', {
+      status: 'overdue',
+    }, '');
+    await expectLiveCount(page, 'chip-rail-issued', 'Issued', '/api/v1/finance/invoices', { status: 'issued' }, '');
 
     await page.getByTestId('chip-rail-overdue').click();
     await expect(page).toHaveURL(/\/finance\/invoices\?status=overdue$/);
-    await expect(page.getByTestId('table-row')).toHaveCount(1);
+    await expect(page.getByTestId('table-row')).toHaveCount(overdue);
     await expect(page.getByTestId('invoices-table')).toContainText(SEEDED_OVERDUE_INVOICE_NUMBER);
     await expect(page.getByTestId('invoices-table')).not.toContainText(SEEDED_INVOICE_NUMBER);
   });
@@ -130,11 +191,12 @@ test.describe('grid/table toggle', () => {
   test('Students switch to grid cards with 4 health bars, back to table, choice remembered', async ({ page }) => {
     await page.goto('/students');
     await expect(page.getByTestId('students-table')).toBeVisible();
+    const total = await liveCount(page, '/api/v1/students');
 
     await page.getByTestId('view-toggle-grid').click();
     await expect(page.getByTestId('students-table-grid')).toBeVisible();
     await expect(page.getByTestId('students-table')).toHaveCount(0);
-    await expect(page.getByTestId('grid-card')).toHaveCount(2);
+    await expect(page.getByTestId('grid-card')).toHaveCount(total);
     await expect(page.getByTestId('grid-card').first()).toContainText('Asha Smoke');
     await expect(page.getByTestId('grid-card').first()).toContainText('Grade 8');
     // The four health bars: Attendance has a value, Homework and
@@ -153,15 +215,16 @@ test.describe('grid/table toggle', () => {
     await expect(page.getByTestId('students-table-grid')).toBeVisible();
     await page.reload();
     await expect(page.getByTestId('students-table-grid')).toBeVisible();
-    await expect(page.getByTestId('grid-card')).toHaveCount(2);
+    await expect(page.getByTestId('grid-card')).toHaveCount(total);
   });
 
   test('Invoices grid cards carry a Paid bar', async ({ page }) => {
     await page.goto('/finance/invoices');
     await expect(page.getByTestId('invoices-table')).toBeVisible();
+    const total = await liveCount(page, '/api/v1/finance/invoices');
     await page.getByTestId('view-toggle-grid').click();
     await expect(page.getByTestId('invoices-grid')).toBeVisible();
-    await expect(page.getByTestId('grid-card')).toHaveCount(2);
+    await expect(page.getByTestId('grid-card')).toHaveCount(total);
     await expect(page.getByTestId('grid-card').first()).toContainText(SEEDED_OVERDUE_INVOICE_NUMBER);
     await expect(page.getByTestId('mini-health-bars').first()).toContainText('Paid');
   });
@@ -222,9 +285,15 @@ test.describe('Reports masonry grid', () => {
     await loginAs(page, 'admin');
     await page.goto('/finance/reports');
     await expect(page.getByTestId('reports-grid')).toBeVisible();
-    // No saved reports are seeded, so the live state is the empty
-    // state inside the masonry grid.
-    await expect(page.getByTestId('reports-grid')).toContainText('No saved reports yet.');
+    // The live report count decides which state the grid is in: the
+    // empty state when nothing is saved, one card per saved report
+    // otherwise. Nothing about the saved-report count is seeded.
+    const reports = await liveCount(page, '/api/v1/analytics/reports');
+    if (reports === 0) {
+      await expect(page.getByTestId('reports-grid')).toContainText('No saved reports yet.');
+    } else {
+      await expect(page.getByTestId('report-card')).toHaveCount(reports);
+    }
     await expect(page.getByTestId('reconciliation')).toContainText('Collected');
   });
 
@@ -233,10 +302,16 @@ test.describe('Reports masonry grid', () => {
     await page.goto('/insights/exports');
     await expect(page.getByTestId('count-tabs')).toBeVisible();
     await page.getByTestId('view-toggle-grid').click();
-    // No exports are seeded, so the live state is the empty state
-    // rather than masonry items; the toggle itself must switch.
-    await expect(page.getByTestId('exports-table')).toHaveCount(0);
-    await expect(page.getByTestId('empty-state')).toBeVisible();
-    await expect(page.getByTestId('empty-state')).toContainText('No exports');
+    // The live export count decides which state renders: the empty
+    // state when nothing is exported, one grid card per export
+    // otherwise.
+    const exportsCount = await liveCount(page, '/api/v1/analytics/exports');
+    if (exportsCount === 0) {
+      await expect(page.getByTestId('exports-table')).toHaveCount(0);
+      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await expect(page.getByTestId('empty-state')).toContainText('No exports');
+    } else {
+      await expect(page.getByTestId('grid-card')).toHaveCount(exportsCount);
+    }
   });
 });

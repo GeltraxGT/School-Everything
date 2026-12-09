@@ -268,6 +268,37 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~23:55 IST: U12 + U12b LANDED, FINAL SUITE
+  GREEN 133/6/0 — RESTYLE PROGRAM CLOSED (pending the
+  user's two decisions). U12 `12145fd` (21 files,
+  +116/-987) + U12b `9aaf919` (1 file, +11/-7) merged onto
+  main. U12b fixed the 3 spec-string mismatches from
+  PG19's run 1 (tab label "Classes & Sections"; chip text
+  with no space — CountTabs renders label+space+count,
+  ChipRail renders label+count with no separator);
+  coordinator verified the fixed spec live 13/13 before
+  merging. Final full Playwright suite run BY THE
+  COORDINATOR on the merged main tree (JSON
+  /tmp/u12-final-suite.json, PG19 backend :8080):
+  133 passed / 6 skipped / 0 failed / 0 flaky on 139 —
+  exactly the expected counts; suite exit 0. That closes
+  every §5 acceptance item (see the PHASE6_GATE.md
+  follow-up section, written by the coordinator from
+  U12's draft with measured numbers). PHASE6_GATE.md
+  follow-up section added (post-gate direction change,
+  gate stays MET; per-section verdicts: tokens MET,
+  navigation MET, mobile screens MET, web shell MET, web
+  pages MET, images MET with limits, fixes PARTIAL on
+  the Learning wall only). Verification numbers on the
+  final tree: Go 375/0 both TZs, flutter mobile 456/4,
+  explorations 121/121, web build green, Playwright
+  133/6/0, tokens check.py PASS. No API or permission
+  changes in the whole restyle. Two VM replacements hit
+  this program's final stretch (18th, 19th); both
+  recovered inside re-provision units. No workers
+  running. Left: the two user decisions (Learning wall
+  for parents; parent terms-read alternative) and the
+  carried limitations recorded in the gate section.
 - 2026-12-09 ~23:12 IST: PG19 FULL SUITE — 130/6/3 (run 1),
   3 FAILURES ARE SPEC-STRING BUGS, NOT REGRESSIONS.
   PG19 re-provisioned PostgreSQL after the 19th VM
