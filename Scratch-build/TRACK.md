@@ -268,6 +268,62 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~18:25 IST: U6 WEB SHELL — VERIFIED TARGETED,
+  FULL SUITE BLOCKED BY 17TH VM REPLACEMENT. Worker commit
+  `dc2ff05` (10 files, +978/-258, rebased onto main
+  `65b5b50`): letter sidebar removed — header is now logo ·
+  SearchScope (scope dropdown + input + ⌘K palette) ·
+  Explore ▾ mega menu from role-filtered nav.ts groups ·
+  bell + unread badge · initials avatar (Campus / Role /
+  Theme / Sign out) · black "+ New" pill; 1280px max width,
+  32px gutters; below 1024px search → icon, Explore →
+  full-screen sheet; Dashboard rebuilt (greeting, urgent
+  hero per role, 4 KPI cards with unchanged destinations,
+  chart cards, Approvals/Activity feed); stale index.css
+  line-5 comment fixed. §4.3 all three diagnosed live and
+  fixed: (a) footer "undefined · …" — server GET /me
+  returns memberships with NO tenant_name field, so the
+  footer now renders only when tenant_name is a non-empty
+  string; (b) invoices stuck on skeletons after hard reload
+  — StrictMode double effect fired two concurrent GET /me
+  → two concurrent POST /refresh, loser 500s on the
+  rotating token and its retry backoff held the skeleton;
+  fixed with single-flight bootstrap + single-flight
+  refresh in lib/auth.tsx (refreshInFlight /
+  bootstrapPromise refs); new spec asserts an expired
+  session hard reload renders the invoices table with
+  exactly one refresh POST; (c) "Attendance today 0.0%"
+  with 0 sessions now reads "No sessions marked yet"
+  (principal + family KPIs). Coordinator verified:
+  npm run build green; search-shell (12) + theme-override
+  (5) = 17/17 on the coordinator's own vite :5175 against
+  the then-healthy backend; auth.tsx single-flight
+  mechanism confirmed in the diff. Deviations: "+ New"
+  deep-links to the intake/list page (no create routes
+  exist); SearchScope submit for Invoices/Messages/Audit
+  lands without ?q= (those pages have no query filter);
+  "+ New" uses the ink token, not hard-coded black.
+  FULL SUITE: first attempt failed to start (Vite 8
+  command-lock: the config webServer tried to start a
+  second dev process while the coordinator's :5176 vite
+  held the lock — lesson: never pre-start a vite when
+  Playwright manages one); second attempt ran 32.3 min
+  and gave 10 passed / 6 skipped — ONLY the no-auth tests
+  (unauth redirects, wrong password, skeleton,
+  theme-override 5/5) — because the 17TH VM REPLACEMENT
+  hit mid-run (~12:18 UTC): PostgreSQL wiped, /tmp wiped,
+  :8080 backend dead from the start of the run. NOT a U6
+  regression. Fix-run verification CLOSED meanwhile
+  (per MEMORY.md): Playwright resolved 104 passed /
+  6 skipped / 0 failed on 110 tests, matching the
+  coordinator — so the pre-U6 baseline is 104/6/0, and
+  U6 adds 12 tests (expect ~116/6/0 on 122). PG17 worker
+  spawned to re-provision PostgreSQL per POSTGRES_SETUP.md,
+  rebuild scratch_web + smoke users, restart the backend,
+  re-verify Go 375/375 both TZs + flutter 453/4, and run
+  the full Playwright suite (JSON) on the U6 worktree.
+  U6 lands only after that suite is green (modulo known
+  screen-states flakes, re-proven by re-run).
 - 2026-12-09 ~16:36 IST: U7 MOBILE HOME LANDED + VERIFIED.
   Worker commit `cd674e4` (14 files, +1491/-556, rebased onto
   the fix run's F3 merge `299dd2a` first — clean, re-verified
