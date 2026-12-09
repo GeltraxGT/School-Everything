@@ -268,6 +268,37 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~23:12 IST: PG19 FULL SUITE — 130/6/3 (run 1),
+  3 FAILURES ARE SPEC-STRING BUGS, NOT REGRESSIONS.
+  PG19 re-provisioned PostgreSQL after the 19th VM
+  replacement, rebuilt scratch_web + smoke users (admin
+  login 200, applications 0 / fee plans 0 at handover),
+  backend left running on :8080 (pid 5761). Coordinator
+  verified from the raw JSON (run 2) and logs: Go 375/0
+  both TZs (counted in both logs), flutter mobile 456/4,
+  explorations 121/121, backend ready 200. Run 1 (clean
+  seed, 23.9 min): 130 passed / 6 skipped / 3 failed.
+  All 3 failures are in the hardened restyle-lists.spec.ts
+  on its first-ever live run, all in the expectLiveCount
+  helper, live counts CORRECT in every case: (1) Academics
+  tabs expected "Classes 1", got "Classes & Sections 1"
+  — the test's label is wrong, the UI tab is "Classes &
+  Sections"; (2) Students chip expected "Enrolled 2",
+  got "Enrolled2" — chips render label+count with no
+  space, the helper adds one; (3) Invoices chip expected
+  "Overdue 1", got "Overdue1" — same. Targeted re-run
+  10/3 byte-identical: deterministic, fix belongs in the
+  spec. Run 2 (JSON): 127/6/6 — the extra 3 are cross-run
+  wizard rows (wizards tests create real rows every run,
+  not idempotent on a shared DB; kpi-principal Open
+  approvals + 2 wizard strict-mode violations), PROVEN
+  not regressions by a clean-state 12/12 re-run after
+  deleting the wizard rows; handover state restored to
+  0/0. Screen-states offline sub-cases all passed this
+  run. U12b micro-worker spawned to fix the 3 spec
+  strings (branch from the U12 commit 2c9316e, re-run the
+  spec live twice, expect 13/13) against the PG19
+  backend. U12 lands after U12b is green.
 - 2026-12-09 ~22:05 IST: U12 FINAL PASS — VERIFIED EXCEPT
   PLAYWRIGHT, BLOCKED BY 19TH VM REPLACEMENT. Worker commit
   `2c9316e` (21 files, +116/-987, base `9912ce0`): NAV_MAP
