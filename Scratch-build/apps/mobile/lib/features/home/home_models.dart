@@ -66,6 +66,8 @@ class ParentHomeData {
     this.feeInvoiceId,
     this.feeAmountPaise,
     this.feeDueLabel,
+    this.feeStatus,
+    this.feeDueDate,
     this.busRoute,
     this.busDelayMinutes,
     this.busTripId,
@@ -88,6 +90,14 @@ class ParentHomeData {
   final String? feeInvoiceId;
   final int? feeAmountPaise;
   final String? feeDueLabel;
+
+  /// Raw invoice status (`issued`, `overdue`, `paid`, …) and raw
+  /// ISO due date. The tile derives Overdue vs Due from them
+  /// ([isFeeOverdue]); without them an overdue invoice would
+  /// render as merely "Due".
+  final String? feeStatus;
+  final String? feeDueDate;
+
   final String? busRoute;
   final int? busDelayMinutes;
   final String? busTripId;
@@ -201,6 +211,27 @@ class TransportHomeData {
   final int? totalTrips;
 }
 
+/// Whether a fee counts as overdue (CHANGES.md §3.3 fix 2): the
+/// server says `overdue`, or the due date has passed while money
+/// is still outstanding. A due date in the future, or nothing
+/// outstanding, is merely due. The check is pure and takes the
+/// clock as a parameter so tests can pin it.
+bool isFeeOverdue({
+  required String status,
+  required String dueDate,
+  required int outstandingMinorUnits,
+  DateTime? now,
+}) {
+  if (status == 'overdue') return true;
+  if (status == 'paid' || outstandingMinorUnits <= 0) return false;
+  final due = DateTime.tryParse(dueDate);
+  if (due == null) return false;
+  final today = now ?? DateTime.now();
+  final dueDay = DateTime(due.year, due.month, due.day);
+  final todayDay = DateTime(today.year, today.month, today.day);
+  return todayDay.isAfter(dueDay);
+}
+
 String _childQuery(HomeChild child, String term) =>
     'child=${Uri.encodeComponent(child.id)}&term=${Uri.encodeComponent(term)}';
 
@@ -254,16 +285,23 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
   if (data.feeInvoiceId != null &&
       data.feeAmountPaise != null &&
       data.feeDueLabel != null) {
+    final overdue = isFeeOverdue(
+      status: data.feeStatus ?? 'issued',
+      dueDate: data.feeDueDate ?? '',
+      outstandingMinorUnits: data.feeAmountPaise!,
+    );
     tiles.add(
       HomeTileData(
         id: 'fees',
         title: 'Fee due',
         value: formatIndianRupees(data.feeAmountPaise!),
-        detail: 'Due ${data.feeDueLabel!}',
+        detail: overdue
+            ? 'Overdue since ${data.feeDueLabel!}'
+            : 'Due ${data.feeDueLabel!}',
         icon: Icons.receipt_long_outlined,
         destination: '/fees/invoices/${data.feeInvoiceId!}',
-        statusLabel: 'Due',
-        statusKind: TileStatus.warning,
+        statusLabel: overdue ? 'Overdue' : 'Due',
+        statusKind: overdue ? TileStatus.danger : TileStatus.warning,
       ),
     );
   }

@@ -114,7 +114,10 @@ Map<String, dynamic> bentoNotificationJson() => {
   'created_at': '2026-12-06T09:00:00Z',
 };
 
-/// The dashboard's reads, in the order [_load] sends them.
+/// The dashboard's reads, in the order [_load] sends them: the
+/// students list, then per child attendance, structures, terms,
+/// report cards, timetable, and invoices, then unread, inbox,
+/// conversations, assignments, and the route.
 List<http.Response> bentoDashboardScript() => [
   jsonResponse(pageOf([bentoStudentJson()]), 200),
   jsonResponse({
@@ -128,6 +131,11 @@ List<http.Response> bentoDashboardScript() => [
     'excused': 0,
     'attendance_percentage': 90.0,
   }, 200),
+  jsonResponse(pageOf(<Map<String, dynamic>>[]), 200),
+  jsonResponse(pageOf([bentoTermJson()]), 200),
+  jsonResponse(pageOf([bentoReportCardJson()]), 200),
+  jsonResponse(pageOf(bentoTimetableJson()), 200),
+  jsonResponse(pageOf([bentoInvoiceJson()]), 200),
   jsonResponse({
     'data': [
       {'conversation_id': 'thread-1', 'unread_count': 2},
@@ -135,12 +143,6 @@ List<http.Response> bentoDashboardScript() => [
     'total_unread': 2,
   }, 200),
   jsonResponse(pageOf([bentoNotificationJson()]), 200),
-  jsonResponse(pageOf([bentoTermJson()]), 200),
-  jsonResponse(pageOf([bentoReportCardJson()]), 200),
-  jsonResponse(pageOf(bentoTimetableJson()), 200),
-  jsonResponse(pageOf([bentoInvoiceJson()]), 200),
-  jsonResponse(pageOf([bentoAssignmentJson()]), 200),
-  jsonResponse(bentoRouteJson(), 200),
   jsonResponse(
     pageOf([
       conversationJson(
@@ -151,6 +153,8 @@ List<http.Response> bentoDashboardScript() => [
     ]),
     200,
   ),
+  jsonResponse(pageOf([bentoAssignmentJson()]), 200),
+  jsonResponse(bentoRouteJson(), 200),
 ];
 
 /// Path-based handlers for the full router: the page handlers plus
@@ -225,9 +229,15 @@ Future<GoRouter> routerWithBento(ThemeModeController controller) async {
 
 void main() {
   group('Home bento, live from scoped data', () {
-    testWidgets('all seven parent tiles render from real reads', (
+    testWidgets('the lavender Home renders from real reads', (
       tester,
     ) async {
+      // A tall surface keeps the hero and the feed on screen, so
+      // no assertion needs the list to scroll first.
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fake = FakeHttpClient(bentoDashboardScript());
       await tester.pumpWidget(
         wrap(
@@ -239,25 +249,30 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final title in [
+      expect(find.text('My Children'), findsOneWidget);
+      expect(find.text('Riya Singh'), findsOneWidget);
+      for (final label in [
         'Attendance',
-        'Half-yearly results',
-        'Next period',
-        'Fee due',
-        'Bus 7',
-        'Notice',
-        'Class teacher chat',
+        'Homework',
+        'Results',
+        'Fees',
       ]) {
-        expect(find.text(title), findsOneWidget, reason: title);
+        expect(find.text(label), findsOneWidget, reason: label);
       }
       expect(find.text('90.0%'), findsOneWidget);
       expect(find.text('A · Rank 3'), findsOneWidget);
-      expect(find.text('P1'), findsOneWidget);
-      expect(find.text('08:00–08:45'), findsOneWidget);
-      expect(find.text('₹6,000'), findsOneWidget);
-      expect(find.text('Due 20 Dec'), findsOneWidget);
-      expect(find.text('Pickup pending'), findsOneWidget);
+      expect(find.text('40% paid'), findsOneWidget);
+      expect(find.text('Not yet'), findsOneWidget);
+      expect(find.text('Estimated for this term'), findsOneWidget);
       expect(find.text('PTM 12 Dec'), findsOneWidget);
+      expect(find.text('Fee due'), findsOneWidget);
+      expect(find.text('₹6,000 · Due 20 Dec'), findsOneWidget);
+      expect(find.text('Pay now'), findsOneWidget);
+      expect(find.text('Next period'), findsOneWidget);
+      expect(find.text('P1 · 08:00–08:45'), findsOneWidget);
+      expect(find.text('Bus 7'), findsOneWidget);
+      expect(find.text('Pickup pending'), findsOneWidget);
+      expect(find.text('Class teacher'), findsOneWidget);
       expect(find.text('2 unread'), findsOneWidget);
       expect(find.text('Attendance — last 30 days'), findsNothing);
       expect(find.text('Messages'), findsNothing);

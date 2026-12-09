@@ -347,7 +347,7 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       expect(find.text('Aarav'), findsNothing);
-      expect(find.text('₹6,000'), findsOneWidget);
+      expect(find.text('₹6,000 · Due 20 Dec'), findsOneWidget);
       for (final leaked in [
         'school-wide',
         'overdue accounts',
@@ -362,6 +362,12 @@ void main() {
     testWidgets('every Home tile headline value appears exactly once', (
       tester,
     ) async {
+      // A tall surface keeps the hero and the feed on screen, so
+      // no value needs the list to scroll first.
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final fake = FakeHttpClient(bentoDashboardScript());
       await tester.pumpWidget(
         wrap(
@@ -376,8 +382,8 @@ void main() {
       for (final value in [
         '90.0%',
         'A · Rank 3',
-        'P1',
-        '₹6,000',
+        'P1 · 08:00–08:45',
+        '₹6,000 · Due 20 Dec',
         'Pickup pending',
         'PTM 12 Dec',
         '2 unread',
@@ -417,7 +423,7 @@ void main() {
   });
 
   group('gate 9.9: dynamic type at 200 percent does not clip', () {
-    testWidgets('Home renders all seven tiles with no overflow', (
+    testWidgets('Home renders the child card, hero, and feed with no overflow', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 1400);
@@ -442,13 +448,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       for (final title in [
+        'My Children',
+        'Riya Singh',
         'Attendance',
-        'Half-yearly results',
-        'Next period',
+        'Homework',
+        'Results',
+        'Fees',
         'Fee due',
+        'Next period',
         'Bus 7',
-        'Notice',
-        'Class teacher chat',
+        'Class teacher',
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
       }

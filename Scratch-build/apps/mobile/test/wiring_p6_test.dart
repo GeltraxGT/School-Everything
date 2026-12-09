@@ -7,6 +7,7 @@ import 'package:school_platform/core/auth/auth_state.dart';
 import 'package:school_platform/core/navigation/app_role.dart';
 import 'package:school_platform/core/navigation/navigation_scope.dart';
 import 'package:school_platform/core/models/models.dart';
+import 'package:school_platform/core/network/api_client.dart';
 import 'package:school_platform/core/auth/auth_repository.dart';
 import 'package:school_platform/core/storage/outbox.dart';
 import 'package:school_platform/core/storage/secure_credential_store.dart';
@@ -20,7 +21,13 @@ import 'package:school_platform/features/home/dashboard_page.dart';
 import 'package:school_platform/features/home/home_models.dart';
 
 import 'app_router_test.dart'
-    show currentLocation, meJsonFor, routerFor, studentJson;
+    show
+        LenientFakeClient,
+        currentLocation,
+        meJsonFor,
+        pageHandlers,
+        routerFor,
+        studentJson;
 import 'chat_repository_test.dart' show conversationJson, messageJson, pageOf;
 import 'finance_repository_test.dart'
     show apiWithFake, invoiceJson, paymentJson, receiptJson;
@@ -217,40 +224,60 @@ void main() {
 
   group('parent scoping', () {
     testWidgets('dashboard follows the scoped child', (tester) async {
-      final fake = FakeHttpClient([
-        jsonResponse(
-          pageOf([studentWithYear(), studentWithYear(id: 'child-2', firstName: 'Aarav')]),
-          200,
-        ),
-        jsonResponse({
-          'student_id': 'child-2',
+      // Path-based handlers: Home loads every linked child, so a
+      // scripted-order client cannot express the reads.
+      final handlers = pageHandlers();
+      handlers['/api/v1/students'] = (_) => jsonResponse(
+        pageOf([
+          studentWithYear(),
+          studentWithYear(id: 'child-2', firstName: 'Aarav'),
+        ]),
+        200,
+      );
+      handlers['/api/v1/attendance/summary'] = (uri) {
+        final scoped = uri.queryParameters['student_id'] == 'child-2';
+        return jsonResponse({
+          'student_id': uri.queryParameters['student_id'],
           'from': '2026-11-07',
           'to': '2026-12-06',
-          'total_sessions': 10,
-          'present': 9,
-          'absent': 1,
+          'total_sessions': scoped ? 10 : 0,
+          'present': scoped ? 9 : 0,
+          'absent': scoped ? 1 : 0,
           'late': 0,
           'excused': 0,
-          'attendance_percentage': 90.0,
-        }, 200),
-        jsonResponse({'data': [], 'total_unread': 0}, 200),
-        jsonResponse(pageOf([]), 200),
-      ]);
+          'attendance_percentage': scoped ? 90.0 : null,
+        }, 200);
+      };
+      final client = LenientFakeClient(handlers);
+      final api = ApiClient(
+        baseUrl: Uri.parse('http://localhost:8080'),
+        httpClient: client,
+        maxAttempts: 1,
+      );
+      api.csrfToken = 'csrf-1';
       await tester.pumpWidget(
         wrap(
           DashboardPage(
-            apiClient: apiWithFake(fake),
+            apiClient: api,
             currentUserId: 'user-1',
             initialChildId: 'child-2',
           ),
         ),
       );
       await tester.pumpAndSettle();
-      final summaryRequest = fake.requests.firstWhere(
-        (r) => r.url.path == '/api/v1/attendance/summary',
+      final summaryRequests = client.requests.where(
+        (u) => u.path == '/api/v1/attendance/summary',
       );
-      expect(summaryRequest.url.queryParameters['student_id'], 'child-2');
+      expect(
+        summaryRequests.map((u) => u.queryParameters['student_id']),
+        contains('child-2'),
+      );
       expect(find.text('90.0%'), findsOneWidget);
+      // The scoped child is listed first, above the other child.
+      expect(
+        tester.getTopLeft(find.text('Aarav Singh')).dy,
+        lessThan(tester.getTopLeft(find.text('Riya Singh')).dy),
+      );
     });
 
     testWidgets('a parent session renders no school-wide figures', (
@@ -340,6 +367,9 @@ void main() {
     testWidgets('student detail shows the record and its links', (
       tester,
     ) async {
+      // The detail loads the record, then the shared health
+      // loader: attendance summary, terms, the term report card,
+      // and invoices, in that order.
       final fake = FakeHttpClient([
         jsonResponse(studentWithYear(), 200),
         jsonResponse({
@@ -353,6 +383,33 @@ void main() {
           'excused': 0,
           'attendance_percentage': 90.0,
         }, 200),
+        jsonResponse(
+          pageOf([
+            {
+              'id': 'term-half',
+              'academic_year_id': 'year-1',
+              'name': 'Half-yearly',
+              'starts_on': '2026-09-01',
+              'ends_on': '2026-12-20',
+              'status': 'active',
+            },
+          ]),
+          200,
+        ),
+        jsonResponse(
+          pageOf([
+            {
+              'student_id': 'child-1',
+              'term_id': 'term-half',
+              'overall_percentage': 88.5,
+              'overall_grade': 'A',
+              'rank': 3,
+              'assessments': [],
+            },
+          ]),
+          200,
+        ),
+        jsonResponse(pageOf([invoiceJson()]), 200),
       ]);
       await tester.pumpWidget(
         wrap(
@@ -367,6 +424,9 @@ void main() {
       expect(find.text('Attendance'), findsOneWidget);
       expect(find.text('Results'), findsOneWidget);
       expect(find.text('Fees'), findsOneWidget);
+      expect(find.text('90.0%'), findsOneWidget);
+      expect(find.text('A · Rank 3'), findsOneWidget);
+      expect(find.text('40% paid'), findsOneWidget);
     });
 
     testWidgets('result detail loads the term report card', (tester) async {

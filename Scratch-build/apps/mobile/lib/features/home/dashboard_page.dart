@@ -3,46 +3,45 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/components/list_row.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
-import '../../core/models/finance_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/feed_card.dart';
+import '../../core/ui/hero_promo_card.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
-import '../academics/student_picker.dart';
 import '../campus/campus_repository.dart';
 import '../chat/conversations_repository.dart';
 import '../finance/finance_repository.dart';
-import '../home/screen_states.dart';
 import '../notifications/inbox_repository.dart';
-import 'home_bento.dart';
+import 'child_health.dart';
+import 'child_home_card.dart';
 import 'home_models.dart';
+import 'screen_states.dart';
 
-/// Family home dashboard: the day at a glance, wired to real
-/// endpoints. Home is a bento grid (brief section 4.3): the grid
-/// replaces the old dashboard cards as the Home content, and every
-/// tile taps through the shell router to its reconciled
-/// destination. Tiles are built from the same repositories the
-/// dashboard already used, plus the existing finance, terms,
-/// report-card, timetable, and transport reads — no new endpoints,
-/// and no tile is ever rendered with a placeholder value.
+/// Family home dashboard (CHANGES.md §3.2): "My Children".
 ///
-/// Each tile loads independently and a failed tile read only omits
-/// that tile: a 403 on one read (for example the timetable, which
-/// needs `academics.timetable.manage`) never fails the whole
-/// dashboard, and nothing is fabricated to fill a gap.
+/// One [ChildHomeCard] per child, each with the four health bars
+/// (Attendance · Homework · Results · Fees), then a [HeroPromoCard]
+/// for the latest notice and [FeedCard]s for the fee due, the next
+/// period, the bus, and the class-teacher chat. Every card, bar,
+/// and feed row taps through the shell router with a push, so back
+/// returns to Home. Cards are built from the same repositories the
+/// old bento Home used, plus the existing finance, terms,
+/// report-card, timetable, and transport reads — no new endpoints.
 ///
-/// Three tiles cannot come out of the typed [parentHomeTiles]
-/// builder, because the builder inputs have no endpoint behind
-/// them, so the dashboard builds those three directly as
-/// [HomeTileData] and merges them into brief order:
-/// results (the API returns grade and rank, but no class size, so
-/// there is no rank total to show), timetable (there is no
-/// subject-name endpoint, so the tile shows the time range the
-/// timetable page itself shows), and bus (there is no live-trip
-/// endpoint and no vehicle position feed, so the tile shows the
-/// assignment pickup state and opens the trip detail for the
-/// route, which resolves a route id as its trip id).
+/// Missing data never hides a card (§3.3 fix 1): a child whose
+/// reads fail still renders with "Not yet" bars, and a Home with
+/// no feed items shows an empty-state card instead of a blank
+/// list. A failed students list is the only load failure, and it
+/// renders the shared error state with retry. There is no live
+/// trip endpoint and no vehicle position feed, so the bus card
+/// shows the assignment pickup state and opens the trip detail,
+/// never a fabricated ETA. There is no homework endpoint, so the
+/// Homework bar always reads "Not yet".
 class DashboardPage extends StatefulWidget {
   const DashboardPage({
     super.key,
@@ -55,25 +54,13 @@ class DashboardPage extends StatefulWidget {
   final String currentUserId;
 
   /// The child the route scoped to (`?child=`), adopted by the
-  /// router redirect into [NavigationScope]. The dashboard follows
-  /// it instead of picking its own first student.
+  /// router redirect into [NavigationScope]. The scoped child is
+  /// listed first; every linked child still gets a card.
   final String? initialChildId;
 
   @override
   State<DashboardPage> createState() => _DashboardPageState();
 }
-
-/// Brief order of the parent Home tiles. Builder tiles and
-/// dashboard-built tiles merge into this order.
-const _tileOrder = [
-  'attendance',
-  'results',
-  'timetable',
-  'fees',
-  'transport',
-  'notice',
-  'chat',
-];
 
 class _DashboardPageState extends State<DashboardPage> {
   late final AcademicRepository _academics;
@@ -83,8 +70,12 @@ class _DashboardPageState extends State<DashboardPage> {
   late final CampusRepository _campus;
 
   List<StudentRecord> _students = const [];
-  String? _selectedStudentId;
-  List<HomeTileData> _tiles = const [];
+  Map<String, ChildHealth> _health = const {};
+  NotificationItem? _heroNotice;
+  TransportRoute? _route;
+  TransportAssignment? _assignment;
+  ConversationSummary? _thread;
+  int _unreadChatCount = 0;
   ApiError? _error;
   bool _loading = true;
 
@@ -105,154 +96,50 @@ class _DashboardPageState extends State<DashboardPage> {
       _error = null;
     });
     List<StudentRecord> students = const [];
-    String? selectedId;
-    StudentRecord? selectedStudent;
-    AttendanceSummary? summary;
-    UnreadCounts? unread;
-    List<NotificationItem> recent = const [];
     try {
       students = await _academics.fetchMyStudents();
-      selectedId = students.isEmpty
-          ? null
-          : (_selectedStudentId != null &&
-                      students.any((s) => s.id == _selectedStudentId)
-                  ? _selectedStudentId
-                  : (widget.initialChildId != null &&
-                          students.any((s) => s.id == widget.initialChildId)
-                      ? widget.initialChildId
-                      : students.first.id));
-      if (selectedId != null) {
-        selectedStudent =
-            students.firstWhere((s) => s.id == selectedId);
-        try {
-          final range = last30Days();
-          summary = await _academics.fetchAttendanceSummary(
-            studentId: selectedId,
-            from: range.from,
-            to: range.to,
-          );
-        } on ApiError {
-          summary = null;
-        } on TransportException {
-          summary = null;
-        }
-      }
     } on ApiError catch (e) {
-      _error = e;
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+      return;
     } on TransportException catch (e) {
-      _error = ApiError(
-        code: 'platform.offline',
-        module: 'platform',
-        message: e.message,
+      if (!mounted) return;
+      setState(() {
+        _error = ApiError(
+          code: 'platform.offline',
+          module: 'platform',
+          message: e.message,
+        );
+        _loading = false;
+      });
+      return;
+    }
+    final health = <String, ChildHealth>{};
+    for (final student in students) {
+      health[student.id] = await loadChildHealth(
+        academics: _academics,
+        finance: _finance,
+        student: student,
       );
     }
-    // Chat and inbox are best-effort: their failure leaves a tile
-    // out, never a failed dashboard.
+    // Chat and inbox are best-effort: their failure leaves a feed
+    // card out, never a failed dashboard.
+    UnreadCounts? unread;
     try {
       unread = await _conversations.fetchUnreadCounts();
-    } on ApiError {
-      unread = null;
-    } on TransportException {
+    } catch (_) {
       unread = null;
     }
+    NotificationItem? notice;
     try {
       final inbox = await _inbox.fetchInbox(pageSize: 3);
-      recent = inbox.notImplemented ? const [] : inbox.items;
-    } on ApiError {
-      recent = const [];
-    } on TransportException {
-      recent = const [];
-    }
-    final tiles = await _buildTiles(
-      selectedStudent: selectedStudent,
-      summary: summary,
-      unread: unread,
-      recentNotifications: recent,
-    );
-    if (!mounted) return;
-    setState(() {
-      _students = students;
-      _selectedStudentId = selectedId;
-      _tiles = tiles;
-      _loading = false;
-    });
-  }
-
-  /// Builds the parent bento tiles from the selected student and
-  /// the reads above. Every enrichment read is best-effort in its
-  /// own try/catch: a failure omits that tile, never the grid.
-  /// The catches are deliberately broad (`catch (_)`) so a tile
-  /// read can never fail Home — including a transport failure the
-  /// repository surfaces as something other than [ApiError].
-  Future<List<HomeTileData>> _buildTiles({
-    required StudentRecord? selectedStudent,
-    required AttendanceSummary? summary,
-    required UnreadCounts? unread,
-    required List<NotificationItem> recentNotifications,
-  }) async {
-    final student = selectedStudent;
-    if (student == null) return const [];
-    final child = HomeChild(id: student.id, name: student.displayName);
-
-    TermItem? term;
-    ReportCard? card;
-    try {
-      if (student.academicYearId != null) {
-        final terms =
-            await _academics.fetchTerms(student.academicYearId!);
-        term = terms.where((t) => t.isActive).firstOrNull ??
-            terms.firstOrNull;
-        if (term != null) {
-          final cards = await _academics.fetchReportCards(
-            studentId: student.id,
-            termId: term.id,
-          );
-          card = cards.firstOrNull;
-        }
-      }
+      notice = inbox.notImplemented ? null : inbox.items.firstOrNull;
     } catch (_) {
-      term = null;
-      card = null;
+      notice = null;
     }
-
-    ({TimetableSlot slot, int periodIndex})? next;
-    try {
-      if (student.structureId != null) {
-        final slots = await _academics.fetchTimetable(
-          structureId: student.structureId,
-        );
-        next = _nextSlot(slots);
-      }
-    } catch (_) {
-      next = null;
-    }
-
-    Invoice? invoice;
-    try {
-      final invoices =
-          await _finance.fetchInvoices(studentId: student.id);
-      invoice = invoices
-          .where((i) => i.outstanding.minorUnits > 0)
-          .firstOrNull;
-    } catch (_) {
-      invoice = null;
-    }
-
-    TransportRoute? route;
-    TransportAssignment? assignment;
-    try {
-      final assignments = await _campus.fetchAssignments();
-      assignment = assignments
-          .where((a) => a.studentId == student.id)
-          .firstOrNull;
-      if (assignment != null) {
-        route = await _campus.fetchRoute(assignment.routeId);
-      }
-    } catch (_) {
-      route = null;
-      assignment = null;
-    }
-
     ConversationSummary? thread;
     try {
       final threads =
@@ -264,172 +151,251 @@ class _DashboardPageState extends State<DashboardPage> {
     } catch (_) {
       thread = null;
     }
+    TransportRoute? route;
+    TransportAssignment? assignment;
+    try {
+      if (students.isNotEmpty) {
+        final scoped = widget.initialChildId;
+        final firstId = scoped != null &&
+                students.any((s) => s.id == scoped)
+            ? scoped
+            : students.first.id;
+        final assignments = await _campus.fetchAssignments();
+        assignment = assignments
+            .where((a) => a.studentId == firstId)
+            .firstOrNull;
+        if (assignment != null) {
+          route = await _campus.fetchRoute(assignment.routeId);
+        }
+      }
+    } catch (_) {
+      route = null;
+      assignment = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _students = students;
+      _health = health;
+      _heroNotice = notice;
+      _route = route;
+      _assignment = assignment;
+      _thread = thread;
+      _unreadChatCount =
+          thread == null ? 0 : unread?.forConversation(thread.id) ?? 0;
+      _loading = false;
+    });
+  }
 
-    final notice = recentNotifications.firstOrNull;
-    final data = ParentHomeData(
-      child: child,
-      term: term?.name ?? '',
-      attendancePercent: summary?.attendancePercentage,
-      feeInvoiceId: invoice?.id,
-      feeAmountPaise: invoice?.outstanding.minorUnits,
-      feeDueLabel: invoice == null || invoice.dueDate.isEmpty
-          ? null
-          : _shortDate(invoice.dueDate),
-      noticeId: notice?.id,
-      noticeTitle: notice?.title,
-      noticeDateLabel:
-          notice == null ? null : _noticeDateLabel(notice.createdAt),
-      unreadChatCount:
-          thread == null ? 0 : unread?.forConversation(thread.id) ?? 0,
-      teacherThreadId: thread?.id,
-    );
-    final byId = <String, HomeTileData>{
-      for (final tile in parentHomeTiles(data)) tile.id: tile,
-    };
-    if (card != null) {
-      final results = _resultsTile(child: child, term: term, card: card);
-      if (results != null) byId['results'] = results;
-    }
-    if (next != null) {
-      byId['timetable'] = _timetableTile(
-        child: child,
-        term: term?.name ?? '',
-        slot: next.slot,
-        periodIndex: next.periodIndex,
-      );
-    }
-    if (route != null && assignment != null) {
-      byId['transport'] = HomeTileData(
-        id: 'transport',
-        title: 'Bus ${route.code}',
-        value:
-            assignment.pickupPending ? 'Pickup pending' : 'Picked up',
-        detail: 'Route ${route.displayName}',
-        icon: Icons.directions_bus_outlined,
-        destination: '/campus/transport/trips/${route.id}',
-      );
+  /// The scoped child first, then the rest in fetched order.
+  List<StudentRecord> get _orderedStudents {
+    final scoped = widget.initialChildId;
+    if (scoped == null || !_students.any((s) => s.id == scoped)) {
+      return _students;
     }
     return [
-      for (final id in _tileOrder)
-        if (byId[id] != null) byId[id]!,
+      _students.firstWhere((s) => s.id == scoped),
+      for (final s in _students) if (s.id != scoped) s,
     ];
   }
 
-  /// The results tile the typed builder cannot express: the API
-  /// returns grade and rank but no class size, so the value shows
-  /// grade and rank without a total. The destination carries the
-  /// term id, which the result detail page matches directly, so it
-  /// works for any term name, not only Half-yearly.
-  HomeTileData? _resultsTile({
-    required HomeChild child,
-    required TermItem? term,
-    required ReportCard card,
-  }) {
-    if (term == null) return null;
-    final grade = card.overallGrade;
-    final rank = card.rank;
-    final String value;
-    if (grade != null && rank != null) {
-      value = '$grade · Rank $rank';
-    } else if (grade != null) {
-      value = grade;
-    } else if (rank != null) {
-      value = 'Rank $rank';
-    } else if (card.overallPercentage != null) {
-      value = '${card.overallPercentage!.toStringAsFixed(1)}%';
-    } else {
-      return null;
-    }
-    return HomeTileData(
-      id: 'results',
-      title: 'Half-yearly results',
-      value: value,
-      detail: 'Report card for ${child.name}',
-      icon: Icons.school_outlined,
-      destination:
-          '/learning/results/${term.id}?child=${Uri.encodeComponent(child.id)}'
-          '&term=${Uri.encodeComponent(term.name)}',
-    );
-  }
-
-  /// The timetable tile the typed builder cannot express: there is
-  /// no subject-name endpoint, so the detail shows the time range
-  /// the timetable page itself shows for the slot.
-  HomeTileData _timetableTile({
-    required HomeChild child,
-    required String term,
-    required TimetableSlot slot,
-    required int periodIndex,
-  }) {
-    final period = 'P$periodIndex';
-    return HomeTileData(
-      id: 'timetable',
-      title: 'Next period',
-      value: period,
-      detail: '${slot.startsAt}–${slot.endsAt}',
-      icon: Icons.schedule_outlined,
-      destination: '/learning/timetable?child=${Uri.encodeComponent(child.id)}'
-          '&term=${Uri.encodeComponent(term)}'
-          '&period=${Uri.encodeComponent(period)}',
-    );
-  }
-
-  /// The next slot from today onward: the first slot today at or
-  /// after now, else the first slot of the next day that has one.
-  /// The period index is the slot's position in that day, so the
-  /// label is stable even though slots carry no period number.
-  ({TimetableSlot slot, int periodIndex})? _nextSlot(
-    List<TimetableSlot> slots,
-  ) {
-    int minutes(String hhmm) {
-      final parts = hhmm.split(':');
-      final hours = int.tryParse(parts[0]) ?? 0;
-      final mins = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-      return hours * 60 + mins;
-    }
-
-    final now = DateTime.now();
-    final nowMinutes = now.hour * 60 + now.minute;
-    final byDay = <int, List<TimetableSlot>>{};
-    for (final slot in slots) {
-      (byDay[slot.dayOfWeek] ??= []).add(slot);
-    }
-    for (final day in byDay.values) {
-      day.sort((a, b) => a.startsAt.compareTo(b.startsAt));
-    }
-    for (var offset = 0; offset < 7; offset++) {
-      final day = ((now.weekday - 1 + offset) % 7) + 1;
-      final daySlots = byDay[day];
-      if (daySlots == null) continue;
-      for (var i = 0; i < daySlots.length; i++) {
-        if (offset == 0 && minutes(daySlots[i].startsAt) < nowMinutes) {
-          continue;
-        }
-        return (slot: daySlots[i], periodIndex: i + 1);
+  /// The first outstanding invoice across the children, in card
+  /// order, for the fee feed card.
+  ChildHealth? get _feeHealth {
+    for (final student in _orderedStudents) {
+      final health = _health[student.id];
+      final invoice = health?.feeInvoice;
+      if (invoice != null && invoice.outstanding.minorUnits > 0) {
+        return health;
       }
     }
     return null;
   }
 
-  String _noticeDateLabel(DateTime at) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final hour12 = at.hour % 12 == 0 ? 12 : at.hour % 12;
-    final ampm = at.hour < 12 ? 'AM' : 'PM';
-    final minute = at.minute.toString().padLeft(2, '0');
-    return '${at.day} ${months[at.month - 1]}, $hour12:$minute $ampm';
+  void _push(String destination) {
+    unawaited(context.push(destination));
+  }
+
+  Widget _placeholderImage(BuildContext context, IconData icon) {
+    final colors = schoolColorsOf(context);
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.brandPrimaryContainer,
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+      ),
+      child: Icon(
+        icon,
+        size: SchoolSpacing.xl,
+        color: colors.brandPrimary,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return ScreenStates.loading();
+    if (_error != null && _students.isEmpty) {
+      return ScreenStates.error(_error!, onRetry: _load);
+    }
+    if (_students.isEmpty) {
+      return ScreenStates.empty(
+        title: 'Nothing to show yet',
+        body:
+            'There is nothing on your Home right now. Your school adds attendance, results, fees, and notices here as they become available.',
+      );
+    }
+    final colors = schoolColorsOf(context);
+    final ordered = _orderedStudents;
+    final firstHealth = _health[ordered.first.id];
+    final next = firstHealth?.nextSlot;
+    final feeHealth = _feeHealth;
+    final feeInvoice = feeHealth?.feeInvoice;
+    final feedCards = <Widget>[];
+    if (feeInvoice != null) {
+      final overdue = isFeeOverdue(
+        status: feeInvoice.status,
+        dueDate: feeInvoice.dueDate,
+        outstandingMinorUnits: feeInvoice.outstanding.minorUnits,
+      );
+      final dueLabel = feeInvoice.dueDate.isEmpty
+          ? ''
+          : _shortDate(feeInvoice.dueDate);
+      feedCards.add(
+        FeedCard(
+          title: 'Fee due',
+          subtitle:
+              '${formatIndianRupees(feeInvoice.outstanding.minorUnits)} · '
+              '${overdue ? 'Overdue' : 'Due $dueLabel'}',
+          linkLabel: 'Pay now',
+          trailingImage:
+              _placeholderImage(context, Icons.receipt_long_outlined),
+          onTap: () => _push('/fees/invoices/${feeInvoice.id}'),
+        ),
+      );
+    }
+    if (next != null) {
+      final period = 'P${next.periodIndex}';
+      final term = firstHealth?.termName ?? '';
+      feedCards.add(
+        KeyedSubtree(
+          key: const ValueKey('timetable'),
+          child: FeedCard(
+            title: 'Next period',
+            subtitle: '$period · ${next.slot.startsAt}–${next.slot.endsAt}',
+            linkLabel: 'View',
+            trailingImage:
+                _placeholderImage(context, Icons.schedule_outlined),
+            onTap: () => _push(
+              '/learning/timetable?child=${Uri.encodeComponent(ordered.first.id)}'
+              '&term=${Uri.encodeComponent(term)}'
+              '&period=${Uri.encodeComponent(period)}',
+            ),
+          ),
+        ),
+      );
+    }
+    if (_route != null && _assignment != null) {
+      feedCards.add(
+        KeyedSubtree(
+          key: const ValueKey('transport'),
+          child: FeedCard(
+            title: 'Bus ${_route!.code}',
+            subtitle:
+                _assignment!.pickupPending ? 'Pickup pending' : 'Picked up',
+            linkLabel: 'Track',
+            trailingImage:
+                _placeholderImage(context, Icons.directions_bus_outlined),
+            onTap: () => _push('/campus/transport/trips/${_route!.id}'),
+          ),
+        ),
+      );
+    }
+    final thread = _thread;
+    if (thread != null) {
+      feedCards.add(
+        KeyedSubtree(
+          key: const ValueKey('chat'),
+          child: FeedCard(
+            title: thread.title,
+            subtitle: _unreadChatCount > 0
+                ? '$_unreadChatCount unread'
+                : 'No unread messages',
+            linkLabel: 'Open',
+            trailingImage:
+                _placeholderImage(context, Icons.chat_bubble_outline),
+            onTap: () => _push('/messages/${thread.id}'),
+          ),
+        ),
+      );
+    }
+    final notice = _heroNotice;
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: EdgeInsets.fromLTRB(
+          SchoolSpacing.lg,
+          SchoolSpacing.lg,
+          SchoolSpacing.lg,
+          SchoolSpacing.xxxl * 2,
+        ),
+        children: [
+          Text(
+            'My Children',
+            style: SchoolType.display.copyWith(
+              color: colors.textTextPrimary,
+            ),
+          ),
+          SizedBox(height: SchoolSpacing.lg),
+          for (var i = 0; i < ordered.length; i++) ...[
+            ChildHomeCard(
+              health: _health[ordered[i].id] ??
+                  ChildHealth(
+                    child: HomeChild(
+                      id: ordered[i].id,
+                      name: ordered[i].displayName,
+                    ),
+                  ),
+              primary: i == 0,
+              onNavigate: _push,
+              onOpenChild: () => _push('/students/${ordered[i].id}'),
+            ),
+            SizedBox(height: SchoolSpacing.lg),
+          ],
+          if (notice != null) ...[
+            KeyedSubtree(
+              key: const ValueKey('notice'),
+              child: HeroPromoCard(
+                eyebrow: 'New notice',
+                headline: notice.title,
+                linkLabel: 'Read',
+                trailingImage:
+                    _placeholderImage(context, Icons.campaign_outlined),
+                onTap: () => _push('/messages/alerts/${notice.id}'),
+              ),
+            ),
+            SizedBox(height: SchoolSpacing.lg),
+          ],
+          Text(
+            'Updates',
+            style: SchoolType.label.copyWith(
+              color: colors.textTextSecondary,
+            ),
+          ),
+          SizedBox(height: SchoolSpacing.md),
+          if (feedCards.isEmpty)
+            ScreenStates.empty(
+              title: 'Nothing new yet',
+              body:
+                  'No fees, classes, bus updates, or messages right now. New items appear here as they arrive.',
+            )
+          else
+            for (var i = 0; i < feedCards.length; i++) ...[
+              feedCards[i],
+              if (i < feedCards.length - 1)
+                SizedBox(height: SchoolSpacing.lg),
+            ],
+        ],
+      ),
+    );
   }
 
   /// `2026-12-20` renders as `20 Dec`; anything unparsable is
@@ -452,54 +418,5 @@ class _DashboardPageState extends State<DashboardPage> {
       'Dec',
     ];
     return '${parsed.day} ${months[parsed.month - 1]}';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_loading) return ScreenStates.loading();
-    if (_error != null && _students.isEmpty) {
-      return ScreenStates.error(_error!, onRetry: _load);
-    }
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 16),
-        children: [
-          StudentPicker(
-            students: _students,
-            selectedId: _selectedStudentId,
-            onSelected: (id) {
-              if (id == null) return;
-              setState(() => _selectedStudentId = id);
-              _load();
-            },
-          ),
-          if (_tiles.isEmpty)
-            ScreenStates.empty(
-              title: 'Nothing to show yet',
-              body:
-                  'There is nothing on your Home right now. Your school adds attendance, results, fees, and notices here as they become available.',
-            )
-          else
-            HomeBentoGrid(
-              tiles: _tiles,
-              // Push, not go: go rebuilds the stack as tab root plus
-              // detail, so back lands on the tab root. A push adds
-              // the detail on top of the Home branch stack, so back
-              // returns to Home. The shell AppBar and its back arrow
-              // stay above the pushed detail (go_router pushes onto
-              // the current branch), and details with their own
-              // Scaffold bring their own back arrow; the trip detail
-              // is a top-level route, so its push lands on the root
-              // navigator above the shell with its own AppBar. No
-              // extra is needed: the push itself is the mechanism.
-              // In-tab navigation is untouched and still pops to its
-              // tab root.
-              onNavigate: (destination) =>
-                  unawaited(context.push(destination)),
-            ),
-        ],
-      ),
-    );
   }
 }

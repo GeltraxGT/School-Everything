@@ -31,12 +31,14 @@ import { loginAs, SEEDED_INVOICE_ID, SEEDED_INVOICE_NUMBER, SEEDED_STUDENT_ID, S
 //   /academics/classes               full  / full  / full  / full
 //   /academics/attendance (sessions) full  / full  / full  / full
 //   /academics/assessments           full  / full  / full  / full
-//   /academics/results               full  / N/A   / full  / full
-//     empty N/A: /api/v1/assessment/report-cards 400s live
-//     ("student_id and term_id are required and must be valid
-//     UUIDs") — the page has no way to supply them, so the
-//     endpoint never returns a list; the LIVE state is the error
-//     state, asserted as such.
+//   /academics/results               full  / full  / full  / full
+//     standalone page (student + term pickers; report cards
+//     fetched with student_id + term_id): the list renders for
+//     the active term; empty is live via a term with no
+//     published marks (Term 3, seeded with none); error by
+//     failing the report-cards endpoint; offline by aborting
+//     it. No search box, so the ?q= filter the other lists
+//     use cannot reach the empty state here.
 //   /finance/fee-plans               full  / full  / full  / full
 //   /finance/payments                full  / full  / full  / full
 //   /finance/concessions             full  / full  / full  / full
@@ -158,7 +160,7 @@ const LIST_SCREENS: ListScreen[] = [
   { slug: 'classes', path: '/academics/classes', endpoint: '/api/v1/academics/structures', table: 'classes-table', emptyTitle: 'No classes yet' },
   { slug: 'attendance-sessions', path: '/academics/attendance', endpoint: '/api/v1/attendance/sessions', table: 'attendance-table', emptyTitle: 'No attendance sessions' },
   { slug: 'assessments', path: '/academics/assessments', endpoint: '/api/v1/assessment/assessments', table: 'assessments-table', emptyTitle: 'No assessments' },
-  { slug: 'results', path: '/academics/results', endpoint: '/api/v1/assessment/report-cards', table: 'results-table', emptyTitle: 'No results published', liveError: 'student_id and term_id are required and must be valid UUIDs' },
+  { slug: 'results', path: '/academics/results', endpoint: '/api/v1/assessment/report-cards', table: 'results-table', emptyTitle: 'No results published' },
   { slug: 'fee-plans', path: '/finance/fee-plans', endpoint: '/api/v1/finance/fee-plans', table: 'fee-plans-table', emptyTitle: 'No fee plans' },
   { slug: 'payments', path: '/finance/payments', endpoint: '/api/v1/finance/payments', table: 'payments-table', emptyTitle: 'No payments' },
   { slug: 'concessions', path: '/finance/concessions', endpoint: '/api/v1/finance/concessions', table: 'concessions-table', emptyTitle: 'No concessions' },
@@ -229,8 +231,8 @@ test.describe('list screens: loading skeleton', () => {
           await page.goto(s.path);
           await expect(page.getByTestId('loading-skeleton')).toBeVisible();
           if (s.liveError) {
-            // Staff / results never return a list: the skeleton
-            // settles into the live error state, not a table.
+            // Staff never returns a list: the skeleton settles
+            // into the live error state, not a table.
             await expect(page.getByTestId('error-state')).toBeVisible();
           } else {
             await expectListSettled(page, s.table);
@@ -244,14 +246,28 @@ test.describe('list screens: loading skeleton', () => {
 
 test.describe('list screens: empty state', () => {
   test.setTimeout(180_000);
-  // Staff and results are excluded: their endpoints error live,
-  // so the empty state is unreachable there (see inventory).
+  // Staff is excluded: its endpoint errors live, so the empty
+  // state is unreachable there (see inventory).
   const emptyScreens = LIST_SCREENS.filter((s) => !s.liveError);
   for (const [index, group] of chunk(emptyScreens, 13).entries()) {
     test(`empty state via a search that matches nothing (group ${index + 1})`, async ({ page }) => {
       await loginAs(page, 'admin');
       for (const s of group) {
         await test.step(s.slug, async () => {
+          if (s.slug === 'results') {
+            // The standalone Results page has no search box, so
+            // ?q= cannot reach its empty state. The live empty
+            // state is a term with no published marks: Term 3
+            // is seeded with none, so selecting it shows the
+            // empty state for the same student and term the
+            // list renders for.
+            await page.goto(s.path);
+            await expect(page.getByTestId('results-table')).toBeVisible();
+            await page.getByTestId('term-picker').selectOption({ label: 'Term 3' });
+            await expect(page.getByTestId('empty-state')).toBeVisible();
+            await expect(page.getByTestId('empty-state')).toContainText(s.emptyTitle);
+            return;
+          }
           await page.goto(`${s.path}?q=zzz-no-such-record`);
           await expect(page.getByTestId('empty-state')).toBeVisible();
           await expect(page.getByTestId('empty-state')).toContainText(s.emptyTitle);
@@ -270,9 +286,9 @@ test.describe('list screens: error with retry and correlation ID', () => {
         await test.step(s.slug, async () => {
           const corrId = `corr-${s.slug}-0001`;
           if (s.liveError) {
-            // Staff / results: no route override — the endpoint
-            // itself errors live (staff 404 plain text, results
-            // 400 validation). The error state is live.
+            // Staff: no route override — the endpoint itself
+            // errors live (404 plain text). The error state is
+            // live.
             await page.goto(s.path);
             await expect(page.getByTestId('error-state')).toBeVisible();
             await expect(page.getByTestId('error-state')).toContainText(s.liveError);
@@ -317,7 +333,7 @@ test.describe('list screens: offline (backend unreachable)', () => {
           await page.getByTestId('error-retry').click();
           await expect(page.getByTestId('error-state')).toHaveCount(0);
           if (s.liveError) {
-            // Staff / results recover only as far as their live error.
+            // Staff recovers only as far as its live error.
             await expect(page.getByTestId('error-state')).toBeVisible();
             await expect(page.getByTestId('error-state')).toContainText(s.liveError);
           } else {

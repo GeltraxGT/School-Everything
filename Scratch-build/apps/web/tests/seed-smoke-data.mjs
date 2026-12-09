@@ -182,9 +182,11 @@ async function seedSessions() {
 // 409s), so re-running the script is a no-op. Three published
 // assessments: Asha 85 in Term 1 (the active term), Ravi 60 in
 // Term 1, Asha 70 in Term 2, so switching either picker changes
-// the card the page shows. Ravi Smoke (SMK-0002) is a second
-// Grade 8 student with no guardian link, so the parent still
-// sees only Asha while staff see both.
+// the card the page shows. Term 3 has no published marks, so
+// selecting it shows the page's empty state
+// (tests/screen-states.spec.ts results entry). Ravi Smoke
+// (SMK-0002) is a second Grade 8 student with no guardian link,
+// so the parent still sees only Asha while staff see both.
 async function seedReportCards() {
   const years = await call('/api/v1/institution/academic-years?page_size=20');
   const year = years.json.data.find((y) => y.name === '2026-27');
@@ -239,6 +241,11 @@ async function seedReportCards() {
   };
   const term1 = await ensureTerm('Term 1', '2026-04-01', '2026-09-30', true);
   const term2 = await ensureTerm('Term 2', '2026-10-01', '2027-03-31', false);
+  // No published marks: selecting this term shows the empty
+  // state. Dates must fall inside the 2026-27 year; the API
+  // does not forbid overlap, and Term 1 + Term 2 already tile
+  // the year, so this term overlaps Term 2 by design.
+  await ensureTerm('Term 3', '2027-01-01', '2027-03-31', false);
   const subjects = await call('/api/v1/academics/subjects?page_size=50');
   let subject = subjects.json.data.find((s) => s.code === 'SMK-MATH');
   if (!subject) {

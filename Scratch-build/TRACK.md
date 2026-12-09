@@ -268,6 +268,56 @@ selected design system) starts only after the user selects.**
   docs `ce808c4`) — the Results page and Guardians files are
   no longer reserved; the restyle may touch them. Go count on
   new main is 375 (guardians test added by the fix run).
+- 2026-12-09 ~16:36 IST: U7 MOBILE HOME LANDED + VERIFIED.
+  Worker commit `cd674e4` (14 files, +1491/-556, rebased onto
+  the fix run's F3 merge `299dd2a` first — clean, re-verified
+  after rebase): Home is now "My Children" — one ObjectCard
+  per child with initials avatar + 4 health bars (Attendance
+  · Homework · Results · Fees) + hero promo + feed; child
+  detail same card/bars with large avatar header; every card
+  / bar / feed row deep-links through app_router.dart with
+  back to Home; FloatingPillNav shell, app_role.dart and the
+  router table untouched. Coordinator verified: flutter
+  analyze clean, flutter test 453/4 (445/4 + 8 new), both
+  new goldens present (lavender + lavenderDark). Worker
+  caught a real bug via golden inspection (bar fill
+  FractionallySizedBox had no widthFactor, bars rendered as
+  empty tracks — fixed with widthFactor 1.0, goldens
+  regenerated). §3.3 fix 1 done: Home renders children cards
+  + feed with missing data (empty-state card, never hide).
+  §3.3 fix 2 done in Home scope: fee tile used to always say
+  "Due" (warning); now pure isFeeOverdue (server status
+  overdue, or past due date with money outstanding) renders
+  "Overdue" with danger status — widget test proves
+  "₹6,000 · Overdue" never "Due". Live-trip surface has no
+  such mapping to fix (route status shown raw; campus
+  widgets already map overdue to the bad chip tone).
+  DIAGNOSIS — §3.3 fix 3 (Learning wall for a parent) NOT
+  fixed in real usage, and the cause is now proven:
+  ListSlots/GetSlot accept academics.timetable.manage OR
+  academics.structure.read (service.go:407,421), but the
+  parent preset holds NEITHER (roles.go: parent =
+  students.record.read, admissions.application.create,
+  finance.*, communication.*, notifications.* only) — so a
+  parent's timetable read 403s and Learning shows
+  "Timetable is not available for your role". Teachers hold
+  structure.read, so they render. U5's fix-3 test only
+  proved the UI renders when the server answers 200; U7
+  proved the real server answers 403 for a parent (two
+  widget tests, same route/role, 200 renders / 403 walls).
+  The worker correctly changed NO preset or backend code
+  per the brief. DECISION NEEDED from the user: grant
+  parents a read (preset change), add a parent-scoped
+  timetable read (backend change), or accept the wall.
+  Caveats: child subtitle ("Grade 8 (8-A)") usually absent
+  for parents (no structure read — best-effort); Homework
+  bar always "Not yet" (no endpoint, by design); hero uses
+  the latest notice (no events endpoint). Stale
+  timetable_page.dart comment ("needs manage alone") still
+  open for the Learning unit. NOTE: the fix run landed F3
+  (screen-states Results entry, merge `299dd2a`) on main
+  while U7 was verifying — shared-main sequencing held, no
+  conflict.
 - 2026-12-09 ~15:53 IST: U5 MOBILE NAV LANDED + VERIFIED.
   Worker commit `1f970ab` (8 files, +632): FloatingPillNav
   replaces the 5-tab bar — family Home · Learning · Pay ·

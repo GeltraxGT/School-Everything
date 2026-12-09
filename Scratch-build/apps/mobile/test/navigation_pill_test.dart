@@ -100,8 +100,14 @@ void main() {
 
       // The avatar's semantics label merges with its initials
       // text ('Me\nRS' from the U2 InitialsAvatar), so the tap
-      // targets the widget, not the label.
-      await tester.tap(find.byType(InitialsAvatar));
+      // targets the widget, not the label. Scoped to the AppBar:
+      // the child cards carry their own avatars below it.
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.byType(InitialsAvatar),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(currentLocation(router), '/me');
       expect(find.byType(ProfilePage), findsOneWidget);
