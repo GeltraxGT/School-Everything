@@ -136,7 +136,7 @@ void main() {
     }
 
     for (final tile in [
-      'Timetable|Tomorrow',
+      'Timetable',
       'Homework',
       'Grades',
       'Test results',
@@ -254,7 +254,7 @@ void main() {
       final router = await gateRouter(ThemeModeController());
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      expect(find.text('Riya Singh'), findsOneWidget);
+      expect(find.textContaining('Riya Singh'), findsOneWidget);
       expect(find.text('Aarav'), findsNothing);
       for (final leaked in [
         'school-wide',
@@ -347,7 +347,7 @@ void main() {
         'Circulars',
         'Events',
       ]) {
-        expect(find.text(title), findsOneWidget, reason: title);
+        expect(find.textContaining(title), findsOneWidget, reason: title);
       }
     });
   });

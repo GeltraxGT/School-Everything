@@ -246,7 +246,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Riya Singh'), findsOneWidget);
+      expect(find.textContaining('Riya Singh'), findsOneWidget);
       for (final label in [
         'Homework',
         'Grades',
@@ -280,7 +280,7 @@ void main() {
       expect(find.text('Homework'), findsOneWidget);
 
       await tester.tap(
-        find.bySemanticsLabel(RegExp('^(Timetable|Tomorrow): ')),
+        find.bySemanticsLabel(RegExp('^Timetable: ')),
       );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Week'));

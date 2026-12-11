@@ -33,7 +33,7 @@ import 'test_client.dart';
 
 /// The six overview tiles, by their visible label.
 const homeTileLabels = [
-  'Timetable|Tomorrow',
+  'Timetable',
   'Homework',
   'Grades',
   'Test results',
@@ -148,7 +148,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Riya Singh'), findsOneWidget);
+      expect(find.textContaining('Riya Singh'), findsOneWidget);
       for (final label in homeTileLabels) {
         expect(
           find.bySemanticsLabel(RegExp('^($label): ')),

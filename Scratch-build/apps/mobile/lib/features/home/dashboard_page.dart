@@ -129,10 +129,12 @@ class _DashboardPageState extends State<DashboardPage> {
       _Tile(
         icon: Icons.schedule_rounded,
         hue: (c) => c.brandPrimary,
-        label: focus.afterSchool ? 'Tomorrow' : 'Timetable',
+        label: 'Timetable',
         value: period.name,
-        sub: '${period.start} · ${period.room}',
-        badge: focus.live ? 'Now' : 'Next',
+        sub: focus.afterSchool
+            ? 'Tomorrow · ${period.start}'
+            : '${period.start} · ${period.room}',
+        badge: focus.afterSchool ? null : (focus.live ? 'Now' : 'Next'),
         onTap: () => open(
           _TodaySection(
             periods: data.today,
@@ -234,7 +236,10 @@ class _DashboardPageState extends State<DashboardPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Summary(name: child.displayName, data: data),
+                _Summary(
+                  data: data,
+                  name: _students.length == 1 ? child.displayName : null,
+                ),
                 const SizedBox(height: 16),
                 if (data.fee != null) ...[
                   _Reveal(
@@ -384,7 +389,14 @@ class _Tile extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (badge != null) _NowTag(live: badge == 'Now'),
+                      if (badge != null)
+                        Flexible(
+                          // Shrinks rather than overflow at large text sizes.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: _NowTag(live: badge == 'Now', text: badge),
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 16),
@@ -827,73 +839,47 @@ class _ChildSwitch extends StatelessWidget {
   }
 }
 
+/// One quiet line under the switcher: attendance, class, roll.
+/// The switcher already names the child, so no second name row.
 class _Summary extends StatelessWidget {
-  const _Summary({required this.name, required this.data});
-  final String name;
+  const _Summary({required this.data, this.name});
   final ChildMock data;
+
+  /// Shown only when there is no switcher to name the child.
+  final String? name;
 
   @override
   Widget build(BuildContext context) {
     final c = schoolColorsOf(context);
     final good = data.attendance >= 90;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: SchoolType.headline.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: c.textTextPrimary,
-                  ),
-                ),
-                Text(
-                  data.className,
-                  style: SchoolType.caption.copyWith(
-                    color: c.textTextSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          _Stat(
-            icon: Icons.check_circle_rounded,
+          Icon(
+            Icons.check_circle_rounded,
+            size: 16,
             color: good ? c.statusSuccess : c.statusWarning,
-            text: '${data.attendance.toStringAsFixed(0)}% present',
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              [
+                ?name,
+                '${data.attendance.toStringAsFixed(0)}% present',
+                data.className,
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: SchoolType.caption.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w500,
+                color: c.textTextSecondary,
+              ),
+            ),
           ),
         ],
       ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({required this.icon, required this.color, required this.text});
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = schoolColorsOf(context);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 17, color: color),
-        const SizedBox(width: 6),
-        Text(
-          text,
-          style: SchoolType.caption.copyWith(
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            color: c.textTextPrimary,
-          ),
-        ),
-      ],
     );
   }
 }
@@ -1038,8 +1024,9 @@ class _PeriodRow extends StatelessWidget {
 
 /// "Now" with a breathing dot, or a quiet "Next".
 class _NowTag extends StatefulWidget {
-  const _NowTag({required this.live});
+  const _NowTag({required this.live, this.text});
   final bool live;
+  final String? text;
 
   @override
   State<_NowTag> createState() => _NowTagState();
@@ -1085,7 +1072,7 @@ class _NowTagState extends State<_NowTag> with SingleTickerProviderStateMixin {
             const SizedBox(width: 6),
           ],
           Text(
-            widget.live ? 'Now' : 'Next',
+            widget.text ?? (widget.live ? 'Now' : 'Next'),
             style: SchoolType.caption.copyWith(
               fontSize: 12,
               fontWeight: FontWeight.w600,

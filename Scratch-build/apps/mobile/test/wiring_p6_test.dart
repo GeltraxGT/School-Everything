@@ -267,18 +267,20 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // The scoped child leads: its full name heads the overview and
-      // the switcher marks it selected; the other child is only a
-      // switcher option.
-      expect(find.text('Aarav Singh'), findsOneWidget);
-      expect(find.text('Riya Singh'), findsNothing);
-      final aarav = tester.getSemantics(
-        find.bySemanticsLabel(RegExp('^Show Aarav')),
-      );
-      expect(aarav.flagsCollection.isSelected, ui.Tristate.isTrue);
+      // The scoped child leads: the switcher marks it selected, and
+      // tapping the other child moves the selection.
+      bool selected(String name) =>
+          tester
+              .getSemantics(find.bySemanticsLabel(RegExp('^Show $name')))
+              .flagsCollection
+              .isSelected ==
+          ui.Tristate.isTrue;
+      expect(selected('Aarav'), isTrue);
+      expect(selected('Riya'), isFalse);
       await tester.tap(find.bySemanticsLabel(RegExp('^Show Riya')));
       await tester.pumpAndSettle();
-      expect(find.text('Riya Singh'), findsOneWidget);
+      expect(selected('Riya'), isTrue);
+      expect(selected('Aarav'), isFalse);
     });
 
     testWidgets('a parent session renders no school-wide figures', (
