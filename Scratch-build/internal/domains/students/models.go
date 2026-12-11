@@ -33,6 +33,7 @@ type Student struct {
 	CampusID         *string   `json:"campus_id,omitempty"`
 	RollNumber       *string   `json:"roll_number,omitempty"`
 	EnrollmentStatus string    `json:"enrollment_status"`
+	Residency        string    `json:"residency"` // day_scholar | hosteller
 	CreatedAt        time.Time `json:"created_at"`
 	UpdatedAt        time.Time `json:"updated_at"`
 }
@@ -49,6 +50,7 @@ type StudentCreateRequest struct {
 	UserID          *string  `json:"user_id,omitempty"`
 	ApplicationID   *string  `json:"application_id,omitempty"`
 	GuardianIDs     []string `json:"guardian_ids,omitempty"`
+	Residency       *string  `json:"residency,omitempty"` // default day_scholar
 }
 
 // StudentUpdateRequest is the PATCH /students/{id} body. Only the
@@ -62,6 +64,15 @@ type StudentUpdateRequest struct {
 	CampusID    *string `json:"campus_id,omitempty"`
 	RollNumber  *string `json:"roll_number,omitempty"`
 	StructureID *string `json:"structure_id,omitempty"`
+	Residency   *string `json:"residency,omitempty"`
+}
+
+// StudentFilter narrows GET /students. Empty fields do not filter.
+type StudentFilter struct {
+	StructureID      string
+	AcademicYearID   string
+	EnrollmentStatus string
+	Residency        string
 }
 
 // StudentListResponse is the GET /students shape.

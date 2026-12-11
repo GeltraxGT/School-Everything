@@ -158,6 +158,20 @@ type Service struct {
 	db     *database.DB
 	outbox *database.PostgresOutbox
 	auth   *identity.Service
+	scope  StudentScope // optional: narrows parents/students to their own children (gate log)
+}
+
+// StudentScope is the students-domain read that narrows parent and
+// student callers to their linked children (same port as attendance
+// and finance). narrowed=false means the caller sees every student.
+type StudentScope interface {
+	VisibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error)
+}
+
+// WithStudentScope wires the students-domain scope.
+func (s *Service) WithStudentScope(sc StudentScope) *Service {
+	s.scope = sc
+	return s
 }
 
 // NewService returns a Service bound to db. auth resolves sessions

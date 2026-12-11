@@ -1,5 +1,7 @@
 import 'package:uuid/uuid.dart';
 
+import 'outbox_store.dart';
+
 /// A write the user attempted while offline, or that failed with a
 /// retryable error and must be replayed exactly once.
 ///
@@ -70,20 +72,41 @@ class ReplayResult {
   bool get hasFailures => failed.isNotEmpty;
 }
 
-/// In-memory outbox for pending writes.
+/// Outbox for pending writes.
 ///
-/// Scope decision: the queue lives in memory for this foundation.
-/// A write queued while the app is killed before reconnect is lost,
-/// and the UI must say so (the composer keeps its draft). Durable
-/// persistence (drift/sqflite) is a named follow-up for the chat
-/// unit, which owns the first real queued write (message send).
-/// Keeping the queue in memory here avoids shipping a database the
-/// foundation does not need yet.
+/// In memory by default. Pass a [store] (e.g. [SecureOutboxStore]) and
+/// call [restore] at startup so queued writes survive an app kill or a
+/// network switch mid-send; every mutation then rewrites the store.
+/// Replays keep each write's idempotency key, so a write that reached
+/// the server before the connection dropped is not applied twice.
 class Outbox {
-  Outbox({this.maxAttemptsPerWrite = 3});
+  Outbox({this.maxAttemptsPerWrite = 3, this.store});
 
   final int maxAttemptsPerWrite;
+  final OutboxStore? store;
   final List<PendingWrite> _queue = [];
+  Future<void> _saving = Future<void>.value();
+
+  /// Loads writes persisted by a previous run. Call once at startup.
+  Future<void> restore() async {
+    final s = store;
+    if (s == null) return;
+    for (final j in await s.load()) {
+      try {
+        enqueue(pendingWriteFromJson(j));
+      } catch (_) {
+        // A malformed entry is skipped, never allowed to block startup.
+      }
+    }
+  }
+
+  /// Persists the queue, serialised so saves cannot interleave.
+  Future<void> _persist() {
+    final s = store;
+    if (s == null) return _saving;
+    final snapshot = _queue.map(pendingWriteToJson).toList();
+    return _saving = _saving.then((_) => s.save(snapshot)).catchError((Object _) {});
+  }
 
   List<PendingWrite> get pending => List.unmodifiable(_queue);
   bool get isEmpty => _queue.isEmpty;
@@ -92,10 +115,12 @@ class Outbox {
   void enqueue(PendingWrite write) {
     if (_queue.any((w) => w.idempotencyKey == write.idempotencyKey)) return;
     _queue.add(write);
+    _persist();
   }
 
   void remove(String id) {
     _queue.removeWhere((w) => w.id == id);
+    _persist();
   }
 
   /// Replays every queued write through [send], oldest first.
@@ -134,6 +159,7 @@ class Outbox {
         }
       }
     }
+    await _persist();
     return ReplayResult(succeeded: succeeded, failed: failed);
   }
 
@@ -152,7 +178,10 @@ class Outbox {
     }
   }
 
-  void clear() => _queue.clear();
+  void clear() {
+    _queue.clear();
+    _persist();
+  }
 }
 
 /// Reconciliation after reconnect.

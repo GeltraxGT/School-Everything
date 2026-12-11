@@ -323,6 +323,29 @@ func (s *Service) TenantByID(ctx context.Context, tenantID string) (Tenant, erro
 	return s.tenantByID(ctx, tenantID)
 }
 
+// ListTenants is the published platform-wide tenant directory read
+// for the platform (Owner console) domain. No session: the caller
+// (the platform module) has already verified a platform operator.
+// ponytail: capped at 1000 rows, add pagination when tenants outgrow it.
+func (s *Service) ListTenants(ctx context.Context) ([]Tenant, error) {
+	rows, err := s.db.Pool().Query(ctx,
+		`SELECT id::text, legal_name, short_name, type, status, created_at, updated_at
+		 FROM tenants ORDER BY legal_name LIMIT 1000`)
+	if err != nil {
+		return nil, fmt.Errorf("institution: list tenants: %w", err)
+	}
+	defer rows.Close()
+	var out []Tenant
+	for rows.Next() {
+		t, err := scanTenant(rows)
+		if err != nil {
+			return nil, fmt.Errorf("institution: scan tenant: %w", err)
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
 // CreateTenant onboards a new tenant. Platform-owner only. The
 // tenant starts as pending_approval and becomes active only
 // through ActivateTenant. A version-1 configuration row is created

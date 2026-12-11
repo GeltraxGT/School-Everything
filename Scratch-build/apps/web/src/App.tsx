@@ -32,6 +32,8 @@ import {
   NotificationRulesPage,
   SystemLogsPage,
 } from './pages/Misc';
+import OwnerConsole from './pages/Owner';
+import HostelGatePage from './pages/HostelGate';
 import type { ReactNode } from 'react';
 
 // Route table (brief section 6): the same nouns and URLs the mobile
@@ -152,6 +154,7 @@ export default function App() {
         <Route path="/finance/reports" element={<RequireDomain path="/finance/reports"><FinanceReportsPage /></RequireDomain>} />
         <Route path="/campus/hostel" element={<RequireDomain path="/campus/hostel"><HostelPage /></RequireDomain>} />
         <Route path="/campus/hostel/buildings" element={<RequireDomain path="/campus/hostel/buildings"><HostelBuildingsPage /></RequireDomain>} />
+        <Route path="/campus/hostel/gate" element={<RequireDomain path="/campus/hostel/gate"><HostelGatePage /></RequireDomain>} />
         <Route path="/campus/transport" element={<RequireDomain path="/campus/transport"><TransportPage /></RequireDomain>} />
         <Route path="/campus/library" element={<RequireDomain path="/campus/library"><LibraryPage /></RequireDomain>} />
         <Route path="/campus/library/loans" element={<RequireDomain path="/campus/library/loans"><LibraryLoansPage /></RequireDomain>} />
@@ -168,6 +171,7 @@ export default function App() {
         <Route path="/admin/roles" element={<RequireDomain path="/admin/roles"><RolesPage /></RequireDomain>} />
         <Route path="/admin/audit" element={<RequireDomain path="/admin/audit"><AuditPage /></RequireDomain>} />
         <Route path="/admin/logs" element={<RequireDomain path="/admin/logs"><SystemLogsPage /></RequireDomain>} />
+        <Route path="/owner" element={<RequireDomain path="/owner"><OwnerConsole /></RequireDomain>} />
         {/* Mobile tab-root aliases (brief section 6, same nouns). */}
         <Route path="/fees" element={<Navigate to="/finance/invoices" replace />} />
         <Route path="/fees/invoices/:id" element={<FeesInvoiceRedirect />} />

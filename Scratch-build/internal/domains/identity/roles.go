@@ -41,6 +41,11 @@ var rolePermissions = map[string][]string{
 		"analytics.metrics.read", "audit.read",
 		"audit.log.read", "audit.log.manage", "audit.export.manage",
 		"support.ticket.manage",
+		// APP.md §5.2: the institution runs its own hostels end to end.
+		"hostel.structure.read", "hostel.structure.manage", "hostel.application.create", "hostel.application.read",
+		"hostel.allocation.read", "hostel.allocation.manage", "hostel.leave.approve",
+		"hostel.outpass.create", "hostel.outpass.read", "hostel.visitor.read", "hostel.visitor.manage",
+		"hostel.rollcall.read", "hostel.gate.record", "hostel.gate.read",
 	},
 	"institution_owner": {
 		"institution.profile.read", "institution.profile.manage",
@@ -98,7 +103,13 @@ var rolePermissions = map[string][]string{
 	"accountant":        {"students.record.read", "finance.fee.configure", "finance.fee.read", "finance.invoice.read", "finance.invoice.manage", "finance.payment.read", "finance.payment.record", "finance.payment.refund", "finance.ledger.read", "finance.concession.read", "finance.concession.manage", "finance.reminder.manage"},
 	"librarian":         {"students.record.read"},
 	"transport_manager": {"students.record.read"},
-	"hostel_warden":     {"students.record.read", "attendance.mark", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
+	"hostel_warden": {"students.record.read", "attendance.mark", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read",
+		// APP.md §5.2: wardens run out-passes and the gate IN/OUT log.
+		"hostel.structure.read", "hostel.application.read", "hostel.allocation.read", "hostel.allocation.manage",
+		"hostel.outpass.create", "hostel.outpass.read", "hostel.leave.approve", "hostel.visitor.read", "hostel.visitor.manage",
+		"hostel.rollcall.read", "hostel.gate.record", "hostel.gate.read"},
+	// gate_guard records campus/hostel gate movements and sees out-passes; nothing else.
+	"gate_guard": {"hostel.gate.record", "hostel.gate.read", "hostel.outpass.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage"},
 }
 
 // normalizeRole lowercases a role name and turns spaces and dashes

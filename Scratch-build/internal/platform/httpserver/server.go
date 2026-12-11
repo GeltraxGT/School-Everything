@@ -28,8 +28,10 @@ type Health struct {
 type HealthCheck func(ctx context.Context) error
 
 // New builds the handler for the given registry and database health
-// check.
-func New(log *slog.Logger, reg *registry.Registry, dbHealth HealthCheck) http.Handler {
+// check. Optional wraps (the edge policy chain) run inside the
+// observability middleware, first wrap outermost, so every blocked or
+// rate-limited request is still logged with its correlation ID.
+func New(log *slog.Logger, reg *registry.Registry, dbHealth HealthCheck, wraps ...func(http.Handler) http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health/live", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok"})
@@ -54,7 +56,11 @@ func New(log *slog.Logger, reg *registry.Registry, dbHealth HealthCheck) http.Ha
 	for _, m := range reg.Modules() {
 		m.Routes(mux)
 	}
-	return observability.Middleware(log, mux)
+	var h http.Handler = mux
+	for i := len(wraps) - 1; i >= 0; i-- {
+		h = wraps[i](h)
+	}
+	return observability.Middleware(log, h)
 }
 
 // readyStatus runs the database health check and maps the result to

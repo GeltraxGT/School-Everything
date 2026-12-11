@@ -111,6 +111,8 @@ Hostel:
   approved.
 - `hostel.outpass.returned.json` — a student returned from an
   out-pass and the return was confirmed.
+- `hostel.student.gate_moved.json` — a resident passed the hostel
+  gate, in or out (late flags a return after the out-pass deadline).
 - `hostel.visitor.checked_in.json` — a visitor checked in.
 - `hostel.rollcall.marked.json` — hostel roll-call was marked.
 - `hostel.ticket.resolved.json` — a maintenance or complaint ticket

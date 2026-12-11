@@ -42,6 +42,13 @@ func (s *Service) CreateInvitation(ctx context.Context, auth *AuthContext, req I
 	if !validEmail(email) {
 		return nil, "", errIdentity("identity.validation_failed", 400, "email is invalid")
 	}
+	// Platform roles span every tenant; a tenant admin must never mint one.
+	// They are granted only out-of-band (seed / ops), never by invitation.
+	for _, r := range req.Roles {
+		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Role)), "platform_") {
+			return nil, "", errIdentity("identity.forbidden", 403, "platform roles cannot be assigned by invitation")
+		}
+	}
 	if err := validateRoles(req.Roles); err != nil {
 		return nil, "", err
 	}

@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, activeMembership } from '../lib/auth';
 import { sessionRoleNames } from '../lib/permissions';
 import { visibleNavGroups, type NavItem } from './nav';
+import { useEntitlements } from '../pages/Owner';
 import { useApiQuery } from './ui';
 import { InitialsAvatar, RoundIconButton, SearchScope } from './ui-lavender';
 import type { ListResponse, NotificationItem } from '../lib/types';
@@ -250,7 +251,8 @@ export function Shell() {
     setPaletteOpen(false);
   }, [location.pathname, location.search]);
 
-  const groups = useMemo(() => visibleNavGroups(me), [me]);
+  const { modules } = useEntitlements();
+  const groups = useMemo(() => visibleNavGroups(me, modules), [me, modules]);
   const roles = sessionRoleNames(me);
   const membership = activeMembership(me);
   // The live /me response carries no tenant_name on its

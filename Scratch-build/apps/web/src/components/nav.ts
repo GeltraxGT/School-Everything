@@ -58,6 +58,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Campus',
     items: [
       { label: 'Hostel', to: '/campus/hostel', testId: 'nav-hostel', perms: ['hostel.structure.read', 'hostel.application.read', 'hostel.allocation.read', 'hostel.outpass.read', 'hostel.visitor.read', 'hostel.mess.read'] },
+      { label: 'Hostel gate', to: '/campus/hostel/gate', testId: 'nav-hostel-gate', perms: ['hostel.gate.record', 'hostel.gate.read'] },
       { label: 'Transport', to: '/campus/transport', testId: 'nav-transport', perms: ['transport.route.read', 'transport.assignment.read', 'transport.vehicle.read'] },
       { label: 'Library', to: '/campus/library', testId: 'nav-library', perms: ['library.catalogue.read', 'library.circulation.read', 'library.fine.read'] },
       { label: 'Facilities', to: '/campus/facilities', testId: 'nav-facilities', perms: ['facilities.read', 'facilities.booking.read', 'facilities.maintenance.read'] },
@@ -87,12 +88,52 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: 'System logs', to: '/admin/logs', testId: 'nav-logs', perms: ['audit.log.read'] },
     ],
   },
+  {
+    label: 'Platform',
+    items: [{ label: 'Owner console', to: '/owner', testId: 'nav-owner', perms: ['platform.console'] }],
+  },
 ];
 
-export function visibleNavGroups(me: MeResponse | null): NavGroup[] {
+/** Backend module behind each nav route prefix, for tenant
+ *  entitlements (APP.md §4.3). Unlisted routes are always on. */
+const ROUTE_MODULES: [string, string][] = [
+  ['/students', 'students'],
+  ['/people/guardians', 'guardians'],
+  ['/people/admissions', 'admissions'],
+  ['/academics/classes', 'academics'],
+  ['/academics/timetable', 'timetable'],
+  ['/academics/attendance', 'attendance'],
+  ['/academics/assessments', 'assessment'],
+  ['/academics/results', 'assessment'],
+  ['/finance', 'finance'],
+  ['/campus/hostel', 'hostel'],
+  ['/campus/transport', 'transport'],
+  ['/campus/library', 'library'],
+  ['/campus/facilities', 'facilities'],
+  ['/communication/announcements', 'communication'],
+  ['/messages', 'communication'],
+  ['/insights', 'analytics'],
+  ['/admin/audit', 'audit'],
+  ['/admin/logs', 'audit'],
+];
+
+export function moduleForPath(path: string): string | null {
+  for (const [prefix, mod] of ROUTE_MODULES) {
+    if (path === prefix || path.startsWith(`${prefix}/`)) return mod;
+  }
+  return null;
+}
+
+/** Role-filtered groups, minus modules the institution's plan has
+ *  switched off (modules null = entitlements unknown, show all). */
+export function visibleNavGroups(me: MeResponse | null, modules: Record<string, boolean> | null = null): NavGroup[] {
+  const enabled = (to: string) => {
+    const mod = moduleForPath(to);
+    return !modules || !mod || modules[mod] !== false;
+  };
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((item) => item.perms.length === 0 || hasAnyPermission(me, item.perms)),
+    items: g.items.filter((item) => (item.perms.length === 0 || hasAnyPermission(me, item.perms)) && enabled(item.to)),
   })).filter((g) => g.items.length > 0);
 }
 
@@ -107,6 +148,7 @@ const SUBPAGE_PERMS: Record<string, string[]> = {
   '/people/admissions/new': ['admissions.application.create'],
   '/finance/fee-plans/new': ['finance.fee.configure'],
   '/campus/hostel/buildings': ['hostel.structure.read'],
+  '/campus/hostel/gate': ['hostel.gate.record', 'hostel.gate.read'],
   '/campus/library/loans': ['library.circulation.read'],
   '/campus/library/overdue': ['library.circulation.read', 'library.fine.read'],
   '/messages/:threadId': ['communication.conversation.read'],

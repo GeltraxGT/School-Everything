@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+
+import 'etag_cache.dart';
 import 'package:uuid/uuid.dart';
 
 import '../errors/api_error.dart';
@@ -51,6 +53,10 @@ class ApiClient {
   final Uri _baseUrl;
   final http.Client _http;
   final Uuid _uuid = const Uuid();
+
+  /// Conditional-GET cache: unchanged lists come back as a body-less 304
+  /// (gzip is negotiated by the platform HTTP stack). Cleared on logout.
+  final EtagCache etagCache = EtagCache();
 
   /// Maximum attempts per request, including the first. Retries only
   /// happen for retryable failures (429, 5xx, transport errors).
@@ -166,6 +172,9 @@ class ApiClient {
       if (bearerOverride != null) {
         headers['Authorization'] = bearerOverride;
       }
+      final cacheKey = method == 'GET' && bearerOverride == null ? uri(path, query).toString() : null;
+      final cached = cacheKey == null ? null : etagCache.get(cacheKey);
+      if (cached != null) headers['If-None-Match'] = cached.etag;
       if (method != 'GET') {
         headers['Content-Type'] = 'application/json';
         if (csrfToken != null && csrfToken!.isNotEmpty && bearerOverride == null) {
@@ -232,15 +241,25 @@ class ApiClient {
         continue;
       }
 
+      if (cacheKey != null) {
+        if (response.statusCode == 304 && cached != null) {
+          response = http.Response.bytes(utf8.encode(cached.body), 200, headers: response.headers);
+        } else if (response.statusCode == 200) {
+          final etag = response.headers['etag'];
+          if (etag != null) etagCache.put(cacheKey, etag, utf8.decode(response.bodyBytes, allowMalformed: true));
+        }
+      }
       return _decode(response, echoed);
     }
   }
 
   ApiResponse _decode(http.Response response, String correlationId) {
     Object? body;
-    if (response.body.isNotEmpty) {
+    // JSON is UTF-8 (RFC 8259); response.body would assume latin-1 when
+    // the server omits a charset, garbling non-ASCII names.
+    if (response.bodyBytes.isNotEmpty) {
       try {
-        body = jsonDecode(response.body);
+        body = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
       } on FormatException {
         body = null;
       }
@@ -292,6 +311,7 @@ class ApiClient {
   }
 
   void clearSession() {
+    etagCache.clear();
     csrfToken = null;
     _cookies.clear();
   }

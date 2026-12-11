@@ -59,6 +59,7 @@ func moduleWithHandler(h *handler) registry.Module {
 		Name:   "hostel",
 		Prefix: "/api/v1/hostel",
 		Routes: func(mux *http.ServeMux) {
+			h.registerGateRoutes(mux)
 			mux.HandleFunc("GET /api/v1/hostel/buildings", func(w http.ResponseWriter, r *http.Request) {
 				h.listBuildings(w, r)
 			})

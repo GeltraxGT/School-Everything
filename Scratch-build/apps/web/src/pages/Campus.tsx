@@ -53,7 +53,7 @@ export function HostelPage() {
         )}
       </section>
       <p style={{ color: 'var(--color-textSecondary)', marginTop: 'var(--spacing-md)' }}>
-        Buildings: <Link to="/campus/hostel/buildings">/campus/hostel/buildings</Link>
+        Buildings: <Link to="/campus/hostel/buildings">/campus/hostel/buildings</Link> · Gate in/out: <Link to="/campus/hostel/gate">/campus/hostel/gate</Link>
       </p>
     </div>
   );

@@ -267,7 +267,7 @@ func (s *Service) studentVisible(ctx context.Context, tenant string, auth *ident
 const studentColumns = `id::text, tenant_id::text, user_id::text, application_id::text,
 	admission_number, first_name, last_name, date_of_birth,
 	structure_id::text, academic_year_id::text, campus_id::text,
-	roll_number, enrollment_status, created_at, updated_at`
+	roll_number, enrollment_status, created_at, updated_at, residency`
 
 func scanStudent(row pgx.Row) (Student, error) {
 	var st Student
@@ -276,7 +276,7 @@ func scanStudent(row pgx.Row) (Student, error) {
 	err := row.Scan(&st.ID, &st.TenantID, &userID, &applicationID,
 		&st.AdmissionNumber, &st.FirstName, &st.LastName, &dob,
 		&st.StructureID, &st.AcademicYearID, &campusID, &rollNumber,
-		&st.EnrollmentStatus, &st.CreatedAt, &st.UpdatedAt)
+		&st.EnrollmentStatus, &st.CreatedAt, &st.UpdatedAt, &st.Residency)
 	if err != nil {
 		return st, err
 	}
@@ -438,6 +438,13 @@ func (s *Service) CreateStudentTx(ctx context.Context, tx pgx.Tx, auth *identity
 		return nil, errStudents("students.validation_failed", 400, "admission_number must be at most 32 characters")
 	}
 	admissionNumber := strings.TrimSpace(req.AdmissionNumber)
+	residency := "day_scholar"
+	if req.Residency != nil {
+		if !validResidency(*req.Residency) {
+			return nil, errStudents("students.validation_failed", 400, "residency must be day_scholar or hosteller")
+		}
+		residency = *req.Residency
+	}
 	studentID := uuidString()
 	if admissionNumber == "" {
 		admissionNumber = "ADM-" + strings.ToUpper(studentID[:8])
@@ -447,16 +454,16 @@ func (s *Service) CreateStudentTx(ctx context.Context, tx pgx.Tx, auth *identity
 	err = tx.QueryRow(ctx,
 		`INSERT INTO students (id, tenant_id, user_id, application_id, admission_number,
 			first_name, last_name, date_of_birth, structure_id, academic_year_id, campus_id,
-			enrollment_status, created_by_user_id, updated_by_user_id)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'enrolled', $12, $12)
+			enrollment_status, created_by_user_id, updated_by_user_id, residency)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'enrolled', $12, $12, $13)
 		 RETURNING `+studentColumns,
 		studentID, tenant, nullableUUID(req.UserID), nullableUUID(req.ApplicationID),
 		admissionNumber, req.FirstName, req.LastName, dob,
-		req.StructureID, req.AcademicYearID, nullableUUID(req.CampusID), auth.User.ID).Scan(
+		req.StructureID, req.AcademicYearID, nullableUUID(req.CampusID), auth.User.ID, residency).Scan(
 		&st.ID, &st.TenantID, &st.UserID, &st.ApplicationID,
 		&st.AdmissionNumber, &st.FirstName, &st.LastName, &dob,
 		&st.StructureID, &st.AcademicYearID, &st.CampusID, &st.RollNumber,
-		&st.EnrollmentStatus, &st.CreatedAt, &st.UpdatedAt)
+		&st.EnrollmentStatus, &st.CreatedAt, &st.UpdatedAt, &st.Residency)
 	if err != nil {
 		if strings.Contains(err.Error(), "uq_students_tenant_admission_number") || strings.Contains(err.Error(), "duplicate key") {
 			return nil, errStudents("students.admission_number_in_use", 409, "A student with this admission number already exists in the tenant.")
@@ -543,6 +550,19 @@ func (s *Service) GetStudent(ctx context.Context, auth *identity.AuthContext, st
 // ListStudents returns the students the caller may see, filtered
 // by structure, academic year, and enrollment status.
 func (s *Service) ListStudents(ctx context.Context, auth *identity.AuthContext, structureID, academicYearID, enrollmentStatus string, page, pageSize int) (StudentListResponse, error) {
+	return s.ListStudentsFiltered(ctx, auth, StudentFilter{StructureID: structureID, AcademicYearID: academicYearID, EnrollmentStatus: enrollmentStatus}, page, pageSize)
+}
+
+// validResidency reports whether v is a known residency value.
+func validResidency(v string) bool { return v == "day_scholar" || v == "hosteller" }
+
+// ListStudentsFiltered is ListStudents with every filter, including
+// residency (day_scholar | hosteller).
+func (s *Service) ListStudentsFiltered(ctx context.Context, auth *identity.AuthContext, f StudentFilter, page, pageSize int) (StudentListResponse, error) {
+	structureID, academicYearID, enrollmentStatus := f.StructureID, f.AcademicYearID, f.EnrollmentStatus
+	if f.Residency != "" && !validResidency(f.Residency) {
+		return StudentListResponse{}, errStudents("students.validation_failed", 400, "residency must be day_scholar or hosteller")
+	}
 	tenant, err := activeTenant(auth)
 	if err != nil {
 		return StudentListResponse{}, err
@@ -581,6 +601,10 @@ func (s *Service) ListStudents(ctx context.Context, auth *identity.AuthContext, 
 	if enrollmentStatus != "" {
 		args = append(args, enrollmentStatus)
 		conds = append(conds, fmt.Sprintf("enrollment_status = $%d", len(args)))
+	}
+	if f.Residency != "" {
+		args = append(args, f.Residency)
+		conds = append(conds, fmt.Sprintf("residency = $%d", len(args)))
 	}
 	if narrowed {
 		args = append(args, ids)
@@ -649,6 +673,9 @@ func (s *Service) UpdateStudent(ctx context.Context, auth *identity.AuthContext,
 	if req.CampusID != nil && strings.TrimSpace(*req.CampusID) != "" && !validUUID(*req.CampusID) {
 		return nil, errStudents("students.validation_failed", 400, "campus_id must be a UUID")
 	}
+	if req.Residency != nil && !validResidency(*req.Residency) {
+		return nil, errStudents("students.validation_failed", 400, "residency must be day_scholar or hosteller")
+	}
 	if _, err := s.findStudent(ctx, tenant, studentID); err != nil {
 		return nil, err
 	}
@@ -674,6 +701,10 @@ func (s *Service) UpdateStudent(ctx context.Context, auth *identity.AuthContext,
 		args = append(args, *req.StructureID)
 		sets = append(sets, fmt.Sprintf("structure_id = $%d", len(args)))
 	}
+	if req.Residency != nil {
+		args = append(args, *req.Residency)
+		sets = append(sets, fmt.Sprintf("residency = $%d", len(args)))
+	}
 	var st Student
 	var dob time.Time
 	err = s.db.Pool().QueryRow(ctx,
@@ -684,7 +715,7 @@ func (s *Service) UpdateStudent(ctx context.Context, auth *identity.AuthContext,
 		&st.ID, &st.TenantID, &st.UserID, &st.ApplicationID,
 		&st.AdmissionNumber, &st.FirstName, &st.LastName, &dob,
 		&st.StructureID, &st.AcademicYearID, &st.CampusID, &st.RollNumber,
-		&st.EnrollmentStatus, &st.CreatedAt, &st.UpdatedAt)
+		&st.EnrollmentStatus, &st.CreatedAt, &st.UpdatedAt, &st.Residency)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, errStudents("students.not_found", 404, "Student was not found.")
@@ -753,7 +784,7 @@ func (s *Service) Promote(ctx context.Context, auth *identity.AuthContext, stude
 		&updated.ID, &updated.TenantID, &updated.UserID, &updated.ApplicationID,
 		&updated.AdmissionNumber, &updated.FirstName, &updated.LastName, &dob,
 		&updated.StructureID, &updated.AcademicYearID, &updated.CampusID, &updated.RollNumber,
-		&updated.EnrollmentStatus, &updated.CreatedAt, &updated.UpdatedAt)
+		&updated.EnrollmentStatus, &updated.CreatedAt, &updated.UpdatedAt, &updated.Residency)
 	if err != nil {
 		return nil, fmt.Errorf("students: promote student: %w", err)
 	}
@@ -826,7 +857,7 @@ func (s *Service) Transfer(ctx context.Context, auth *identity.AuthContext, stud
 		&updated.ID, &updated.TenantID, &updated.UserID, &updated.ApplicationID,
 		&updated.AdmissionNumber, &updated.FirstName, &updated.LastName, &dob,
 		&updated.StructureID, &updated.AcademicYearID, &updated.CampusID, &updated.RollNumber,
-		&updated.EnrollmentStatus, &updated.CreatedAt, &updated.UpdatedAt)
+		&updated.EnrollmentStatus, &updated.CreatedAt, &updated.UpdatedAt, &updated.Residency)
 	if err != nil {
 		return nil, fmt.Errorf("students: transfer student: %w", err)
 	}
@@ -888,7 +919,7 @@ func (s *Service) Withdraw(ctx context.Context, auth *identity.AuthContext, stud
 		&updated.ID, &updated.TenantID, &updated.UserID, &updated.ApplicationID,
 		&updated.AdmissionNumber, &updated.FirstName, &updated.LastName, &dob,
 		&updated.StructureID, &updated.AcademicYearID, &updated.CampusID, &updated.RollNumber,
-		&updated.EnrollmentStatus, &updated.CreatedAt, &updated.UpdatedAt)
+		&updated.EnrollmentStatus, &updated.CreatedAt, &updated.UpdatedAt, &updated.Residency)
 	if err != nil {
 		return nil, fmt.Errorf("students: withdraw student: %w", err)
 	}

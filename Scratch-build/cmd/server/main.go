@@ -32,10 +32,12 @@ import (
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/library"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/loganalyzer"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/notifications"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/platform"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/students"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/timetable"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/domains/transport"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/database"
+	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/edge"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/httpserver"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/registry"
 	"github.com/geltraxgt/school-everything/scratch-build/internal/platform/websocket"
@@ -69,6 +71,11 @@ func main() {
 	}
 
 	reg := &registry.Registry{}
+	// Edge policy chain (APP.md §4.1): blocks, rate limits, tenant
+	// entitlements, gzip, ETag. Without a database it still rate
+	// limits and compresses; the policy is nil (allow all).
+	edgeCfg := edge.Config{SessionCookie: identity.CookieName, TrustProxy: os.Getenv("TRUST_PROXY") == "1", Log: log}
+	var platformSvc *platform.Service
 	if db != nil {
 		// One shared identity service: it is both the identity
 		// module and the session authenticator for other domains.
@@ -76,7 +83,10 @@ func main() {
 		// module builds a second identity service or pool.
 		identitySvc := identity.NewService(db)
 		reg.Register(identity.ModuleWithService(identitySvc))
-		reg.Register(institution.ModuleWithService(institution.NewService(db, identitySvc)))
+		instSvc := institution.NewService(db, identitySvc)
+		reg.Register(institution.ModuleWithService(instSvc))
+		platformSvc = platform.NewService(db, identitySvc).WithTenants(tenantDirectory{instSvc})
+		edgeCfg.Policy = platformSvc
 		studentsSvc := students.NewService(db)
 		reg.Register(students.ModuleWithService(studentsSvc, identitySvc))
 		reg.Register(admissions.ModuleWithService(admissions.NewService(db), identitySvc))
@@ -84,7 +94,7 @@ func main() {
 		reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()), identitySvc))
 		reg.Register(attendance.ModuleWithService(attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())).WithStudentScope(studentsSvc), identitySvc))
 		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc).WithStudentScope(studentsSvc)))
-		reg.Register(hostel.ModuleWithService(hostel.NewService(db, identitySvc)))
+		reg.Register(hostel.ModuleWithService(hostel.NewService(db, identitySvc).WithStudentScope(studentsSvc)))
 		reg.Register(library.ModuleWithService(library.NewService(db, identitySvc)))
 		reg.Register(transport.ModuleWithService(transport.NewService(db, identitySvc)))
 		reg.Register(facilities.ModuleWithService(facilities.NewService(db, identitySvc)))
@@ -104,6 +114,7 @@ func main() {
 		reg.Register(notifications.ModuleWithService(notifSvc))
 		reg.Register(websocket.ModuleWithGateway(websocket.NewGateway(db, commSvc, identitySvc)))
 	} else {
+		reg.Register(platform.Module())
 		reg.Register(identity.Module())
 		reg.Register(institution.Module())
 		reg.Register(students.Module())
@@ -124,9 +135,14 @@ func main() {
 		reg.Register(websocket.Module())
 	}
 
+	gate := edge.New(edgeCfg)
+	if platformSvc != nil {
+		platformSvc.WithUsage(gate)
+		reg.Register(platform.ModuleWithService(platformSvc))
+	}
 	srv := &http.Server{
 		Addr:         addr,
-		Handler:      httpserver.New(log, reg, dbHealth),
+		Handler:      httpserver.New(log, reg, dbHealth, gate.Wrap),
 		ReadTimeout:  10 * time.Second,
 		WriteTimeout: 10 * time.Second,
 		IdleTimeout:  60 * time.Second,
@@ -211,4 +227,21 @@ func fileExists(path string) bool {
 func dirExists(path string) bool {
 	st, err := os.Stat(path)
 	return err == nil && st.IsDir()
+}
+
+// tenantDirectory adapts the institution service's published
+// ListTenants read to the platform domain's TenantDirectory port, so
+// platform never imports institution (ARCHITECTURE rule 3).
+type tenantDirectory struct{ inst *institution.Service }
+
+func (d tenantDirectory) ListTenants(ctx context.Context) ([]platform.TenantInfo, error) {
+	ts, err := d.inst.ListTenants(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]platform.TenantInfo, 0, len(ts))
+	for _, t := range ts {
+		out = append(out, platform.TenantInfo{ID: t.ID, LegalName: t.LegalName, ShortName: t.ShortName, Type: t.Type, Status: t.Status})
+	}
+	return out, nil
 }

@@ -93,6 +93,14 @@ async function send<T>(
         return send<T>(method, path, query, { ...options, retriedAfterAuth: true });
       }
     }
+    // The CSRF token lives only in memory, so a page reload drops it while
+    // the session cookie stays valid: refresh once to get a fresh token.
+    if (response.status === 403 && method !== 'GET' && allowAuthRetry && !retriedAfterAuth && refreshFn) {
+      const peek = await response.clone().text();
+      if (peek.includes('identity.csrf_invalid') && (await refreshFn())) {
+        return send<T>(method, path, query, { ...options, retriedAfterAuth: true });
+      }
+    }
     if ((response.status === 429 || response.status >= 500) && attempt < 3) {
       const retryAfter = Number(response.headers.get('retry-after') ?? NaN);
       await sleep(Number.isFinite(retryAfter) ? Math.min(retryAfter, 60) * 1000 : 1000 * 2 ** (attempt - 1));
@@ -134,6 +142,9 @@ export const api = {
   },
   patch<T>(path: string, jsonBody?: unknown): Promise<{ data: T; correlationId: string }> {
     return send<T>('PATCH', path, {}, { jsonBody });
+  },
+  put<T>(path: string, jsonBody?: unknown): Promise<{ data: T; correlationId: string }> {
+    return send<T>('PUT', path, {}, { jsonBody });
   },
   delete<T>(path: string): Promise<{ data: T; correlationId: string }> {
     return send<T>('DELETE', path);

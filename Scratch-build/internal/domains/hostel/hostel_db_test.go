@@ -72,7 +72,7 @@ func testDB(t *testing.T) *database.DB {
 		t.Fatalf("hostel_buildings table is missing from schema hostel_test (search_path isolation broken)")
 	}
 	if _, err := db.Pool().Exec(ctx,
-		`TRUNCATE hostel_roll_call_records, hostel_roll_calls, hostel_meal_attendance,
+		`TRUNCATE hostel_gate_movements, hostel_roll_call_records, hostel_roll_calls, hostel_meal_attendance,
 		 hostel_mess_menus, hostel_out_passes, hostel_allocations, hostel_applications,
 		 hostel_waitlist_entries, hostel_visitors, hostel_tickets, hostel_incidents,
 		 hostel_duty_rosters, hostel_wardens, hostel_stock_checks, hostel_assets,

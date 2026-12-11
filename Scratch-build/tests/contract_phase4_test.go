@@ -565,8 +565,8 @@ func TestPhase4EventSchemasDeclareEnvelope(t *testing.T) {
 		}
 		checked++
 	}
-	if checked != 27 {
-		t.Errorf("Phase 4 event schemas checked = %d, want 27", checked)
+	if checked != 28 { // 27 + hostel.student.gate_moved (migration 0022)
+		t.Errorf("Phase 4 event schemas checked = %d, want 28", checked)
 	}
 	t.Logf("Phase 4 event schemas declaring the full envelope: %d", checked)
 }

@@ -146,9 +146,11 @@ func (h *handler) listStudents(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page, pageSize := parsePagination(r)
-	res, err := h.svc.ListStudents(r.Context(), auth,
-		r.URL.Query().Get("structure_id"), r.URL.Query().Get("academic_year_id"),
-		r.URL.Query().Get("enrollment_status"), page, pageSize)
+	q := r.URL.Query()
+	res, err := h.svc.ListStudentsFiltered(r.Context(), auth, StudentFilter{
+		StructureID: q.Get("structure_id"), AcademicYearID: q.Get("academic_year_id"),
+		EnrollmentStatus: q.Get("enrollment_status"), Residency: q.Get("residency"),
+	}, page, pageSize)
 	if err != nil {
 		writeError(w, err)
 		return

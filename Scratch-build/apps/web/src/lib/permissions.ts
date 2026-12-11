@@ -44,6 +44,11 @@ function normalizeRole(role: string): string {
 
 /** Verbatim mirror of identity/roles.go rolePermissions. */
 const PRESET_PERMISSIONS: Record<string, string[]> = {
+  // Platform operators (APP.md §5.1): a UI-only marker that shows the
+  // Owner console; the platform module enforces the role server-side.
+  platform_owner: ['platform.console'],
+  platform_developer: ['platform.console'],
+  platform_support: ['platform.console'],
   institution_administrator: [
     'identity.user.invite', 'identity.user.read', 'identity.user.manage',
     'identity.role.assign', 'identity.role.read', 'identity.session.revoke',
@@ -63,6 +68,10 @@ const PRESET_PERMISSIONS: Record<string, string[]> = {
     'analytics.metrics.read', 'audit.read',
     'audit.log.read', 'audit.log.manage', 'audit.export.manage',
     'support.ticket.manage',
+    'hostel.structure.read', 'hostel.structure.manage', 'hostel.application.create', 'hostel.application.read',
+    'hostel.allocation.read', 'hostel.allocation.manage', 'hostel.leave.approve',
+    'hostel.outpass.create', 'hostel.outpass.read', 'hostel.visitor.read', 'hostel.visitor.manage',
+    'hostel.rollcall.read', 'hostel.gate.record', 'hostel.gate.read',
   ],
   institution_owner: [
     'institution.profile.read', 'institution.profile.manage',
@@ -144,6 +153,13 @@ const PRESET_PERMISSIONS: Record<string, string[]> = {
     'students.record.read', 'attendance.mark', 'communication.conversation.read',
     'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
     'notifications.template.read',
+    'hostel.structure.read', 'hostel.application.read', 'hostel.allocation.read', 'hostel.allocation.manage',
+    'hostel.outpass.create', 'hostel.outpass.read', 'hostel.leave.approve', 'hostel.visitor.read', 'hostel.visitor.manage',
+    'hostel.rollcall.read', 'hostel.gate.record', 'hostel.gate.read',
+  ],
+  gate_guard: [
+    'hostel.gate.record', 'hostel.gate.read', 'hostel.outpass.read',
+    'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
   ],
 };
 

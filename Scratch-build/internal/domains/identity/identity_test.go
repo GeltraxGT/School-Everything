@@ -3,6 +3,7 @@
 package identity
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -143,5 +144,19 @@ func TestVerifyCSRF(t *testing.T) {
 	}
 	if svc.VerifyCSRF(auth, "") {
 		t.Error("empty CSRF token accepted")
+	}
+}
+
+func TestInvitationRejectsPlatformRoles(t *testing.T) {
+	m := &Membership{TenantID: "t", Status: "active", Roles: []RoleAssignment{{Role: "institution_administrator", ScopeType: "tenant", ScopeID: "t"}}}
+	if !HasPermission(*m, "identity.role.assign") || !HasPermission(*m, "identity.user.invite") {
+		t.Fatal("institution_administrator preset lacks invite/assign; precondition changed")
+	}
+	auth := &AuthContext{ActiveMembership: m, Memberships: []Membership{*m}}
+	_, _, err := (&Service{}).CreateInvitation(context.Background(), auth, InvitationCreateRequest{
+		Email: "x@y.test", Roles: []RoleAssignment{{Role: "Platform_Owner", ScopeType: "tenant", ScopeID: "t"}},
+	}, "")
+	if err == nil || !strings.Contains(err.Error(), "platform roles") {
+		t.Fatalf("platform_owner invitation: err = %v, want forbidden", err)
 	}
 }
