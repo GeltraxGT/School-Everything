@@ -29,7 +29,7 @@ class ApiError implements Exception {
     return ApiError(
       code: code,
       module: error['module'] is String ? error['module'] as String : '',
-      message: message,
+      message: humanizeErrorMessage(message),
       details: error['details'] is Map<String, dynamic>
           ? error['details'] as Map<String, dynamic>
           : null,
@@ -70,6 +70,19 @@ class ApiError implements Exception {
 
   @override
   String toString() => 'ApiError($code): $message';
+}
+
+final RegExp _permissionCode = RegExp(r'\b[a-z]+(\.[a-z_]+){1,3}\b');
+
+/// Server messages such as `Permission academics.timetable.manage is
+/// required.` name an internal permission code. Users never see the
+/// code: the message becomes a plain sentence.
+String humanizeErrorMessage(String message) {
+  if (message.toLowerCase().contains('permission') &&
+      _permissionCode.hasMatch(message)) {
+    return "You don't have access to this yet. Ask your school admin.";
+  }
+  return message;
 }
 
 class FieldError {

@@ -1,17 +1,20 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/ui/aurora_backdrop.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../../core/components/top_bar.dart';
-import '../../core/models/models.dart';
 import '../../core/navigation/app_role.dart';
 import '../../core/navigation/app_router.dart';
 import '../../core/navigation/navigation_scope.dart';
 import '../../core/network/connectivity_monitor.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/ui/floating_pill_nav.dart';
+import '../../core/ui/large_title.dart';
 import '../../features/flows/post_notice_sheet.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
@@ -60,9 +63,6 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  List<StudentRecord> _children = const [];
-  bool _childrenLoaded = false;
-
   ChatSocket get _socket => widget.deps.socket;
   AuthController get _auth => widget.deps.auth;
   ConnectivityMonitor get _connectivity => widget.deps.connectivity;
@@ -74,10 +74,9 @@ class _HomeShellState extends State<HomeShell> {
     _loadChildren();
   }
 
-  /// Loads the parent's children once, for the top-bar switcher.
-  /// A failure leaves the switcher hidden instead of failing the
-  /// shell: the dashboard loads the same list and reports the
-  /// error on its own card.
+  /// Loads the parent's children once, to pick the default child
+  /// for the scope. A failure is silent: the dashboard loads the
+  /// same list and reports the error on its own card.
   Future<void> _loadChildren() async {
     if (widget.role != AppRole.family) return;
     try {
@@ -85,17 +84,20 @@ class _HomeShellState extends State<HomeShell> {
         apiClient: widget.deps.apiClient,
       ).fetchMyStudents();
       if (!mounted) return;
-      setState(() {
-        _children = students;
-        _childrenLoaded = true;
-      });
       if (widget.scope.selectedChildId == null && students.isNotEmpty) {
         widget.scope.selectChild(students.first.id);
       }
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _childrenLoaded = true);
+      // Left to the dashboard, which shows the error on its card.
     }
+  }
+
+  /// Per tab root: has its large title scrolled away (phoneUI §2.1)?
+  final Map<String, bool> _collapsed = {};
+
+  void _setCollapsed(String path, bool value) {
+    if (_collapsed[path] == value) return;
+    setState(() => _collapsed[path] = value);
   }
 
   List<AppRole> get _availableRoles => availableRoles(_auth.me);
@@ -114,77 +116,110 @@ class _HomeShellState extends State<HomeShell> {
     final name = me?.user.displayName.isNotEmpty == true
         ? me!.user.displayName
         : (me?.user.email ?? '');
-    final title =
-        routeTitleFor(location) ?? (name.isEmpty ? 'School Platform' : name);
-    return Scaffold(
-      extendBody: true,
-      appBar: AppBar(
-        leading: isShellDetailLocation(location)
-            ? BackButton(onPressed: () => context.pop())
-            : null,
-        title: Text(title),
-        actions: [
-          if (_childrenLoaded && _children.length > 1)
-            _ChildSwitcher(
-              children: _children,
-              selectedId: widget.scope.selectedChildId,
-              onSelected: (id) => widget.scope.selectChild(id),
+    // A tab root's page draws its own large title (phoneUI §2.1), so
+    // the bar stays empty there instead of repeating a greeting.
+    final detailTitle = routeTitleFor(location);
+    final tabLabel = [
+      for (final t in widget.tabs)
+        if (t.rootPath == location.path && t.rootPath != '/home') t.label,
+      if (location.path == meTab.rootPath) meTab.label,
+    ].firstOrNull;
+    return AuroraBackdrop(
+      child: Scaffold(
+        extendBody: true,
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          // Transparent bar can't infer contrast; pin it to the theme.
+          systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
+          scrolledUnderElevation: SchoolElevation.row,
+          leading: isShellDetailLocation(location)
+              ? BackButton(onPressed: () => context.pop())
+              : null,
+          title: detailTitle != null
+              ? Text(detailTitle)
+              : (tabLabel == null
+                    ? const Text('')
+                    : CollapsedBarTitle(
+                        title: tabLabel,
+                        collapsed: _collapsed[location.path] ?? false,
+                      )),
+          // The child switcher lives as avatar chips under "My Children"
+          // (dashboard_page.dart) so this title is never truncated.
+          // A pushed detail keeps its title readable: the shell's
+          // round actions only sit on tab roots.
+          actions: isShellDetailLocation(location)
+              ? null
+              : [
+                  if (_availableRoles.length > 1)
+                    _RoleSwitcher(
+                      roles: _availableRoles,
+                      selected: widget.scope.effectiveRole(me),
+                      onSelected: (role) => widget.scope.selectRole(role),
+                    ),
+                  ShellTopBarActions(
+                    displayName: name,
+                    onQuickAction: () =>
+                        _showQuickActionSheet(context, widget.role),
+                    onAlerts: () => showAlertsSheet(context, widget.deps),
+                    onAvatar: () => context.go('/me'),
+                  ),
+                ],
+        ),
+        body: Column(
+          children: [
+            StreamBuilder<bool>(
+              stream: _connectivity.onConnectivityChanged,
+              initialData: _connectivity.isOnline,
+              builder: (context, snapshot) {
+                if (snapshot.data == true) return const SizedBox.shrink();
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 8,
+                    horizontal: 16,
+                  ),
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: const Text(
+                    'You are offline. Changes will be queued and sent when you reconnect.',
+                    textAlign: TextAlign.center,
+                  ),
+                );
+              },
             ),
-          if (_availableRoles.length > 1)
-            _RoleSwitcher(
-              roles: _availableRoles,
-              selected: widget.scope.effectiveRole(me),
-              onSelected: (role) => widget.scope.selectRole(role),
+            Expanded(
+              child: LargeTitleCollapseListener(
+                onCollapsedChanged: (v) => _setCollapsed(location.path, v),
+                child: widget.navigationShell,
+              ),
             ),
-          ShellTopBarActions(
-            displayName: name,
-            onQuickAction: () => _showQuickActionSheet(context, widget.role),
-            onAlerts: () => showAlertsSheet(context, widget.deps),
-            onAvatar: () => context.go('/me'),
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          StreamBuilder<bool>(
-            stream: _connectivity.onConnectivityChanged,
-            initialData: _connectivity.isOnline,
-            builder: (context, snapshot) {
-              if (snapshot.data == true) return const SizedBox.shrink();
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 8,
-                  horizontal: 16,
-                ),
-                color: Theme.of(context).colorScheme.errorContainer,
-                child: const Text(
-                  'You are offline. Changes will be queued and sent when you reconnect.',
-                  textAlign: TextAlign.center,
-                ),
-              );
-            },
-          ),
-          Expanded(child: widget.navigationShell),
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            SchoolSpacing.lg,
-            SchoolSpacing.sm,
-            SchoolSpacing.lg,
-            SchoolSpacing.xl,
-          ),
-          child: Center(
-            heightFactor: 1,
-            child: FloatingPillNav(
-              items: [
-                for (final tab in widget.tabs)
-                  FloatingPillNavItem(icon: tab.icon, label: tab.label),
-              ],
-              activeIndex: widget.navigationShell.currentIndex,
-              onTap: widget.navigationShell.goBranch,
+          ],
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              SchoolSpacing.lg,
+              SchoolSpacing.sm,
+              SchoolSpacing.lg,
+              SchoolSpacing.md,
+            ),
+            child: Center(
+              heightFactor: 1,
+              child: FloatingPillNav(
+                items: [
+                  for (final tab in widget.tabs)
+                    FloatingPillNavItem(
+                      icon: tab.icon,
+                      activeIcon: tab.activeIcon,
+                      label: tab.label,
+                    ),
+                ],
+                activeIndex: widget.navigationShell.currentIndex,
+                onTap: widget.navigationShell.goBranch,
+              ),
             ),
           ),
         ),
@@ -195,11 +230,7 @@ class _HomeShellState extends State<HomeShell> {
 
 /// One entry in the role quick-action sheet: its label, icon, and
 /// what a tap does. Every action opens a real screen or sheet.
-typedef _QuickAction = ({
-  String label,
-  IconData icon,
-  VoidCallback onTap,
-});
+typedef _QuickAction = ({String label, IconData icon, VoidCallback onTap});
 
 List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
   void go(String location) => context.go(location);
@@ -207,6 +238,11 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
 
   return switch (role) {
     AppRole.family => [
+      (
+        label: 'Link a child',
+        icon: Icons.person_add_alt_outlined,
+        onTap: () => push('/link-child'),
+      ),
       (
         label: 'Apply leave',
         icon: Icons.event_busy_outlined,
@@ -275,6 +311,7 @@ Future<void> _showQuickActionSheet(BuildContext context, AppRole role) {
   final actions = _quickActionsFor(context, role);
   return showModalBottomSheet<void>(
     context: context,
+    isScrollControlled: true,
     backgroundColor: colors.surfaceSurface,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
@@ -282,76 +319,46 @@ Future<void> _showQuickActionSheet(BuildContext context, AppRole role) {
       ),
     ),
     builder: (sheetContext) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: SchoolSpacing.sm),
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colors.surfaceChip,
-                borderRadius: BorderRadius.circular(SchoolRadius.pill),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: SchoolSpacing.sm),
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colors.surfaceChip,
+                  borderRadius: BorderRadius.circular(SchoolRadius.pill),
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SchoolSpacing.lg,
-              SchoolSpacing.sm,
-              SchoolSpacing.lg,
-              SchoolSpacing.sm,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SchoolSpacing.lg,
+                SchoolSpacing.sm,
+                SchoolSpacing.lg,
+                SchoolSpacing.sm,
+              ),
+              child: Text('Quick actions', style: SchoolType.title),
             ),
-            child: Text('Quick actions', style: SchoolType.title),
-          ),
-          for (final action in actions)
-            ListTile(
-              leading: Icon(action.icon),
-              title: Text(action.label),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                action.onTap();
-              },
-            ),
-          const SizedBox(height: SchoolSpacing.sm),
-        ],
+            for (final action in actions)
+              ListTile(
+                leading: Icon(action.icon),
+                title: Text(action.label),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  action.onTap();
+                },
+              ),
+            const SizedBox(height: SchoolSpacing.sm),
+          ],
+        ),
       ),
     ),
   );
-}
-
-class _ChildSwitcher extends StatelessWidget {
-  const _ChildSwitcher({
-    required this.children,
-    required this.selectedId,
-    required this.onSelected,
-  });
-
-  final List<StudentRecord> children;
-  final String? selectedId;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: DropdownButton<String>(
-        value: children.any((s) => s.id == selectedId) ? selectedId : null,
-        hint: const Text('Child'),
-        underline: const SizedBox.shrink(),
-        icon: const Icon(Icons.expand_more),
-        items: [
-          for (final child in children)
-            DropdownMenuItem(value: child.id, child: Text(child.displayName)),
-        ],
-        onChanged: (id) {
-          if (id != null) onSelected(id);
-        },
-      ),
-    );
-  }
 }
 
 class _RoleSwitcher extends StatelessWidget {

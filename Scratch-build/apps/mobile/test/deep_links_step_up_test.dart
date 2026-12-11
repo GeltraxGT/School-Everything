@@ -12,9 +12,18 @@ void main() {
 
     test('parses list links without an id', () {
       expect(DeepLink.parse('schoolapp://chat').kind, DeepLinkKind.chat);
-      expect(DeepLink.parse('schoolapp://notifications').kind, DeepLinkKind.notifications);
-      expect(DeepLink.parse('schoolapp://timetable').kind, DeepLinkKind.timetable);
-      expect(DeepLink.parse('schoolapp://attendance').kind, DeepLinkKind.attendance);
+      expect(
+        DeepLink.parse('schoolapp://notifications').kind,
+        DeepLinkKind.notifications,
+      );
+      expect(
+        DeepLink.parse('schoolapp://timetable').kind,
+        DeepLinkKind.timetable,
+      );
+      expect(
+        DeepLink.parse('schoolapp://attendance').kind,
+        DeepLinkKind.attendance,
+      );
       expect(DeepLink.parse('schoolapp://results').kind, DeepLinkKind.results);
       expect(DeepLink.parse('schoolapp://fees').kind, DeepLinkKind.fees);
       expect(DeepLink.parse('schoolapp://profile').kind, DeepLinkKind.profile);
@@ -40,7 +49,10 @@ void main() {
     });
 
     test('an invoice link without an id stays on the fees tab', () {
-      expect(DeepLink.parse('schoolapp://fees/invoices').kind, DeepLinkKind.fees);
+      expect(
+        DeepLink.parse('schoolapp://fees/invoices').kind,
+        DeepLinkKind.fees,
+      );
       expect(DeepLink.parse('schoolapp://finance').isUnknown, isTrue);
     });
 
@@ -57,7 +69,9 @@ void main() {
     });
 
     test('reads the deep link from an FCM data payload', () {
-      final link = DeepLink.fromMessageData({'deep_link': 'schoolapp://chat/c-2'});
+      final link = DeepLink.fromMessageData({
+        'deep_link': 'schoolapp://chat/c-2',
+      });
       expect(link?.kind, DeepLinkKind.conversation);
       expect(DeepLink.fromMessageData({'title': 'No link here'}), isNull);
       expect(DeepLink.fromMessageData({'deep_link': ''}), isNull);
@@ -105,7 +119,10 @@ void main() {
         verifyPassword: (_) async => true,
       );
       expect(
-        await stepUp.requireStepUp(biometricEnabled: true, reason: 'Change bank details'),
+        await stepUp.requireStepUp(
+          biometricEnabled: true,
+          reason: 'Change bank details',
+        ),
         StepUpResult.unavailable,
       );
       expect(

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -143,9 +145,7 @@ void main() {
       expect(find.text('Analytics'), findsWidgets);
 
       final driverRouter = await routerFor(['driver'], role: AppRole.driver);
-      await tester.pumpWidget(
-        MaterialApp.router(routerConfig: driverRouter),
-      );
+      await tester.pumpWidget(MaterialApp.router(routerConfig: driverRouter));
       await tester.pumpAndSettle();
       driverRouter.go('/incidents');
       await tester.pumpAndSettle();
@@ -176,10 +176,7 @@ void main() {
       final post = fake.requests[1];
       expect(post.url.path, '/api/v1/finance/payments');
       expect(post.headers['Idempotency-Key'], isNotNull);
-      expect(
-        jsonDecode(fake.requestBodies[1]!)['amount'],
-        6000,
-      );
+      expect(jsonDecode(fake.requestBodies[1]!)['amount'], 6000);
     });
 
     testWidgets('a failed payment retries with the same idempotency key', (
@@ -188,7 +185,10 @@ void main() {
       final fake = FakeHttpClient([
         jsonResponse(invoiceJson(), 200),
         jsonResponse(
-          errorBody('finance.payment_failed', 'The payment did not go through.'),
+          errorBody(
+            'finance.payment_failed',
+            'The payment did not go through.',
+          ),
           500,
         ),
         jsonResponse(paymentJson(), 200),
@@ -216,8 +216,10 @@ void main() {
         jsonResponse(pageOf([receiptJson()]), 200),
       ]);
       final api = apiWithFake(fake);
-      final receipts = await api
-          .get('/api/v1/finance/receipts', query: {'invoice_id': 'inv-1'});
+      final receipts = await api.get(
+        '/api/v1/finance/receipts',
+        query: {'invoice_id': 'inv-1'},
+      );
       expect(receipts.statusCode, 200);
     });
   });
@@ -265,19 +267,18 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      final summaryRequests = client.requests.where(
-        (u) => u.path == '/api/v1/attendance/summary',
+      // The scoped child leads: its full name heads the overview and
+      // the switcher marks it selected; the other child is only a
+      // switcher option.
+      expect(find.text('Aarav Singh'), findsOneWidget);
+      expect(find.text('Riya Singh'), findsNothing);
+      final aarav = tester.getSemantics(
+        find.bySemanticsLabel(RegExp('^Show Aarav')),
       );
-      expect(
-        summaryRequests.map((u) => u.queryParameters['student_id']),
-        contains('child-2'),
-      );
-      expect(find.text('90.0%'), findsOneWidget);
-      // The scoped child is listed first, above the other child.
-      expect(
-        tester.getTopLeft(find.text('Aarav Singh')).dy,
-        lessThan(tester.getTopLeft(find.text('Riya Singh')).dy),
-      );
+      expect(aarav.flagsCollection.isSelected, ui.Tristate.isTrue);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Show Riya')));
+      await tester.pumpAndSettle();
+      expect(find.text('Riya Singh'), findsOneWidget);
     });
 
     testWidgets('a parent session renders no school-wide figures', (
@@ -317,24 +318,18 @@ void main() {
       ]) {
         expect(find.textContaining(leaked), findsNothing);
       }
-      expect(find.text('90.0%'), findsOneWidget);
     });
 
     test('no parent tile links to the school-wide analytics page', () {
       final destinations = parentHomeTiles(
         sampleParentData(),
       ).map((t) => t.destination);
-      expect(
-        destinations.any((d) => d.contains('analytics')),
-        isFalse,
-      );
+      expect(destinations.any((d) => d.contains('analytics')), isFalse);
     });
   });
 
   group('thread route fetches by id', () {
-    testWidgets('the title names the conversation, not the id', (
-      tester,
-    ) async {
+    testWidgets('the title names the conversation, not the id', (tester) async {
       final fake = FakeHttpClient([
         jsonResponse(conversationJson(title: 'Class teacher'), 200),
         jsonResponse(pageOf([messageJson(body: 'Hello there')]), 200),
@@ -358,8 +353,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Class teacher'), findsOneWidget);
       expect(find.text('Hello there'), findsOneWidget);
-      expect(fake.requests.first.url.path,
-          '/api/v1/communication/conversations/conv-1');
+      expect(
+        fake.requests.first.url.path,
+        '/api/v1/communication/conversations/conv-1',
+      );
     });
   });
 
@@ -413,10 +410,7 @@ void main() {
       ]);
       await tester.pumpWidget(
         wrap(
-          StudentDetailPage(
-            apiClient: apiWithFake(fake),
-            studentId: 'child-1',
-          ),
+          StudentDetailPage(apiClient: apiWithFake(fake), studentId: 'child-1'),
         ),
       );
       await tester.pumpAndSettle();
@@ -492,7 +486,10 @@ void main() {
       final scope = NavigationScope();
       final fake = FakeHttpClient([
         jsonResponse(
-          pageOf([studentJson(), studentJson(id: 'child-2', firstName: 'Aarav')]),
+          pageOf([
+            studentJson(),
+            studentJson(id: 'child-2', firstName: 'Aarav'),
+          ]),
           200,
         ),
       ]);
@@ -501,15 +498,12 @@ void main() {
         routes: [
           GoRoute(
             path: '/child',
-            builder: (context, state) => ChildPickerPage(
-              apiClient: apiWithFake(fake),
-              scope: scope,
-            ),
+            builder: (context, state) =>
+                ChildPickerPage(apiClient: apiWithFake(fake), scope: scope),
           ),
           GoRoute(
             path: '/home',
-            builder: (context, state) =>
-                const Scaffold(body: Text('Home')),
+            builder: (context, state) => const Scaffold(body: Text('Home')),
           ),
         ],
       );
@@ -528,15 +522,12 @@ void main() {
         routes: [
           GoRoute(
             path: '/role',
-            builder: (context, state) => RolePickerPage(
-              auth: _FakeAuth(),
-              scope: scope,
-            ),
+            builder: (context, state) =>
+                RolePickerPage(auth: _FakeAuth(), scope: scope),
           ),
           GoRoute(
             path: '/home',
-            builder: (context, state) =>
-                const Scaffold(body: Text('Home')),
+            builder: (context, state) => const Scaffold(body: Text('Home')),
           ),
         ],
       );
@@ -556,13 +547,13 @@ void main() {
 /// login round-trip. Only `me` is read by the picker.
 class _FakeAuth extends AuthController {
   _FakeAuth()
-      : _me = MeResponse.fromJson(meJsonFor(['teacher', 'parent'])),
-        super(
-          repository: AuthRepository(
-            apiClient: apiWithFake(FakeHttpClient([])),
-            credentialStore: InMemoryCredentialStore(),
-          ),
-        );
+    : _me = MeResponse.fromJson(meJsonFor(['teacher', 'parent'])),
+      super(
+        repository: AuthRepository(
+          apiClient: apiWithFake(FakeHttpClient([])),
+          credentialStore: InMemoryCredentialStore(),
+        ),
+      );
 
   final MeResponse _me;
 

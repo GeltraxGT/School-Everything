@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/object_card.dart';
+import '../../theme/app_theme.dart';
 import '../home/screen_states.dart';
 import 'finance_repository.dart';
 import 'receipt_detail_page.dart';
@@ -81,27 +83,20 @@ class _InvoiceReceiptPageState extends State<InvoiceReceiptPage> {
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
+                        padding: EdgeInsets.all(SchoolSpacing.lg),
                         itemCount: _receipts.length,
                         separatorBuilder: (_, _) =>
-                            const SizedBox(height: 8),
+                            SizedBox(height: SchoolSpacing.md),
                         itemBuilder: (context, index) {
                           final receipt = _receipts[index];
-                          return Card(
-                            child: ListTile(
-                              title: Text(
-                                'Receipt ${receipt.receiptNumber}',
-                              ),
-                              subtitle: Text(
-                                receipt.amount.display,
-                              ),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => ReceiptDetailPage(
-                                    apiClient: widget.apiClient,
-                                    receipt: receipt,
-                                  ),
+                          return ObjectCard(
+                            title: 'Receipt ${receipt.receiptNumber}',
+                            linkSubtitle: receipt.amount.display,
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => ReceiptDetailPage(
+                                  apiClient: widget.apiClient,
+                                  receipt: receipt,
                                 ),
                               ),
                             ),

@@ -52,7 +52,10 @@ void main() {
       SchoolIllustrations.heroBannerForNotice('Fee due reminder'),
       SchoolIllustrations.heroFeeReminder,
     );
-    expect(SchoolIllustrations.heroBannerForNotice('Bus route changed'), isNull);
+    expect(
+      SchoolIllustrations.heroBannerForNotice('Bus route changed'),
+      isNull,
+    );
     expect(SchoolIllustrations.heroBannerForNotice('Holiday list'), isNull);
   });
 

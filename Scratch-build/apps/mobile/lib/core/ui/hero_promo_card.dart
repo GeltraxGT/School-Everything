@@ -3,13 +3,14 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../components/states.dart';
+import 'motion.dart';
 
 /// Hero promo card (CHANGES.md §2.2, §3.2, ref 3).
 ///
 /// The token hero gradient ([gradientHeroFor] for the mode in
 /// effect) at the token card radius ([SchoolRadius.card]): an
 /// eyebrow in caps ([SchoolType.label]), a headline in
-/// [SchoolType.title], an accent link label in
+/// the display step at 26/600 (phoneUI §2.3), an accent link label in
 /// [SchoolColors.brandOnPrimary] (for example "Explore now"), and
 /// an optional trailing image overlapping the card edge (a §6 hero
 /// illustration supplied by the caller, via SchoolIllustrations). Text uses
@@ -24,6 +25,9 @@ import '../components/states.dart';
 /// place of the text); empty (not applicable; a promo with nothing
 /// to promote is not rendered); error (not applicable; errors are
 /// reported by the screen).
+/// Hero headline size: the display scale step (phoneUI §2.3, 26/600).
+const double _kHeroHeadlineSize = 26;
+
 class HeroPromoCard extends StatelessWidget {
   const HeroPromoCard({
     super.key,
@@ -51,9 +55,7 @@ class HeroPromoCard extends StatelessWidget {
     final colors = schoolColorsOf(context);
     final mode = schoolModeOf(context);
     final minTarget = schoolMinTarget(context);
-    final onGradient = enabled
-        ? colors.brandOnPrimary
-        : colors.textTextMuted;
+    final onGradient = enabled ? colors.brandOnPrimary : colors.textTextMuted;
     final imageSize = SchoolSpacing.xxxl + SchoolSpacing.xxl;
     final content = Container(
       decoration: BoxDecoration(
@@ -83,11 +85,14 @@ class HeroPromoCard extends StatelessWidget {
                           eyebrow!.toUpperCase(),
                           style: SchoolType.label.copyWith(color: onGradient),
                         ),
-                      if (eyebrow != null)
-                        SizedBox(height: SchoolSpacing.sm),
+                      if (eyebrow != null) SizedBox(height: SchoolSpacing.sm),
                       Text(
                         headline,
-                        style: SchoolType.title.copyWith(color: onGradient),
+                        style: SchoolType.display.copyWith(
+                          color: onGradient,
+                          fontSize: _kHeroHeadlineSize,
+                          fontWeight: FontWeight.w600,
+                        ),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -106,11 +111,7 @@ class HeroPromoCard extends StatelessWidget {
           ),
           if (trailingImage != null) ...[
             SizedBox(width: SchoolSpacing.md),
-            SizedBox(
-              width: imageSize,
-              height: imageSize,
-              child: trailingImage,
-            ),
+            SizedBox(width: imageSize, height: imageSize, child: trailingImage),
           ],
         ],
       ),
@@ -122,16 +123,12 @@ class HeroPromoCard extends StatelessWidget {
         child: content,
       );
     }
-    return Semantics(
-      label: semanticsLabel ?? headline,
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(SchoolRadius.card),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: minTarget),
-          child: content,
-        ),
+    return Pressable(
+      onTap: onTap,
+      semanticsLabel: semanticsLabel ?? headline,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: minTarget),
+        child: content,
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_platform/features/academics/timetable_page.dart';
+import 'package:school_platform/features/academics/fees_page.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:school_platform/core/auth/auth_state.dart';
@@ -200,10 +202,7 @@ Map<String, http.Response Function(Uri)> bentoHandlers() {
 /// wired in the way main.dart wires it.
 Future<GoRouter> routerWithBento(ThemeModeController controller) async {
   final built = buildAuth(['parent']);
-  await built.auth.login(
-    identifier: 'riya@example.school',
-    password: 'secret',
-  );
+  await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final api = ApiClient(
     baseUrl: Uri.parse('http://localhost:8080'),
@@ -229,11 +228,9 @@ Future<GoRouter> routerWithBento(ThemeModeController controller) async {
 
 void main() {
   group('Home bento, live from scoped data', () {
-    testWidgets('the lavender Home renders from real reads', (
+    testWidgets('the overview names the real child and shows six tiles', (
       tester,
     ) async {
-      // A tall surface keeps the hero and the feed on screen, so
-      // no assertion needs the list to scroll first.
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -249,40 +246,22 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('My Children'), findsOneWidget);
       expect(find.text('Riya Singh'), findsOneWidget);
       for (final label in [
-        'Attendance',
         'Homework',
-        'Results',
-        'Fees',
+        'Grades',
+        'Test results',
+        'Circulars',
+        'Events',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('90.0%'), findsOneWidget);
-      expect(find.text('A · Rank 3'), findsOneWidget);
-      expect(find.text('40% paid'), findsOneWidget);
-      expect(find.text('Not yet'), findsOneWidget);
-      expect(find.text('Estimated for this term'), findsOneWidget);
-      expect(find.text('PTM 12 Dec'), findsOneWidget);
-      expect(find.text('Fee due'), findsOneWidget);
-      expect(find.text('₹6,000 · Due 20 Dec'), findsOneWidget);
-      expect(find.text('Pay now'), findsOneWidget);
-      expect(find.text('Next period'), findsOneWidget);
-      expect(find.text('P1 · 08:00–08:45'), findsOneWidget);
-      expect(find.text('Bus 7'), findsOneWidget);
-      expect(find.text('Pickup pending'), findsOneWidget);
-      expect(find.text('Class teacher'), findsOneWidget);
-      expect(find.text('2 unread'), findsOneWidget);
-      expect(find.text('Attendance — last 30 days'), findsNothing);
-      expect(find.text('Messages'), findsNothing);
+      expect(find.text('Pay'), findsOneWidget);
     });
 
-    testWidgets('fee and attendance tiles navigate, back returns Home', (
+    testWidgets('fee strip and timetable week navigate, back returns Home', (
       tester,
     ) async {
-      // A tall surface keeps every tile on screen, so no tap ever
-      // needs the list to scroll first.
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -290,31 +269,27 @@ void main() {
       final router = await routerWithBento(ThemeModeController());
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      expect(find.text('Fee due'), findsOneWidget);
+      expect(find.text('Homework'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('fees')));
+      await tester.tap(find.bySemanticsLabel(RegExp('^Pay ')));
       await tester.pumpAndSettle();
-      // A Home tile push leaves the URL at /home; the detail is
-      // asserted by the page on screen, not the location.
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Invoice INV-2026-0114'), findsWidgets);
-
-      // Fixup-U3: back from a Home tile detail returns to Home,
-      // not to the tab root the detail belongs to.
+      expect(find.byType(FeesPage), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
       expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
+      expect(find.text('Homework'), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('attendance')));
+      await tester.tap(
+        find.bySemanticsLabel(RegExp('^(Timetable|Tomorrow): ')),
+      );
       await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Attendance'), findsWidgets);
-
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(TimetablePage), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
+      expect(find.text('Homework'), findsOneWidget);
     });
   });
 
@@ -327,6 +302,8 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       router.go('/me');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('APP'));
       await tester.pumpAndSettle();
       expect(find.byType(ThemeModeSelector), findsOneWidget);
       expect(controller.mode, SchoolThemeMode.lavender);

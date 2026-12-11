@@ -46,8 +46,7 @@ void main() {
   final email = Platform.environment['LIVE_EMAIL'] ?? '';
   final password = Platform.environment['LIVE_PASSWORD'] ?? '';
 
-  test('live server: login, conversations, inbox, send, read back',
-      () async {
+  test('live server: login, conversations, inbox, send, read back', () async {
     if (!enabled) {
       markTestSkipped('LIVE_CHECK is not 1; live check skipped.');
       return;
@@ -66,18 +65,27 @@ void main() {
 
     final conversations = ConversationsRepository(apiClient: api);
     final list = await conversations.fetchConversations();
-    expect(list.notImplemented, isFalse,
-        reason: 'Conversations endpoint must be implemented on the live server.');
-    expect(list.items, isNotEmpty,
-        reason: 'The live-check user needs at least one conversation.');
+    expect(
+      list.notImplemented,
+      isFalse,
+      reason: 'Conversations endpoint must be implemented on the live server.',
+    );
+    expect(
+      list.items,
+      isNotEmpty,
+      reason: 'The live-check user needs at least one conversation.',
+    );
 
     final unread = await conversations.fetchUnreadCounts();
     expect(unread.totalUnread, greaterThanOrEqualTo(0));
 
     final inbox = InboxRepository(apiClient: api);
     final inboxResult = await inbox.fetchInbox();
-    expect(inboxResult.notImplemented, isFalse,
-        reason: 'Inbox endpoint must be implemented on the live server.');
+    expect(
+      inboxResult.notImplemented,
+      isFalse,
+      reason: 'Inbox endpoint must be implemented on the live server.',
+    );
 
     final first = list.items.first;
     final sent = await conversations.sendMessage(
@@ -110,125 +118,140 @@ void main() {
     );
     final replayed = await conversations.replayQueuedSend(write);
     final replayedAgain = await conversations.replayQueuedSend(write);
-    expect(replayedAgain.id, replayed.id,
-        reason: 'Replaying the same idempotency key must not duplicate.');
+    expect(
+      replayedAgain.id,
+      replayed.id,
+      reason: 'Replaying the same idempotency key must not duplicate.',
+    );
 
     await auth.logout();
   }, timeout: const Timeout(Duration(minutes: 2)));
 
-  test('live gateway: connect, subscribe, REST send arrives live, ack delivers',
-      () async {
-    if (!enabled) {
-      markTestSkipped('LIVE_CHECK is not 1; live check skipped.');
-      return;
-    }
-    expect(baseUrl, isNotEmpty, reason: 'LIVE_BASE_URL is required.');
-    expect(email, isNotEmpty, reason: 'LIVE_EMAIL is required.');
-    expect(password, isNotEmpty, reason: 'LIVE_PASSWORD is required.');
-
-    final api = ApiClient(baseUrl: Uri.parse(baseUrl));
-    final auth = AuthRepository(
-      apiClient: api,
-      credentialStore: InMemoryCredentialStore(),
-    );
-    await auth.login(identifier: email, password: password);
-
-    final conversations = ConversationsRepository(apiClient: api);
-    final list = await conversations.fetchConversations();
-    expect(list.items, isNotEmpty);
-    final conversationId = list.items.first.id;
-
-    // The second member connects as the recipient: delivery
-    // confirmation is the recipient's job — the gateway ignores
-    // an ack from the sender, so the sender acking its own echo
-    // can never flip sent -> delivered.
-    final recipientApi = ApiClient(baseUrl: Uri.parse(baseUrl));
-    final recipientAuth = AuthRepository(
-      apiClient: recipientApi,
-      credentialStore: InMemoryCredentialStore(),
-    );
-    await recipientAuth.login(
-      identifier: 'teacher-smoke@example.test',
-      password: password,
-    );
-
-    final socket = RealChatSocket(apiClient: recipientApi);
-    final connected = Completer<void>();
-    final stateSub = socket.state.listen((state) {
-      if (state == ChatSocketState.connected && !connected.isCompleted) {
-        connected.complete();
+  test(
+    'live gateway: connect, subscribe, REST send arrives live, ack delivers',
+    () async {
+      if (!enabled) {
+        markTestSkipped('LIVE_CHECK is not 1; live check skipped.');
+        return;
       }
-    });
-    await socket.connect();
-    await connected.future.timeout(
-      const Duration(seconds: 15),
-      onTimeout: () => throw TimeoutException('Gateway did not connect.'),
-    );
+      expect(baseUrl, isNotEmpty, reason: 'LIVE_BASE_URL is required.');
+      expect(email, isNotEmpty, reason: 'LIVE_EMAIL is required.');
+      expect(password, isNotEmpty, reason: 'LIVE_PASSWORD is required.');
 
-    // A fresh connection can also surface recent missed events
-    // (the gateway replays the outbox), so wait for the event
-    // naming THIS send and ignore stale message.created events
-    // — the app's controller dedupes the same way.
-    String? targetId;
-    final received = Completer<WebSocketEvent>();
-    final eventSub = socket.events.listen((event) {
-      if (event.isMessageCreated &&
-          targetId != null &&
-          event.messageId == targetId &&
-          !received.isCompleted) {
-        received.complete(event);
+      final api = ApiClient(baseUrl: Uri.parse(baseUrl));
+      final auth = AuthRepository(
+        apiClient: api,
+        credentialStore: InMemoryCredentialStore(),
+      );
+      await auth.login(identifier: email, password: password);
+
+      final conversations = ConversationsRepository(apiClient: api);
+      final list = await conversations.fetchConversations();
+      expect(list.items, isNotEmpty);
+      final conversationId = list.items.first.id;
+
+      // The second member connects as the recipient: delivery
+      // confirmation is the recipient's job — the gateway ignores
+      // an ack from the sender, so the sender acking its own echo
+      // can never flip sent -> delivered.
+      final recipientApi = ApiClient(baseUrl: Uri.parse(baseUrl));
+      final recipientAuth = AuthRepository(
+        apiClient: recipientApi,
+        credentialStore: InMemoryCredentialStore(),
+      );
+      await recipientAuth.login(
+        identifier: 'teacher-smoke@example.test',
+        password: password,
+      );
+
+      final socket = RealChatSocket(apiClient: recipientApi);
+      final connected = Completer<void>();
+      final stateSub = socket.state.listen((state) {
+        if (state == ChatSocketState.connected && !connected.isCompleted) {
+          connected.complete();
+        }
+      });
+      await socket.connect();
+      await connected.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => throw TimeoutException('Gateway did not connect.'),
+      );
+
+      // A fresh connection can also surface recent missed events
+      // (the gateway replays the outbox), so wait for the event
+      // naming THIS send and ignore stale message.created events
+      // — the app's controller dedupes the same way.
+      String? targetId;
+      final received = Completer<WebSocketEvent>();
+      final eventSub = socket.events.listen((event) {
+        if (event.isMessageCreated &&
+            targetId != null &&
+            event.messageId == targetId &&
+            !received.isCompleted) {
+          received.complete(event);
+        }
+      });
+      await socket.subscribe(conversationId);
+
+      final sent = await conversations.sendMessage(
+        conversationId: conversationId,
+        body: 'Live gateway check from the Flutter socket client.',
+      );
+      targetId = sent.id;
+      final event = await received.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => throw TimeoutException(
+          'No message.created event arrived for the REST send.',
+        ),
+      );
+      expect(
+        event.messageId,
+        sent.id,
+        reason: 'The live event must name the message the REST send created.',
+      );
+      expect(event.conversationId, conversationId);
+      expect(socket.lastEventId, event.eventId);
+
+      // Delivery confirmation: the recipient acking flips sent -> delivered.
+      await socket.ack(event.eventId);
+      var delivered = false;
+      for (var i = 0; i < 10 && !delivered; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        final fetched = await conversations.fetchMessage(
+          conversationId,
+          sent.id,
+        );
+        delivered = fetched.status == 'delivered';
       }
-    });
-    await socket.subscribe(conversationId);
+      expect(
+        delivered,
+        isTrue,
+        reason:
+            'The recipient acking the event must flip the message to delivered.',
+      );
 
-    final sent = await conversations.sendMessage(
-      conversationId: conversationId,
-      body: 'Live gateway check from the Flutter socket client.',
-    );
-    targetId = sent.id;
-    final event = await received.future.timeout(
-      const Duration(seconds: 15),
-      onTimeout: () => throw TimeoutException(
-        'No message.created event arrived for the REST send.',
-      ),
-    );
-    expect(event.messageId, sent.id,
-        reason: 'The live event must name the message the REST send created.');
-    expect(event.conversationId, conversationId);
-    expect(socket.lastEventId, event.eventId);
+      // Reconnect resumes from the last delivered event id.
+      await socket.disconnect();
+      expect(socket.currentState, ChatSocketState.disconnected);
+      final reconnected = Completer<void>();
+      final stateSub2 = socket.state.listen((state) {
+        if (state == ChatSocketState.connected && !reconnected.isCompleted) {
+          reconnected.complete();
+        }
+      });
+      await socket.connect(lastEventId: socket.lastEventId);
+      await reconnected.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => throw TimeoutException('Gateway did not reconnect.'),
+      );
 
-    // Delivery confirmation: the recipient acking flips sent -> delivered.
-    await socket.ack(event.eventId);
-    var delivered = false;
-    for (var i = 0; i < 10 && !delivered; i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 300));
-      final fetched =
-          await conversations.fetchMessage(conversationId, sent.id);
-      delivered = fetched.status == 'delivered';
-    }
-    expect(delivered, isTrue,
-        reason: 'The recipient acking the event must flip the message to delivered.');
-
-    // Reconnect resumes from the last delivered event id.
-    await socket.disconnect();
-    expect(socket.currentState, ChatSocketState.disconnected);
-    final reconnected = Completer<void>();
-    final stateSub2 = socket.state.listen((state) {
-      if (state == ChatSocketState.connected && !reconnected.isCompleted) {
-        reconnected.complete();
-      }
-    });
-    await socket.connect(lastEventId: socket.lastEventId);
-    await reconnected.future.timeout(
-      const Duration(seconds: 15),
-      onTimeout: () => throw TimeoutException('Gateway did not reconnect.'),
-    );
-
-    await eventSub.cancel();
-    await stateSub.cancel();
-    await stateSub2.cancel();
-    socket.dispose();
-    await recipientAuth.logout();
-    await auth.logout();
-  }, timeout: const Timeout(Duration(minutes: 2)));
+      await eventSub.cancel();
+      await stateSub.cancel();
+      await stateSub2.cancel();
+      socket.dispose();
+      await recipientAuth.logout();
+      await auth.logout();
+    },
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
 }

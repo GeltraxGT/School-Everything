@@ -179,10 +179,7 @@ Map<String, dynamic> financeDashboardJson() {
 void main() {
   group('Money', () {
     test('contract major units become integer minor units', () {
-      expect(
-        Money.fromMajor(8500.5, 'INR'),
-        const Money(850050, 'INR'),
-      );
+      expect(Money.fromMajor(8500.5, 'INR'), const Money(850050, 'INR'));
       expect(Money.fromMajor(10000, 'INR').minorUnits, 1000000);
       // The classic float trap: 0.1 + 0.2 is not 0.3 in binary,
       // but the boundary round still lands on 30 minor units.
@@ -190,10 +187,7 @@ void main() {
     });
 
     test('display groups the integer, never a float', () {
-      expect(
-        const Money(850050, 'INR').display,
-        'INR 8,500.50',
-      );
+      expect(const Money(850050, 'INR').display, 'INR 8,500.50');
       expect(const Money(10000000, 'INR').display, 'INR 100,000.00');
       expect(const Money(-250, 'INR').display, '-INR 2.50');
     });
@@ -251,10 +245,7 @@ void main() {
       expect(invoice.isPayable, isTrue);
       final fresh = await repo.fetchInvoice('inv-1');
       expect(fresh.invoiceNumber, 'INV-001');
-      expect(
-        fake.requests[1].url.path,
-        '/api/v1/finance/invoices/inv-1',
-      );
+      expect(fake.requests[1].url.path, '/api/v1/finance/invoices/inv-1');
     });
 
     test('payments and receipts parse, with status', () async {
@@ -275,41 +266,42 @@ void main() {
       expect(receipt.receiptNumber, 'R-0001');
     });
 
-    test('recordPayment sends an Idempotency-Key and reuses it on retry',
-        () async {
-      final fake = FakeHttpClient([
-        jsonResponse(paymentJson(), 201),
-        jsonResponse(paymentJson(id: 'pay-1'), 201),
-      ]);
-      final repo = FinanceRepository(apiClient: apiWithFake(fake));
-      const key = 'idem-key-1';
-      await repo.recordPayment(
-        invoiceId: 'inv-1',
-        studentId: 'student-1',
-        amount: const Money(400000, 'INR'),
-        method: 'upi',
-        idempotencyKey: key,
-      );
-      // A retry of the same payment reuses the same key.
-      await repo.recordPayment(
-        invoiceId: 'inv-1',
-        studentId: 'student-1',
-        amount: const Money(400000, 'INR'),
-        method: 'upi',
-        idempotencyKey: key,
-      );
-      expect(fake.requests, hasLength(2));
-      for (final request in fake.requests) {
-        expect(request.headers['Idempotency-Key'], key);
-        expect(request.url.path, '/api/v1/finance/payments');
-      }
-      expect(fake.requestBodies[0], contains('"amount":4000'));
-      expect(fake.requestBodies[0], contains('"method":"upi"'));
-      expect(fake.requestBodies[0], contains('"currency":"INR"'));
-    });
+    test(
+      'recordPayment sends an Idempotency-Key and reuses it on retry',
+      () async {
+        final fake = FakeHttpClient([
+          jsonResponse(paymentJson(), 201),
+          jsonResponse(paymentJson(id: 'pay-1'), 201),
+        ]);
+        final repo = FinanceRepository(apiClient: apiWithFake(fake));
+        const key = 'idem-key-1';
+        await repo.recordPayment(
+          invoiceId: 'inv-1',
+          studentId: 'student-1',
+          amount: const Money(400000, 'INR'),
+          method: 'upi',
+          idempotencyKey: key,
+        );
+        // A retry of the same payment reuses the same key.
+        await repo.recordPayment(
+          invoiceId: 'inv-1',
+          studentId: 'student-1',
+          amount: const Money(400000, 'INR'),
+          method: 'upi',
+          idempotencyKey: key,
+        );
+        expect(fake.requests, hasLength(2));
+        for (final request in fake.requests) {
+          expect(request.headers['Idempotency-Key'], key);
+          expect(request.url.path, '/api/v1/finance/payments');
+        }
+        expect(fake.requestBodies[0], contains('"amount":4000'));
+        expect(fake.requestBodies[0], contains('"method":"upi"'));
+        expect(fake.requestBodies[0], contains('"currency":"INR"'));
+      },
+    );
 
-    test('recordPayment generates a key when the caller passes none',
-        () async {
+    test('recordPayment generates a key when the caller passes none', () async {
       final fake = FakeHttpClient([jsonResponse(paymentJson(), 201)]);
       final repo = FinanceRepository(apiClient: apiWithFake(fake));
       await repo.recordPayment(
@@ -340,7 +332,7 @@ void main() {
           isA<ApiError>().having(
             (e) => e.message,
             'message',
-            contains('finance.invoice.read'),
+            contains('access'),
           ),
         ),
       );
@@ -362,10 +354,7 @@ void main() {
       ]);
       final repo = FinanceRepository(apiClient: apiWithFake(fake));
       expect(await repo.fetchBalance('student-1'), isNull);
-      expect(
-        () => repo.fetchBalance('student-1'),
-        throwsA(isA<ApiError>()),
-      );
+      expect(() => repo.fetchBalance('student-1'), throwsA(isA<ApiError>()));
     });
 
     test('balance parses outstanding and overdue in minor units', () async {

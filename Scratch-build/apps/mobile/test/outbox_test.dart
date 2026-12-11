@@ -30,16 +30,20 @@ void main() {
 
     test('replay removes succeeded writes and reports them', () async {
       final outbox = Outbox();
-      outbox.enqueue(PendingWrite.enqueue(
-        kind: 'communication.message.send',
-        path: '/api/v1/communication/conversations/c-1/messages',
-        payload: {'text': 'First'},
-      ));
-      outbox.enqueue(PendingWrite.enqueue(
-        kind: 'communication.message.send',
-        path: '/api/v1/communication/conversations/c-1/messages',
-        payload: {'text': 'Second'},
-      ));
+      outbox.enqueue(
+        PendingWrite.enqueue(
+          kind: 'communication.message.send',
+          path: '/api/v1/communication/conversations/c-1/messages',
+          payload: {'text': 'First'},
+        ),
+      );
+      outbox.enqueue(
+        PendingWrite.enqueue(
+          kind: 'communication.message.send',
+          path: '/api/v1/communication/conversations/c-1/messages',
+          payload: {'text': 'Second'},
+        ),
+      );
 
       final sentKeys = <String>[];
       final result = await outbox.replay((write) async {
@@ -53,32 +57,39 @@ void main() {
       expect(sentKeys.toSet(), hasLength(2));
     });
 
-    test('a retryable failure stays queued, then drops after max attempts', () async {
-      final outbox = Outbox(maxAttemptsPerWrite: 2);
-      outbox.enqueue(PendingWrite.enqueue(
-        kind: 'communication.message.send',
-        path: '/api/v1/communication/conversations/c-1/messages',
-        payload: {'text': 'Hello'},
-      ));
+    test(
+      'a retryable failure stays queued, then drops after max attempts',
+      () async {
+        final outbox = Outbox(maxAttemptsPerWrite: 2);
+        outbox.enqueue(
+          PendingWrite.enqueue(
+            kind: 'communication.message.send',
+            path: '/api/v1/communication/conversations/c-1/messages',
+            payload: {'text': 'Hello'},
+          ),
+        );
 
-      final first = await outbox.replay((_) async => false);
-      expect(first.succeeded, isEmpty);
-      expect(first.failed, isEmpty);
-      expect(outbox.length, 1);
-      expect(outbox.pending.single.attempts, 1);
+        final first = await outbox.replay((_) async => false);
+        expect(first.succeeded, isEmpty);
+        expect(first.failed, isEmpty);
+        expect(outbox.length, 1);
+        expect(outbox.pending.single.attempts, 1);
 
-      final second = await outbox.replay((_) async => false);
-      expect(second.failed, hasLength(1));
-      expect(outbox.isEmpty, isTrue);
-    });
+        final second = await outbox.replay((_) async => false);
+        expect(second.failed, hasLength(1));
+        expect(outbox.isEmpty, isTrue);
+      },
+    );
 
     test('a non-retryable failure drops the write immediately', () async {
       final outbox = Outbox();
-      outbox.enqueue(PendingWrite.enqueue(
-        kind: 'communication.message.send',
-        path: '/api/v1/communication/conversations/c-1/messages',
-        payload: {'text': 'Hello'},
-      ));
+      outbox.enqueue(
+        PendingWrite.enqueue(
+          kind: 'communication.message.send',
+          path: '/api/v1/communication/conversations/c-1/messages',
+          payload: {'text': 'Hello'},
+        ),
+      );
 
       final result = await outbox.replay(
         (_) async => throw const ApiError(
@@ -95,11 +106,13 @@ void main() {
 
     test('reconciler replays before refreshing the inbox and chats', () async {
       final outbox = Outbox();
-      outbox.enqueue(PendingWrite.enqueue(
-        kind: 'communication.message.send',
-        path: '/api/v1/communication/conversations/c-1/messages',
-        payload: {'text': 'Hello'},
-      ));
+      outbox.enqueue(
+        PendingWrite.enqueue(
+          kind: 'communication.message.send',
+          path: '/api/v1/communication/conversations/c-1/messages',
+          payload: {'text': 'Hello'},
+        ),
+      );
       final order = <String>[];
       final reconciler = Reconciler(outbox: outbox);
 

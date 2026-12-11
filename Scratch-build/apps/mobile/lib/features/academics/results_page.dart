@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/ui.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
+
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
@@ -197,82 +201,72 @@ class _ResultsPageState extends State<ResultsPage> {
             )
           else
             Padding(
-              padding: const EdgeInsets.all(16),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Report card',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        card.overallPercentage == null
-                            ? 'No published marks yet'
-                            : '${card.overallPercentage!.toStringAsFixed(1)}%'
-                                '${card.overallGrade == null ? '' : ' · Grade ${card.overallGrade}'}'
-                                '${card.rank == null ? '' : ' · Rank ${card.rank}'}',
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                      const SizedBox(height: 12),
-                      for (final mark in card.assessments)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(mark.assessmentId),
-                          subtitle: Text(
-                            mark.absent
-                                ? 'Absent'
-                                : 'Marks: ${mark.marks?.toString() ?? '—'}',
-                          ),
-                          trailing: mark.grade == null
-                              ? null
-                              : Text(mark.grade!),
-                        ),
-                    ],
+              padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  HeroPromoCard(
+                    eyebrow: [
+                      'Report card',
+                      if (card.overallGrade != null)
+                        'Grade ${card.overallGrade}',
+                      if (card.rank != null) 'Rank ${card.rank}',
+                    ].join(' · '),
+                    headline: card.overallPercentage == null
+                        ? 'No published marks yet'
+                        : '${card.overallPercentage!.toStringAsFixed(1)}%',
                   ),
-                ),
+                  SizedBox(height: SchoolSpacing.md),
+                  for (final mark in card.assessments)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: SchoolSpacing.md),
+                      child: FeedCard(
+                        title: mark.assessmentId,
+                        subtitle: mark.absent
+                            ? 'Absent'
+                            : 'Marks: ${mark.marks?.toString() ?? '—'}',
+                        linkLabel: mark.grade,
+                      ),
+                    ),
+                ],
               ),
             ),
           if (_transcript != null && _transcript!.assessments.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Transcript',
-                        style: Theme.of(context).textTheme.titleMedium,
+              padding: EdgeInsets.fromLTRB(
+                SchoolSpacing.lg,
+                SchoolSpacing.xl,
+                SchoolSpacing.lg,
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(bottom: SchoolSpacing.sm),
+                    child: Text(
+                      _transcript!.overallPercentage == null
+                          ? 'TRANSCRIPT'
+                          : 'TRANSCRIPT · '
+                              '${_transcript!.overallPercentage!.toStringAsFixed(1)}%'
+                              '${_transcript!.overallGrade == null ? '' : ' · Grade ${_transcript!.overallGrade}'}',
+                      style: SchoolType.label.copyWith(
+                        color: schoolColorsOf(context).textTextSecondary,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        _transcript!.overallPercentage == null
-                            ? 'No published marks yet'
-                            : '${_transcript!.overallPercentage!.toStringAsFixed(1)}%'
-                                '${_transcript!.overallGrade == null ? '' : ' · Grade ${_transcript!.overallGrade}'}',
-                      ),
-                      const SizedBox(height: 8),
-                      for (final entry in _transcript!.assessments)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(entry.title),
-                          subtitle: Text(
-                            entry.absent
-                                ? 'Absent'
-                                : '${entry.marks?.toString() ?? '—'} / ${entry.maxMarks}',
-                          ),
-                          trailing: entry.grade == null
-                              ? null
-                              : Text(entry.grade!),
-                        ),
-                    ],
+                    ),
                   ),
-                ),
+                  for (final entry in _transcript!.assessments)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: SchoolSpacing.md),
+                      child: FeedCard(
+                        title: entry.title,
+                        subtitle: entry.absent
+                            ? 'Absent'
+                            : '${entry.marks?.toString() ?? '—'} / ${entry.maxMarks}',
+                        linkLabel: entry.grade,
+                      ),
+                    ),
+                ],
               ),
             ),
         ],

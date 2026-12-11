@@ -63,8 +63,8 @@ class EditorialTabs extends StatelessWidget {
                           color: i == selected
                               ? colors.textTextPrimary
                               : enabled
-                                  ? colors.textTextSecondary
-                                  : colors.textTextMuted,
+                              ? colors.textTextSecondary
+                              : colors.textTextMuted,
                           fontWeight: i == selected
                               ? FontWeight.w700
                               : FontWeight.w600,

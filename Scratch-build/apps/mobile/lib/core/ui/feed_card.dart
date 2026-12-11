@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../components/states.dart';
+import 'motion.dart';
 
 /// Feed card (CHANGES.md §2.2, §3.2, ref 3).
 ///
@@ -107,20 +108,19 @@ class FeedCard extends StatelessWidget {
           ),
           if (trailingImage != null) ...[
             SizedBox(width: SchoolSpacing.md),
-            SizedBox(
-              width: imageSize,
-              height: imageSize,
-              child: trailingImage,
-            ),
+            SizedBox(width: imageSize, height: imageSize, child: trailingImage),
           ],
         ],
       ),
     );
-    final card = Material(
-      color: colors.surfaceSurface,
-      elevation: SchoolElevation.row,
-      borderRadius: BorderRadius.circular(SchoolRadius.card),
-      child: content,
+    final card = ConstrainedBox(
+      constraints: BoxConstraints(minHeight: minTarget),
+      child: Material(
+        color: colors.surfaceSurface,
+        elevation: SchoolElevation.row,
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+        child: content,
+      ),
     );
     if (onTap == null || !enabled || loading) {
       return Semantics(
@@ -129,17 +129,10 @@ class FeedCard extends StatelessWidget {
         child: card,
       );
     }
-    return Semantics(
-      label: semanticsLabel ?? title,
-      button: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(SchoolRadius.card),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: minTarget),
-          child: card,
-        ),
-      ),
+    return Pressable(
+      onTap: onTap,
+      semanticsLabel: semanticsLabel ?? title,
+      child: card,
     );
   }
 }

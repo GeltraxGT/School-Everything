@@ -413,6 +413,7 @@ Widget _homePage(AppRouterDeps deps, AppRole role) {
       apiClient: deps.apiClient,
       currentUserId: deps.auth.me?.user.id ?? '',
       initialChildId: deps.scope.selectedChildId,
+      onSelectChild: deps.scope.selectChild,
     );
   }
   return StaffDashboardPage(apiClient: deps.apiClient);
@@ -535,6 +536,8 @@ List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
           biometric: deps.biometric,
           initialStructureId: state.pathParameters['classId'],
           initialPeriod: state.uri.queryParameters['period'],
+          initialSlotId: state.uri.queryParameters['slot'],
+          showTitle: false,
         ),
       ),
       GoRoute(
@@ -655,7 +658,7 @@ String? routeTitleFor(Uri uri) {
   if (segments.isEmpty) return null;
   switch (segments[0]) {
     case 'learning':
-      if (segments.length == 1) return 'Timetable';
+      if (segments.length == 1) return null;
       return switch (segments[1]) {
         'attendance' => 'Attendance',
         'timetable' => 'Timetable',

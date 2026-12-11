@@ -13,6 +13,8 @@ export 'feed_card.dart';
 export 'floating_pill_nav.dart';
 export 'hero_promo_card.dart';
 export 'initials_avatar.dart';
+export 'large_title.dart';
+export 'motion.dart';
 export 'object_card.dart';
 export 'preview_with_sheet.dart';
 export 'round_icon_button.dart';

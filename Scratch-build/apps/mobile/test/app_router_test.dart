@@ -23,8 +23,7 @@ import 'package:school_platform/features/auth/login_page.dart';
 import 'package:school_platform/features/academics/result_detail_page.dart';
 import 'package:school_platform/features/finance/invoice_detail_page.dart';
 
-import 'chat_repository_test.dart'
-    show conversationJson, messageJson, pageOf;
+import 'chat_repository_test.dart' show conversationJson, messageJson, pageOf;
 import 'models_test.dart' show membershipJson, sessionJson, userJson;
 import 'test_client.dart';
 
@@ -139,8 +138,7 @@ Map<String, http.Response Function(Uri)> pageHandlers() {
     }, 200),
     '/api/v1/communication/unread': (_) =>
         jsonResponse({'data': [], 'total_unread': 0}, 200),
-    '/api/v1/communication/conversations': (_) =>
-        jsonResponse(pageOf([]), 200),
+    '/api/v1/communication/conversations': (_) => jsonResponse(pageOf([]), 200),
     '/api/v1/notifications/inbox': (_) => jsonResponse(pageOf([]), 200),
     '/api/v1/finance/invoices': (_) =>
         jsonResponse(pageOf([invoiceJson()]), 200),
@@ -223,10 +221,7 @@ Future<GoRouter> routerFor(
   List<http.Response>? extraScripted,
 }) async {
   final built = buildAuth(roles, extraScripted: extraScripted);
-  await built.auth.login(
-    identifier: 'riya@example.school',
-    password: 'secret',
-  );
+  await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final deps = depsFor(
     auth: built.auth,
@@ -246,39 +241,44 @@ void main() {
     test('every role has exactly 4 tabs, Me is never a tab', () {
       for (final role in AppRole.values) {
         expect(tabsForRole(role).length, 4);
-        expect(
-          tabsForRole(role).map((t) => t.tab),
-          isNot(contains(AppTab.me)),
-        );
+        expect(tabsForRole(role).map((t) => t.tab), isNot(contains(AppTab.me)));
       }
     });
 
     test('parent tabs are Home, Learning, Pay, Messages', () {
-      expect(
-        tabsForRole(AppRole.family).map((t) => t.label).toList(),
-        ['Home', 'Learning', 'Pay', 'Messages'],
-      );
+      expect(tabsForRole(AppRole.family).map((t) => t.label).toList(), [
+        'Home',
+        'Learning',
+        'Pay',
+        'Messages',
+      ]);
     });
 
     test('teacher tabs are Home, Classes, Approvals, Messages', () {
-      expect(
-        tabsForRole(AppRole.teacher).map((t) => t.label).toList(),
-        ['Home', 'Classes', 'Approvals', 'Messages'],
-      );
+      expect(tabsForRole(AppRole.teacher).map((t) => t.label).toList(), [
+        'Home',
+        'Classes',
+        'Approvals',
+        'Messages',
+      ]);
     });
 
     test('warden tabs are Home, Hostel, Approvals, Messages', () {
-      expect(
-        tabsForRole(AppRole.warden).map((t) => t.label).toList(),
-        ['Home', 'Hostel', 'Approvals', 'Messages'],
-      );
+      expect(tabsForRole(AppRole.warden).map((t) => t.label).toList(), [
+        'Home',
+        'Hostel',
+        'Approvals',
+        'Messages',
+      ]);
     });
 
     test('driver tabs are Home, Route, Incidents, Messages', () {
-      expect(
-        tabsForRole(AppRole.driver).map((t) => t.label).toList(),
-        ['Home', 'Route', 'Incidents', 'Messages'],
-      );
+      expect(tabsForRole(AppRole.driver).map((t) => t.label).toList(), [
+        'Home',
+        'Route',
+        'Incidents',
+        'Messages',
+      ]);
     });
 
     test('no role gets a Campus tab', () {
@@ -323,9 +323,7 @@ void main() {
 
     test('administrator falls back to the teacher shell', () {
       expect(
-        roleFor(
-          MeResponse.fromJson(meJsonFor(['institution_administrator'])),
-        ),
+        roleFor(MeResponse.fromJson(meJsonFor(['institution_administrator']))),
         AppRole.teacher,
       );
     });
@@ -350,10 +348,7 @@ void main() {
     });
 
     test('unknown links fall back to home', () {
-      expect(
-        locationForDeepLink(DeepLink.parse('schoolapp://bogus')),
-        '/home',
-      );
+      expect(locationForDeepLink(DeepLink.parse('schoolapp://bogus')), '/home');
     });
 
     test('invoice links in either noun form resolve to the invoice detail', () {
@@ -371,9 +366,7 @@ void main() {
       );
       expect(
         locationForDeepLink(
-          DeepLink.parse(
-            'https://app.example/finance/invoices/INV-2026-0114',
-          ),
+          DeepLink.parse('https://app.example/finance/invoices/INV-2026-0114'),
         ),
         '/fees/invoices/INV-2026-0114',
       );
@@ -397,32 +390,31 @@ void main() {
       expect(find.byType(LoginPage), findsOneWidget);
     });
 
-    testWidgets('a parent deep link to an invoice opens Invoice INV-2026-0114', (
-      tester,
-    ) async {
-      final router = await routerFor(
-        ['parent'],
-        initialLocation: '/fees/invoices/INV-2026-0114',
-      );
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-      // The shell scopes the child-carrying invoice route to the
-      // first child it loaded, so the child query joins the URL.
-      expect(
-        currentLocation(router),
-        '/fees/invoices/INV-2026-0114?child=child-1',
-      );
-      expect(find.byType(InvoiceDetailPage), findsOneWidget);
-      expect(find.text('Invoice INV-2026-0114'), findsWidgets);
-    });
+    testWidgets(
+      'a parent deep link to an invoice opens Invoice INV-2026-0114',
+      (tester) async {
+        final router = await routerFor([
+          'parent',
+        ], initialLocation: '/fees/invoices/INV-2026-0114');
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+        // The shell scopes the child-carrying invoice route to the
+        // first child it loaded, so the child query joins the URL.
+        expect(
+          currentLocation(router),
+          '/fees/invoices/INV-2026-0114?child=child-1',
+        );
+        expect(find.byType(InvoiceDetailPage), findsOneWidget);
+        expect(find.text('Invoice INV-2026-0114'), findsWidgets);
+      },
+    );
 
     testWidgets(
       'attendance deep link keeps its child and term query parameters',
       (tester) async {
-        final router = await routerFor(
-          ['parent'],
-          initialLocation: '/learning/attendance?child=child-2&term=2026-1',
-        );
+        final router = await routerFor([
+          'parent',
+        ], initialLocation: '/learning/attendance?child=child-2&term=2026-1');
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));
         await tester.pumpAndSettle();
         expect(
@@ -437,10 +429,9 @@ void main() {
     testWidgets('a thread deep link opens the conversation thread', (
       tester,
     ) async {
-      final router = await routerFor(
-        ['parent'],
-        initialLocation: '/messages/conv-1',
-      );
+      final router = await routerFor([
+        'parent',
+      ], initialLocation: '/messages/conv-1');
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       expect(currentLocation(router), '/messages/conv-1');
@@ -449,42 +440,38 @@ void main() {
   });
 
   group('tab back stacks', () {
-    testWidgets(
-      'a detail pushed in Learning survives a tab switch and back',
-      (tester) async {
-        final router = await routerFor(['parent']);
-        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-        await tester.pumpAndSettle();
-        expect(currentLocation(router), '/home?child=child-1');
+    testWidgets('a detail pushed in Learning survives a tab switch and back', (
+      tester,
+    ) async {
+      final router = await routerFor(['parent']);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+      expect(currentLocation(router), '/home?child=child-1');
 
-        router.go('/learning/attendance');
-        await tester.pumpAndSettle();
-        expect(find.byType(AttendancePage), findsOneWidget);
-        expect(find.byType(BackButton), findsOneWidget);
+      router.go('/learning/attendance');
+      await tester.pumpAndSettle();
+      expect(find.byType(AttendancePage), findsOneWidget);
+      expect(find.byType(BackButton), findsOneWidget);
 
-        // The shell back arrow pops the Learning branch stack.
-        await tester.tap(find.byType(BackButton));
-        await tester.pumpAndSettle();
-        expect(find.byType(AttendancePage), findsNothing);
-        expect(currentLocation(router), '/learning?child=child-1');
+      // The shell back arrow pops the Learning branch stack.
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.byType(AttendancePage), findsNothing);
+      expect(currentLocation(router), '/learning?child=child-1');
 
-        router.go('/learning/attendance');
-        await tester.pumpAndSettle();
-        expect(find.byType(AttendancePage), findsOneWidget);
+      router.go('/learning/attendance');
+      await tester.pumpAndSettle();
+      expect(find.byType(AttendancePage), findsOneWidget);
 
-        await tester.tap(find.bySemanticsLabel('Pay'));
-        await tester.pumpAndSettle();
-        expect(find.byType(AttendancePage), findsNothing);
+      await tester.tap(find.bySemanticsLabel('Pay'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AttendancePage), findsNothing);
 
-        await tester.tap(find.bySemanticsLabel('Learning'));
-        await tester.pumpAndSettle();
-        expect(find.byType(AttendancePage), findsOneWidget);
-        expect(
-          currentLocation(router),
-          '/learning/attendance?child=child-1',
-        );
-      },
-    );
+      await tester.tap(find.bySemanticsLabel('Learning'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AttendancePage), findsOneWidget);
+      expect(currentLocation(router), '/learning/attendance?child=child-1');
+    });
   });
 
   group('child and role re-scoping', () {
@@ -549,7 +536,9 @@ void main() {
       final scope = NavigationScope();
       final built = buildAuth(
         ['parent'],
-        extraScripted: [jsonResponse(meJsonFor(['parent']), 200)],
+        extraScripted: [
+          jsonResponse(meJsonFor(['parent']), 200),
+        ],
       );
       await built.auth.login(
         identifier: 'riya@example.school',
@@ -591,10 +580,9 @@ void main() {
 
   group('detail routes resolve to real screens', () {
     testWidgets('a result id opens the result detail page', (tester) async {
-      final router = await routerFor(
-        ['parent'],
-        initialLocation: '/learning/results/half-yearly?child=child-1',
-      );
+      final router = await routerFor([
+        'parent',
+      ], initialLocation: '/learning/results/half-yearly?child=child-1');
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       expect(find.byType(ResultDetailPage), findsOneWidget);

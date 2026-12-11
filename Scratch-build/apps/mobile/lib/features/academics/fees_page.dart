@@ -1,3 +1,4 @@
+import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,7 +8,9 @@ import '../../core/models/finance_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/feed_card.dart';
+import '../../core/ui/hero_promo_card.dart';
 import '../../core/ui/illustrations.dart';
+import '../../core/ui/large_title.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
@@ -212,6 +215,7 @@ class _FeesPageState extends State<FeesPage>
     }
     return Column(
       children: [
+        const PageLargeTitle('Pay'),
         StudentPicker(
           students: _students,
           selectedId: _selectedStudentId,
@@ -221,6 +225,7 @@ class _FeesPageState extends State<FeesPage>
         TabBar(
           controller: _tabs,
           isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: [for (final s in _sections) Tab(text: s)],
         ),
         Expanded(
@@ -255,13 +260,70 @@ class _FeesPageState extends State<FeesPage>
             ? ('Overdue', ChipTone.bad)
             : ('Due', ChipTone.warn);
     final oldest = balance.oldestDueDate;
+    final subline = Text(
+      balance.invoiceCount == 0
+          ? 'No open invoices'
+          : '${balance.invoiceCount} open '
+                '${balance.invoiceCount == 1 ? 'invoice' : 'invoices'}'
+                '${oldest == null ? '' : ' · oldest due ${formatIsoDate(oldest)}'}',
+      style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
+    );
+    final padding = EdgeInsets.fromLTRB(
+      SchoolSpacing.lg,
+      SchoolSpacing.sm,
+      SchoolSpacing.lg,
+      SchoolSpacing.sm,
+    );
+    if (outstanding > 0) {
+      // phoneUI §1 "Pay tab": a FEES DUE hero with the amount as
+      // the headline and a "Pay now" link to the oldest open invoice.
+      Invoice? firstOpen;
+      for (final invoice in _invoices) {
+        if (invoice.status == 'void' || invoice.status == 'paid') continue;
+        if (firstOpen == null ||
+            invoice.dueDate.compareTo(firstOpen.dueDate) < 0) {
+          firstOpen = invoice;
+        }
+      }
+      final target = firstOpen;
+      return Padding(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HeroPromoCard(
+              eyebrow: 'Fees due',
+              headline: formatIndianRupees(outstanding),
+              linkLabel: 'Pay now',
+              trailingImage: SchoolIllustrations.image(
+                SchoolIllustrations.heroFeeReminder,
+                semanticsLabel: 'Fee reminder illustration',
+              ),
+              onTap: target == null
+                  ? null
+                  : () => context.push('/fees/invoices/${target.id}'),
+            ),
+            SizedBox(height: SchoolSpacing.sm),
+            Row(
+              children: [
+                Text(
+                  'Outstanding',
+                  style: SchoolType.label.copyWith(
+                    color: colors.textTextSecondary,
+                  ),
+                ),
+                SizedBox(width: SchoolSpacing.sm),
+                StatusChip(label: label, tone: tone),
+                SizedBox(width: SchoolSpacing.sm),
+                Expanded(child: subline),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        SchoolSpacing.lg,
-        SchoolSpacing.sm,
-        SchoolSpacing.lg,
-        SchoolSpacing.sm,
-      ),
+      padding: padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -288,28 +350,10 @@ class _FeesPageState extends State<FeesPage>
             ],
           ),
           SizedBox(height: SchoolSpacing.xs),
-          Text(
-            balance.invoiceCount == 0
-                ? 'No open invoices'
-                : '${balance.invoiceCount} open '
-                      '${balance.invoiceCount == 1 ? 'invoice' : 'invoices'}'
-                      '${oldest == null ? '' : ' · oldest due ${_shortDueDate(oldest)}'}',
-            style: SchoolType.caption.copyWith(
-              color: colors.textTextSecondary,
-            ),
-          ),
+          subline,
         ],
       ),
     );
-  }
-
-  /// `2026-12-20` renders as `20 Dec`; anything unparsable is
-  /// shown as-is rather than dropped.
-  String _shortDueDate(String iso) {
-    final parsed = DateTime.tryParse(iso);
-    if (parsed == null) return iso;
-    return shortDate(DateTime(parsed.year, parsed.month, parsed.day))
-        .replaceFirst(' ${parsed.year}', '');
   }
 
   Widget _invoiceImage() {
@@ -351,7 +395,7 @@ class _FeesPageState extends State<FeesPage>
         ? 'Paid'
         : overdue
             ? 'Overdue'
-            : 'Due ${_shortDueDate(invoice.dueDate)}';
+            : 'Due ${formatIsoDate(invoice.dueDate)}';
     return FeedCard(
       title: 'Invoice ${invoice.invoiceNumber}',
       subtitle: '${invoice.outstanding.display} · $statusLabel',
@@ -498,7 +542,7 @@ class _FeesPageState extends State<FeesPage>
                 child: ListTile(
                   title: Text(schedule.name),
                   subtitle: Text(
-                    '${schedule.amount.display} · due ${schedule.dueDate} · '
+                    '${schedule.amount.display} · due ${formatIsoDate(schedule.dueDate)} · '
                     'step ${schedule.sequence}'
                     '${schedule.isActive ? '' : ' · inactive'}',
                   ),

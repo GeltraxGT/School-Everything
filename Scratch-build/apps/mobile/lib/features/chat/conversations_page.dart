@@ -7,7 +7,10 @@ import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/ui/illustrations.dart';
+import '../../core/ui/ui.dart';
 import '../../core/storage/outbox.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../home/section_placeholder.dart';
 import '../home/screen_states.dart';
 import 'conversations_repository.dart';
@@ -64,6 +67,14 @@ class _ConversationsPageState extends State<ConversationsPage> {
   ApiError? _error;
   bool _loading = true;
   String? _typeFilter;
+
+  /// Editorial tabs map to the server's conversation type filter.
+  static const List<String?> _tabFilters = [null, 'teacher_parent', 'announcement'];
+
+  int get _tabIndex {
+    final index = _tabFilters.indexOf(_typeFilter);
+    return index < 0 ? 0 : index;
+  }
   bool _showArchived = false;
   String _searchQuery = '';
   List<ChatMessage>? _searchResults;
@@ -257,8 +268,9 @@ class _ConversationsPageState extends State<ConversationsPage> {
     final items = _result?.items ?? const [];
     return Column(
       children: [
+        PageLargeTitle(widget.announcementsOnly ? 'Notices' : 'Messages'),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
           child: TextField(
             decoration: const InputDecoration(
               hintText: 'Search messages',
@@ -278,39 +290,30 @@ class _ConversationsPageState extends State<ConversationsPage> {
           ),
         ),
         if (!widget.announcementsOnly)
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: EditorialTabs(
+              tabs: const ['All', 'Teachers', 'School'],
+              selectedIndex: _tabIndex,
+              onSelected: (index) {
+                setState(() => _typeFilter = _tabFilters[index]);
+                _load();
+              },
+            ),
+          ),
+        if (!widget.announcementsOnly)
+          Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
-              children: [
-                for (final entry in const <(String?, String)>[
-                  (null, 'All'),
-                  ('direct', 'Direct'),
-                  ('group', 'Groups'),
-                  ('class', 'Class'),
-                  ('teacher_parent', 'Teacher–parent'),
-                  ('announcement', 'Notices'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(entry.$2),
-                      selected: _typeFilter == entry.$1,
-                      onSelected: (_) {
-                        setState(() => _typeFilter = entry.$1);
-                        _load();
-                      },
-                    ),
-                  ),
-                FilterChip(
-                  label: const Text('Archived'),
-                  selected: _showArchived,
-                  onSelected: (value) {
-                    setState(() => _showArchived = value);
-                    _load();
-                  },
-                ),
-              ],
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FilterChip(
+                label: const Text('Archived'),
+                selected: _showArchived,
+                onSelected: (value) {
+                  setState(() => _showArchived = value);
+                  _load();
+                },
+              ),
             ),
           ),
         if (_unread.totalUnread > 0)
@@ -343,38 +346,18 @@ class _ConversationsPageState extends State<ConversationsPage> {
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(SchoolSpacing.lg),
                         itemCount: items.length,
                         separatorBuilder: (_, _) =>
-                            const SizedBox(height: 8),
+                            const SizedBox(height: SchoolSpacing.md),
                         itemBuilder: (context, index) {
                           final item = items[index];
                           final unread = _unread.forConversation(item.id);
-                          return Card(
-                            child: ListTile(
-                              leading: item.isMuted
-                                  ? const Icon(Icons.volume_off_outlined)
-                                  : null,
-                              title: Text(item.displayTitle()),
-                              subtitle: item.lastMessagePreview == null
-                                  ? Text(
-                                      'No messages yet',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall,
-                                    )
-                                  : Text(item.lastMessagePreview!),
-                              trailing: unread > 0
-                                  ? CircleAvatar(
-                                      radius: 11,
-                                      child: Text('$unread'),
-                                    )
-                                  : item.isArchived
-                                      ? const Icon(Icons.archive_outlined)
-                                      : null,
-                              onTap: () => _openThread(item),
-                              onLongPress: () => _showConversationActions(item),
-                            ),
+                          return _ConversationRow(
+                            item: item,
+                            unread: unread,
+                            onTap: () => _openThread(item),
+                            onLongPress: () => _showConversationActions(item),
                           );
                         },
                       ),
@@ -396,22 +379,20 @@ class _ConversationsPageState extends State<ConversationsPage> {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(SchoolSpacing.lg),
       itemCount: results.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
+      separatorBuilder: (_, _) => const SizedBox(height: SchoolSpacing.md),
       itemBuilder: (context, index) {
         final message = results[index];
         final conversation = (_result?.items ?? const [])
             .where((c) => c.id == message.conversationId)
             .firstOrNull;
-        return Card(
-          child: ListTile(
-            title: Text(message.displayBody),
-            subtitle: Text(conversation?.displayTitle() ?? 'Conversation'),
-            onTap: conversation == null
-                ? null
-                : () => _openThread(conversation),
-          ),
+        return FeedCard(
+          title: message.displayBody,
+          subtitle: conversation?.displayTitle() ?? 'Conversation',
+          onTap: conversation == null
+              ? null
+              : () => _openThread(conversation),
         );
       },
     );
@@ -445,6 +426,139 @@ class _ConversationsPageState extends State<ConversationsPage> {
                 Navigator.of(context).pop();
                 _toggleArchive(conversation);
               },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+const List<String> _monthNames = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+String _timeLabel(DateTime? at) {
+  if (at == null) return '';
+  final local = at.toLocal();
+  final now = DateTime.now();
+  final sameDay = local.year == now.year &&
+      local.month == now.month &&
+      local.day == now.day;
+  if (sameDay) {
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+  return '${local.day} ${_monthNames[local.month - 1]}';
+}
+
+/// One conversation: a 44pt avatar, the name and a muted preview, and
+/// the time with the unread count on the right.
+class _ConversationRow extends StatelessWidget {
+  const _ConversationRow({
+    required this.item,
+    required this.unread,
+    required this.onTap,
+    required this.onLongPress,
+  });
+
+  final ConversationSummary item;
+  final int unread;
+  final VoidCallback onTap;
+  final VoidCallback onLongPress;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    final name = item.displayTitle();
+    final preview = item.lastMessagePreview;
+    return Pressable(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      semanticsLabel: unread > 0 ? '$name, $unread unread' : name,
+      child: Container(
+        padding: EdgeInsets.all(SchoolSpacing.lg),
+        decoration: BoxDecoration(
+          color: colors.surfaceSurface,
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+        ),
+        child: Row(
+          children: [
+            InitialsAvatar(
+              name: name,
+              size: SchoolTouch.minTarget,
+              semanticsLabel: name,
+            ),
+            SizedBox(width: SchoolSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: SchoolType.body.copyWith(
+                      color: colors.textTextPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  SizedBox(height: SchoolSpacing.xs),
+                  Text(
+                    preview ?? 'No messages yet',
+                    style: SchoolType.caption.copyWith(
+                      color: colors.textTextSecondary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: SchoolSpacing.sm),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  _timeLabel(item.lastMessageAt),
+                  style: SchoolType.caption.copyWith(
+                    color: colors.textTextMuted,
+                  ),
+                ),
+                SizedBox(height: SchoolSpacing.xs),
+                if (unread > 0)
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: SchoolSpacing.sm,
+                      vertical: SchoolSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: colors.brandPrimary,
+                      borderRadius: BorderRadius.circular(SchoolRadius.pill),
+                    ),
+                    child: Text(
+                      '$unread',
+                      style: SchoolType.caption.copyWith(
+                        color: colors.brandOnPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  )
+                else if (item.isMuted)
+                  Icon(
+                    Icons.volume_off_outlined,
+                    size: SchoolSpacing.lg,
+                    color: colors.textTextMuted,
+                  )
+                else if (item.isArchived)
+                  Icon(
+                    Icons.archive_outlined,
+                    size: SchoolSpacing.lg,
+                    color: colors.textTextMuted,
+                  ),
+              ],
             ),
           ],
         ),

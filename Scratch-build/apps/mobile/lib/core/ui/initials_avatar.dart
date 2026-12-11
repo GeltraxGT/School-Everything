@@ -43,17 +43,10 @@ class InitialsAvatar extends StatelessWidget {
     final face = image == null
         ? Avatar(name: name, size: diameter)
         : ClipOval(
-            child: SizedBox(
-              width: diameter,
-              height: diameter,
-              child: image,
-            ),
+            child: SizedBox(width: diameter, height: diameter, child: image),
           );
     if (onTap == null) {
-      return Semantics(
-        label: semanticsLabel ?? name,
-        child: face,
-      );
+      return Semantics(label: semanticsLabel ?? name, child: face);
     }
     return Semantics(
       label: semanticsLabel ?? name,

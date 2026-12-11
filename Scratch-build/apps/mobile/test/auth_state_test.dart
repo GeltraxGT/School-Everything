@@ -7,7 +7,10 @@ import 'package:school_platform/core/storage/secure_credential_store.dart';
 import 'models_test.dart' show loginJson, meJson, sessionJson;
 import 'test_client.dart';
 
-AuthRepository repositoryFor(List<dynamic> scripted, InMemoryCredentialStore store) {
+AuthRepository repositoryFor(
+  List<dynamic> scripted,
+  InMemoryCredentialStore store,
+) {
   final client = ApiClient(
     baseUrl: Uri.parse('http://localhost:8080'),
     httpClient: FakeHttpClient(scripted.cast()),
@@ -51,7 +54,10 @@ void main() {
       final store = InMemoryCredentialStore();
       final repo = repositoryFor([
         jsonResponse(
-          errorBody('identity.invalid_credentials', 'Identifier or password is incorrect.'),
+          errorBody(
+            'identity.invalid_credentials',
+            'Identifier or password is incorrect.',
+          ),
           401,
         ),
       ], store);
@@ -116,7 +122,10 @@ void main() {
       await store.writeRefreshToken('revoked-token');
       final repo = repositoryFor([
         jsonResponse(
-          errorBody('identity.refresh_revoked', 'Refresh token is invalid, expired, or already used.'),
+          errorBody(
+            'identity.refresh_revoked',
+            'Refresh token is invalid, expired, or already used.',
+          ),
           401,
         ),
       ], store);
@@ -154,11 +163,17 @@ void main() {
         jsonResponse(loginJson(), 200),
         jsonResponse(meJson(), 200),
         jsonResponse(
-          errorBody('identity.unauthenticated', 'No valid session was presented.'),
+          errorBody(
+            'identity.unauthenticated',
+            'No valid session was presented.',
+          ),
           401,
         ),
         jsonResponse(
-          errorBody('identity.refresh_revoked', 'Refresh token is invalid, expired, or already used.'),
+          errorBody(
+            'identity.refresh_revoked',
+            'Refresh token is invalid, expired, or already used.',
+          ),
           401,
         ),
       ], store);

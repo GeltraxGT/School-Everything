@@ -52,15 +52,14 @@ Widget wrap(Widget child) {
 
 void main() {
   group('FeesPage widget', () {
-    testWidgets('shows invoices, balance, receipts, structure, payments',
-        (tester) async {
+    testWidgets('shows invoices, balance, receipts, structure, payments', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(pageOf([studentJson()]), 200),
         ...feesSectionResponses(),
       ]);
-      await tester.pumpWidget(
-        wrap(FeesPage(apiClient: apiWithFake(fake))),
-      );
+      await tester.pumpWidget(wrap(FeesPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('Invoice INV-001'), findsOneWidget);
       expect(find.textContaining('INR 6,000.00'), findsWidgets);
@@ -80,11 +79,12 @@ void main() {
       await tester.tap(find.text('Payments'));
       await tester.pumpAndSettle();
       expect(find.text('INR 4,000.00'), findsOneWidget);
-      expect(find.text('recorded'), findsOneWidget);
+      expect(find.text('Recorded'), findsOneWidget);
     });
 
-    testWidgets('a 403 on invoices renders the permission reason',
-        (tester) async {
+    testWidgets('a 403 on invoices renders the permission reason', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(pageOf([studentJson()]), 200),
         jsonResponse(
@@ -100,19 +100,15 @@ void main() {
         jsonResponse(pageOf([]), 200),
         jsonResponse(pageOf([]), 200),
       ]);
-      await tester.pumpWidget(
-        wrap(FeesPage(apiClient: apiWithFake(fake))),
-      );
+      await tester.pumpWidget(wrap(FeesPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('Not allowed: invoices'), findsOneWidget);
-      expect(
-        find.textContaining('finance.invoice.read'),
-        findsOneWidget,
-      );
+      expect(find.textContaining("access to this yet"), findsOneWidget);
     });
 
-    testWidgets('empty lists render an empty state, never blank',
-        (tester) async {
+    testWidgets('empty lists render an empty state, never blank', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(pageOf([studentJson()]), 200),
         jsonResponse(pageOf([]), 200),
@@ -122,17 +118,14 @@ void main() {
         jsonResponse(pageOf([]), 200),
         jsonResponse(pageOf([]), 200),
       ]);
-      await tester.pumpWidget(
-        wrap(FeesPage(apiClient: apiWithFake(fake))),
-      );
+      await tester.pumpWidget(wrap(FeesPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('No invoices'), findsOneWidget);
     });
   });
 
   group('InvoiceDetailPage widget', () {
-    testWidgets('shows the paper invoice and the sheet rows',
-        (tester) async {
+    testWidgets('shows the paper invoice and the sheet rows', (tester) async {
       final fake = FakeHttpClient([
         jsonResponse(invoiceJson(), 200),
         jsonResponse(pageOf([]), 200),
@@ -223,8 +216,9 @@ void main() {
       expect(find.text('150 of 200'), findsOneWidget);
     });
 
-    testWidgets('a 403 on one card renders its reason, not a blank page',
-        (tester) async {
+    testWidgets('a 403 on one card renders its reason, not a blank page', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(enrollmentJson(), 200),
         jsonResponse(
@@ -255,10 +249,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Enrollment'), findsOneWidget);
-      expect(
-        find.textContaining('analytics.dashboard.read'),
-        findsOneWidget,
-      );
+      expect(find.textContaining("access to this yet"), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Finance'), 200);
       await tester.pumpAndSettle();
       expect(find.text('Finance'), findsOneWidget);

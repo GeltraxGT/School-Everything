@@ -34,6 +34,7 @@ class ShellTopBarActions extends StatelessWidget {
       children: [
         RoundIconButton(
           icon: Icons.add,
+          size: 40,
           tooltip: 'Quick actions',
           semanticsLabel: 'Quick actions',
           onPressed: onQuickAction,
@@ -41,6 +42,7 @@ class ShellTopBarActions extends StatelessWidget {
         const SizedBox(width: SchoolSpacing.sm),
         RoundIconButton(
           icon: Icons.notifications_outlined,
+          size: 40,
           tooltip: 'Alerts',
           semanticsLabel: 'Alerts',
           onPressed: onAlerts,
@@ -187,33 +189,51 @@ class ThemeModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = schoolColorsOf(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        return RoleSwitcher<SchoolThemeMode>(
-          options: const [
-            SwitcherOption(
-              value: SchoolThemeMode.lavender,
-              label: 'Lavender',
-            ),
-            SwitcherOption(
-              value: SchoolThemeMode.lavenderDark,
-              label: 'Lavender dark',
-            ),
-            SwitcherOption(
-              value: SchoolThemeMode.light,
-              label: 'Light',
-            ),
-            SwitcherOption(value: SchoolThemeMode.dark, label: 'Dark'),
-            SwitcherOption(
-              value: SchoolThemeMode.highContrast,
-              label: 'High contrast',
-            ),
-          ],
-          selected: controller.mode,
-          onSelected: controller.setMode,
+        // A Wrap of chips, not a segmented control: five labels
+        // never squeeze into a segment, so none wraps letter by letter.
+        return Semantics(
+          label: 'Theme',
+          child: Wrap(
+            spacing: SchoolSpacing.sm,
+            runSpacing: SchoolSpacing.sm,
+            children: [
+              for (final option in _themeOptions)
+                ChoiceChip(
+                  label: Text(option.label),
+                  selected: controller.mode == option.value,
+                  showCheckmark: false,
+                  onSelected: (_) => controller.setMode(option.value),
+                  backgroundColor: colors.surfaceSurface,
+                  selectedColor: colors.brandPrimary,
+                  side: BorderSide(color: colors.surfaceBorder),
+                  labelStyle: SchoolType.body.copyWith(
+                    color: controller.mode == option.value
+                        ? colors.brandOnPrimary
+                        : colors.textTextPrimary,
+                  ),
+                ),
+            ],
+          ),
         );
       },
     );
   }
+
+  static const List<SwitcherOption<SchoolThemeMode>> _themeOptions = [
+    SwitcherOption(value: SchoolThemeMode.lavender, label: 'Lavender'),
+    SwitcherOption(
+      value: SchoolThemeMode.lavenderDark,
+      label: 'Lavender dark',
+    ),
+    SwitcherOption(value: SchoolThemeMode.light, label: 'Light'),
+    SwitcherOption(value: SchoolThemeMode.dark, label: 'Dark'),
+    SwitcherOption(
+      value: SchoolThemeMode.highContrast,
+      label: 'High contrast',
+    ),
+  ];
 }

@@ -8,6 +8,7 @@ import 'package:school_platform/core/auth/auth_repository.dart';
 import 'package:school_platform/core/auth/auth_state.dart';
 import 'package:school_platform/core/auth/biometric_unlock.dart';
 import 'package:school_platform/core/components/states.dart';
+import 'package:school_platform/core/ui/motion.dart';
 import 'package:school_platform/core/errors/api_error.dart';
 import 'package:school_platform/core/models/finance_models.dart';
 import 'package:school_platform/core/models/models.dart';
@@ -62,8 +63,7 @@ import 'campus_repository_test.dart' show pageOf;
 import 'chat_controller_test.dart' show offlineApi;
 import 'chat_repository_test.dart' show conversationJson;
 import 'fake_auth_repository.dart';
-import 'finance_repository_test.dart'
-    show invoiceJson, receiptJson;
+import 'finance_repository_test.dart' show invoiceJson, receiptJson;
 import 'inbox_repository_test.dart' show deviceJson, preferencesJson;
 import 'models_test.dart' show loginJson, meJson, membershipJson, sessionJson;
 import 'test_client.dart';
@@ -120,9 +120,7 @@ class GatedHttpClient extends http.BaseClient {
 class FailHttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    final body = jsonEncode(
-      errorBody('platform.internal', 'Something broke.'),
-    );
+    final body = jsonEncode(errorBody('platform.internal', 'Something broke.'));
     return http.StreamedResponse(
       Stream.value(utf8.encode(body)),
       500,
@@ -201,10 +199,8 @@ Map<String, http.Response Function(Uri)> emptyHandlers() {
   ]) {
     handlers[path] = (_) => jsonResponse(pageOf([]), 200);
   }
-  handlers['/api/v1/communication/unread'] = (_) => jsonResponse(
-    {'total_unread': 0, 'by_conversation': {}},
-    200,
-  );
+  handlers['/api/v1/communication/unread'] = (_) =>
+      jsonResponse({'total_unread': 0, 'by_conversation': {}}, 200);
   return handlers;
 }
 
@@ -222,8 +218,7 @@ Invoice _placeholderInvoice() => Invoice(
   createdAt: DateTime.fromMillisecondsSinceEpoch(0),
 );
 
-Receipt _placeholderReceipt() =>
-    Receipt.fromJson(receiptJson(id: 'rcpt-1'));
+Receipt _placeholderReceipt() => Receipt.fromJson(receiptJson(id: 'rcpt-1'));
 
 /// Every data screen, built from the [ApiClient] the test supplies.
 typedef PageBuilder = Widget Function(ApiClient api);
@@ -250,8 +245,7 @@ final Map<String, PageBuilder> dataPages = {
   'Transport': (api) => TransportPage(apiClient: api),
   'Facilities': (api) => FacilitiesPage(apiClient: api),
   'Trip detail': (api) => TripDetailPage(apiClient: api, tripId: 'trip-1'),
-  'Route detail': (api) =>
-      RouteDetailPage(apiClient: api, routeId: 'route-1'),
+  'Route detail': (api) => RouteDetailPage(apiClient: api, routeId: 'route-1'),
   'Rooms': (api) => RoomsPage(apiClient: api),
   'Out-pass': (api) => OutPassPage(apiClient: api),
   'Roll call': (api) => RollCallPage(apiClient: api),
@@ -280,10 +274,8 @@ final Map<String, PageBuilder> dataPages = {
   'Analytics': (api) => AnalyticsDashboardPage(apiClient: api),
   'Approvals': (api) =>
       ApprovalsPage(apiClient: api, biometric: FakeBiometricUnlock()),
-  'Attendance marking': (api) => AttendanceMarkingPage(
-    apiClient: api,
-    biometric: FakeBiometricUnlock(),
-  ),
+  'Attendance marking': (api) =>
+      AttendanceMarkingPage(apiClient: api, biometric: FakeBiometricUnlock()),
   'Marks entry': (api) => MarksEntryPage(apiClient: api, classId: 'class-1'),
 };
 
@@ -296,7 +288,11 @@ void main() {
         final gated = GatedHttpClient();
         await tester.pumpWidget(wrap(entry.value(apiWithClient(gated))));
         await tester.pump();
-        expect(find.byType(Skeleton), findsWidgets, reason: entry.key);
+        expect(
+          find.byWidgetPredicate((w) => w is Skeleton || w is Shimmer),
+          findsWidgets,
+          reason: entry.key,
+        );
         expect(
           find.byType(CircularProgressIndicator),
           findsNothing,
@@ -386,9 +382,7 @@ void main() {
       expect(find.text('No timetable slots'), findsOneWidget);
     });
 
-    testWidgets('result detail shows No published results yet', (
-      tester,
-    ) async {
+    testWidgets('result detail shows No published results yet', (tester) async {
       final api = emptyApi(
         extraHandlers: {
           '/api/v1/students': (_) => jsonResponse(
@@ -477,9 +471,7 @@ void main() {
       expect(find.text('No messages yet'), findsOneWidget);
     });
 
-    testWidgets('attendance marking shows No classes assigned', (
-      tester,
-    ) async {
+    testWidgets('attendance marking shows No classes assigned', (tester) async {
       final api = emptyApi();
       await tester.pumpWidget(
         wrap(
@@ -558,21 +550,17 @@ void main() {
       expect(find.text('No receipt yet'), findsOneWidget);
     });
 
-    testWidgets('invoice with no lines names the empty lines', (
-      tester,
-    ) async {
+    testWidgets('invoice with no lines names the empty lines', (tester) async {
       final api = emptyApi(
         extraHandlers: {
-          '/api/v1/finance/invoices/INV-2026-0114': (_) => jsonResponse(
-            {...invoiceJson(), 'lines': <Map<String, dynamic>>[]},
-            200,
-          ),
+          '/api/v1/finance/invoices/INV-2026-0114': (_) => jsonResponse({
+            ...invoiceJson(),
+            'lines': <Map<String, dynamic>>[],
+          }, 200),
         },
       );
       await tester.pumpWidget(
-        wrap(
-          InvoiceDetailPage(apiClient: api, invoice: _placeholderInvoice()),
-        ),
+        wrap(InvoiceDetailPage(apiClient: api, invoice: _placeholderInvoice())),
       );
       await tester.pumpAndSettle();
       expect(find.text('This invoice has no lines.'), findsOneWidget);
@@ -594,34 +582,41 @@ void main() {
       expect(find.text('Nothing to show yet'), findsOneWidget);
     });
 
-    testWidgets('staff home shows its three section empties', (
+    testWidgets('staff home with no periods shows the no-classes empty', (
       tester,
     ) async {
-      final api = emptyApi();
+      // CHANGES-ui-polish.md Unit P: an empty timetable replaces the
+      // old three section empties with one illustrated state.
+      final stamp = DateTime.utc(2026, 12, 10).toIso8601String();
+      final api = emptyApi(
+        extraHandlers: {
+          '/api/v1/identity/auth/me': (_) => jsonResponse({
+            'user': {
+              'id': 'u1',
+              'email': 't@x.test',
+              'display_name': 'Tara Teacher',
+              'status': 'active',
+              'created_at': stamp,
+              'updated_at': stamp,
+            },
+            'memberships': [],
+            'roles_in_active_tenant': [],
+          }, 200),
+        },
+      );
       await tester.pumpWidget(wrap(StaffDashboardPage(apiClient: api)));
       await tester.pumpAndSettle();
-      expect(find.text('No sessions scheduled for today.'), findsOneWidget);
-      expect(
-        find.text('No corrections awaiting a decision.'),
-        findsOneWidget,
-      );
-      expect(find.text('No notices yet.'), findsOneWidget);
+      expect(find.text('No classes today. Enjoy the break.'), findsOneWidget);
+      expect(find.text('No sessions scheduled for today.'), findsNothing);
     });
 
-    testWidgets('approvals show their four section empties', (
-      tester,
-    ) async {
+    testWidgets('approvals show their four section empties', (tester) async {
       final api = emptyApi();
       await tester.pumpWidget(
-        wrap(
-          ApprovalsPage(apiClient: api, biometric: FakeBiometricUnlock()),
-        ),
+        wrap(ApprovalsPage(apiClient: api, biometric: FakeBiometricUnlock())),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('No corrections awaiting a decision.'),
-        findsOneWidget,
-      );
+      expect(find.text('No corrections awaiting a decision.'), findsOneWidget);
       expect(
         find.text('No substitutions awaiting a decision.'),
         findsOneWidget,
@@ -630,10 +625,7 @@ void main() {
         find.text('No moderated assessments awaiting approval.'),
         findsOneWidget,
       );
-      expect(
-        find.text('No applications awaiting a decision.'),
-        findsOneWidget,
-      );
+      expect(find.text('No applications awaiting a decision.'), findsOneWidget);
     });
   });
 
@@ -654,7 +646,11 @@ void main() {
 
     testWidgets('shows its error state on a failed load', (tester) async {
       await tester.pumpWidget(
-        wrap(NotificationPreferencesPage(apiClient: apiWithClient(FailHttpClient()))),
+        wrap(
+          NotificationPreferencesPage(
+            apiClient: apiWithClient(FailHttpClient()),
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.byType(ErrorState), findsOneWidget);
@@ -683,8 +679,7 @@ void main() {
         LenientFakeClient({
           '/api/v1/notifications/preferences': (_) =>
               jsonResponse(preferencesJson(), 200),
-          '/api/v1/notifications/devices': (_) =>
-              jsonResponse(pageOf([]), 200),
+          '/api/v1/notifications/devices': (_) => jsonResponse(pageOf([]), 200),
         }),
       );
       await tester.pumpWidget(
@@ -775,9 +770,7 @@ void main() {
     testWidgets('shows No sessions found when the list is empty', (
       tester,
     ) async {
-      final repo = FakeAuthRepository(
-        onSessions: () => Future.value(const []),
-      );
+      final repo = FakeAuthRepository(onSessions: () => Future.value(const []));
       await tester.pumpWidget(
         wrap(SessionsPage(repository: repo, onSignedOut: () {})),
       );
@@ -788,9 +781,7 @@ void main() {
 
     testWidgets('lists a session when one exists', (tester) async {
       final repo = FakeAuthRepository(
-        onSessions: () => Future.value([
-          SessionInfo.fromJson(sessionJson()),
-        ]),
+        onSessions: () => Future.value([SessionInfo.fromJson(sessionJson())]),
       );
       await tester.pumpWidget(
         wrap(SessionsPage(repository: repo, onSignedOut: () {})),
@@ -806,11 +797,15 @@ void main() {
       final store = InMemoryCredentialStore();
       final login = {
         ...loginJson(),
-        'memberships': [membershipJson(roles: [role])],
+        'memberships': [
+          membershipJson(roles: [role]),
+        ],
       };
       final me = {
         ...meJson(),
-        'memberships': [membershipJson(roles: [role])],
+        'memberships': [
+          membershipJson(roles: [role]),
+        ],
         'roles_in_active_tenant': [
           {
             'role': role,
@@ -889,9 +884,7 @@ void main() {
     testWidgets('lists the institution when a membership exists', (
       tester,
     ) async {
-      final auth = await authNeedingTenant(
-        memberships: [membershipJson()],
-      );
+      final auth = await authNeedingTenant(memberships: [membershipJson()]);
       await tester.pumpWidget(wrap(TenantSelectPage(auth: auth)));
       await tester.pumpAndSettle();
       expect(find.text('Greenwood High'), findsOneWidget);
@@ -905,6 +898,7 @@ void main() {
       String identifier = 'riya@example.school',
       String password = 'wrong',
     }) async {
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.widgetWithText(TextFormField, 'Email or username'),
         identifier,
@@ -913,12 +907,11 @@ void main() {
         find.widgetWithText(TextFormField, 'Password'),
         password,
       );
+      await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     }
 
-    testWidgets('shows the inline banner on a failed login', (
-      tester,
-    ) async {
+    testWidgets('shows the inline banner on a failed login', (tester) async {
       final repo = repositoryFor([
         jsonResponse(
           errorBody(
@@ -941,14 +934,12 @@ void main() {
       await submitLogin(tester);
       await tester.pumpAndSettle();
       expect(auth.status, AuthStatus.failure);
-      expect(
-        find.text('Identifier or password is incorrect.'),
-        findsWidgets,
-      );
+      expect(find.text('Identifier or password is incorrect.'), findsWidgets);
     });
 
-    testWidgets('shows the submit spinner while logging in, then the banner',
-        (tester) async {
+    testWidgets('shows the submit spinner while logging in, then the banner', (
+      tester,
+    ) async {
       final gated = GatedHttpClient();
       final repo = authRepoWithClient(apiWithClient(gated));
       final auth = AuthController(repository: repo);
@@ -974,10 +965,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('Identifier or password is incorrect.'),
-        findsWidgets,
-      );
+      expect(find.text('Identifier or password is incorrect.'), findsWidgets);
     });
 
     testWidgets('shows the banner when the login request is offline', (
@@ -1041,14 +1029,12 @@ void main() {
       await submitUnlock(tester);
       await tester.pumpAndSettle();
       expect(auth.status, AuthStatus.failure);
-      expect(
-        find.text('Identifier or password is incorrect.'),
-        findsOneWidget,
-      );
+      expect(find.text('Identifier or password is incorrect.'), findsOneWidget);
     });
 
-    testWidgets('shows the submit spinner while unlocking, then the message',
-        (tester) async {
+    testWidgets('shows the submit spinner while unlocking, then the message', (
+      tester,
+    ) async {
       final gated = GatedHttpClient();
       final repo = authRepoWithClient(apiWithClient(gated));
       final auth = AuthController(repository: repo);
@@ -1074,10 +1060,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.text('Identifier or password is incorrect.'),
-        findsOneWidget,
-      );
+      expect(find.text('Identifier or password is incorrect.'), findsOneWidget);
     });
 
     testWidgets('shows the message when the unlock request is offline', (
@@ -1102,23 +1085,15 @@ void main() {
       );
     });
 
-    testWidgets('shows the message when biometric unlock fails server-side',
-        (tester) async {
+    testWidgets('shows the message when biometric unlock fails server-side', (
+      tester,
+    ) async {
       final store = InMemoryCredentialStore();
       await store.writeBiometricEnabled(true);
       final repo = repositoryFor([
-        jsonResponse(
-          errorBody('platform.internal', 'Something broke.'),
-          500,
-        ),
-        jsonResponse(
-          errorBody('platform.internal', 'Something broke.'),
-          500,
-        ),
-        jsonResponse(
-          errorBody('platform.internal', 'Something broke.'),
-          500,
-        ),
+        jsonResponse(errorBody('platform.internal', 'Something broke.'), 500),
+        jsonResponse(errorBody('platform.internal', 'Something broke.'), 500),
+        jsonResponse(errorBody('platform.internal', 'Something broke.'), 500),
       ], store);
       final auth = AuthController(repository: repo);
       await tester.pumpWidget(
@@ -1136,221 +1111,227 @@ void main() {
     });
   });
 
-  group('screen states follow-up: per-section errors show the correlation ID', () {
-    /// An API whose students load and every section loads empty,
-    /// except [failedPath], which fails 500 carrying [correlationId]
-    /// as its `x-correlation-id` header. The ApiClient echoes that
-    /// header onto the ApiError, so the test asserts the exact ID
-    /// the server sent — the same fake-error mechanism the
-    /// page-level 500 group uses, with the server echo made
-    /// deterministic instead of the client's generated UUID.
-    ApiClient sectionApi({
-      required String failedPath,
-      required String correlationId,
-    }) {
-      final handlers = emptyHandlers();
-      handlers['/api/v1/students'] = (_) =>
-          jsonResponse(pageOf([studentJson()]), 200);
-      handlers[failedPath] = (_) => jsonResponse(
-        errorBody('platform.internal', 'Something broke.'),
-        500,
-        headers: {'x-correlation-id': correlationId},
-      );
-      return apiWithClient(LenientFakeClient(handlers));
-    }
-
-    /// Pumps [build] with only [failedPath] failing, opens [tab]
-    /// when the section is not the default tab, and proves the
-    /// section error shows the server's correlation ID with retry.
-    /// [placeholder] is false for Facilities, whose section error
-    /// delegates to the page-level ErrorState instead of a
-    /// SectionPlaceholder.
-    Future<void> checkSectionError(
-      WidgetTester tester, {
-      required Widget Function(ApiClient) build,
-      required String failedPath,
-      required String correlationId,
-      required String title,
-      String? tab,
-      bool placeholder = true,
-    }) async {
-      final api = sectionApi(
-        failedPath: failedPath,
-        correlationId: correlationId,
-      );
-      await tester.pumpWidget(wrap(build(api)));
-      await tester.pumpAndSettle();
-      if (tab != null) {
-        await tester.tap(find.text(tab));
-        await tester.pumpAndSettle();
-      }
-      if (placeholder) {
-        expect(find.byType(SectionPlaceholder), findsWidgets);
-      } else {
-        expect(find.byType(ErrorState), findsWidgets);
-      }
-      expect(find.text(title), findsOneWidget);
-      expect(find.text('Reference: $correlationId'), findsOneWidget);
-      expect(find.text('Retry'), findsWidgets);
-    }
-
-    // One case per section-error key. Where several guards share a
-    // key, the failing endpoint is the last guard for that key: a
-    // later guard's success clears the key, so failing an earlier
-    // guard would not leave the error standing. Fees structure
-    // (heads, plans, schedules) fails fee-schedules; library loans
-    // (loans, overdue) fails overdue; hostel mess (menus,
-    // meal-attendance) fails meal-attendance.
-    final cases = <({
-      String name,
-      Widget Function(ApiClient) build,
-      String failedPath,
-      String correlationId,
-      String title,
-      String? tab,
-      bool placeholder,
-    })>[
-      (
-        name: 'fees invoices',
-        build: (api) => FeesPage(apiClient: api),
-        failedPath: '/api/v1/finance/invoices',
-        correlationId: 'corr-fees-invoices',
-        title: 'Could not load invoices',
-        tab: null,
-        placeholder: true,
-      ),
-      (
-        name: 'fees receipts',
-        build: (api) => FeesPage(apiClient: api),
-        failedPath: '/api/v1/finance/receipts',
-        correlationId: 'corr-fees-receipts',
-        title: 'Could not load receipts',
-        tab: 'Receipts',
-        placeholder: true,
-      ),
-      (
-        name: 'fees structure',
-        build: (api) => FeesPage(apiClient: api),
-        failedPath: '/api/v1/finance/fee-schedules',
-        correlationId: 'corr-fees-structure',
-        title: 'Could not load fee structure',
-        tab: 'Fee structure',
-        placeholder: true,
-      ),
-      (
-        name: 'fees payments',
-        build: (api) => FeesPage(apiClient: api),
-        failedPath: '/api/v1/finance/payments',
-        correlationId: 'corr-fees-payments',
-        title: 'Could not load payments',
-        tab: 'Payments',
-        placeholder: true,
-      ),
-      (
-        name: 'hostel applications',
-        build: (api) => HostelPage(apiClient: api),
-        failedPath: '/api/v1/hostel/applications',
-        correlationId: 'corr-hostel-applications',
-        title: 'Could not load applications',
-        tab: null,
-        placeholder: true,
-      ),
-      (
-        name: 'hostel room',
-        build: (api) => HostelPage(apiClient: api),
-        failedPath: '/api/v1/hostel/allocations',
-        correlationId: 'corr-hostel-room',
-        title: 'Could not load allocations',
-        tab: 'My room',
-        placeholder: true,
-      ),
-      (
-        name: 'hostel out-passes',
-        build: (api) => HostelPage(apiClient: api),
-        failedPath: '/api/v1/hostel/out-passes',
-        correlationId: 'corr-hostel-out-passes',
-        title: 'Could not load out-passes',
-        tab: 'Out-passes',
-        placeholder: true,
-      ),
-      (
-        name: 'hostel visitors',
-        build: (api) => HostelPage(apiClient: api),
-        failedPath: '/api/v1/hostel/visitors',
-        correlationId: 'corr-hostel-visitors',
-        title: 'Could not load visitors',
-        tab: 'Visitors',
-        placeholder: true,
-      ),
-      (
-        name: 'hostel mess',
-        build: (api) => HostelPage(apiClient: api),
-        failedPath: '/api/v1/hostel/mess/meal-attendance',
-        correlationId: 'corr-hostel-mess',
-        title: 'Could not load mess menu',
-        tab: 'Mess',
-        placeholder: true,
-      ),
-      (
-        name: 'library catalogue',
-        build: (api) => LibraryPage(apiClient: api),
-        failedPath: '/api/v1/library/catalogue',
-        correlationId: 'corr-library-catalogue',
-        title: 'Could not load catalogue',
-        tab: null,
-        placeholder: true,
-      ),
-      (
-        name: 'library loans',
-        build: (api) => LibraryPage(apiClient: api),
-        failedPath: '/api/v1/library/overdue',
-        correlationId: 'corr-library-loans',
-        title: 'Could not load loans',
-        tab: 'My loans',
-        placeholder: true,
-      ),
-      (
-        name: 'library reservations',
-        build: (api) => LibraryPage(apiClient: api),
-        failedPath: '/api/v1/library/reservations',
-        correlationId: 'corr-library-reservations',
-        title: 'Could not load reservations',
-        tab: 'Reservations',
-        placeholder: true,
-      ),
-      (
-        name: 'library fines',
-        build: (api) => LibraryPage(apiClient: api),
-        failedPath: '/api/v1/library/fines',
-        correlationId: 'corr-library-fines',
-        title: 'Could not load fines',
-        tab: 'Fines',
-        placeholder: true,
-      ),
-      (
-        name: 'facilities bookings',
-        build: (api) => FacilitiesPage(apiClient: api),
-        failedPath: '/api/v1/facilities/bookings',
-        correlationId: 'corr-facilities-bookings',
-        title: 'Could not load bookings',
-        tab: null,
-        placeholder: false,
-      ),
-    ];
-    for (final c in cases) {
-      testWidgets('${c.name} section error shows its correlation ID', (
-        tester,
-      ) async {
-        await checkSectionError(
-          tester,
-          build: c.build,
-          failedPath: c.failedPath,
-          correlationId: c.correlationId,
-          title: c.title,
-          tab: c.tab,
-          placeholder: c.placeholder,
+  group(
+    'screen states follow-up: per-section errors show the correlation ID',
+    () {
+      /// An API whose students load and every section loads empty,
+      /// except [failedPath], which fails 500 carrying [correlationId]
+      /// as its `x-correlation-id` header. The ApiClient echoes that
+      /// header onto the ApiError, so the test asserts the exact ID
+      /// the server sent — the same fake-error mechanism the
+      /// page-level 500 group uses, with the server echo made
+      /// deterministic instead of the client's generated UUID.
+      ApiClient sectionApi({
+        required String failedPath,
+        required String correlationId,
+      }) {
+        final handlers = emptyHandlers();
+        handlers['/api/v1/students'] = (_) =>
+            jsonResponse(pageOf([studentJson()]), 200);
+        handlers[failedPath] = (_) => jsonResponse(
+          errorBody('platform.internal', 'Something broke.'),
+          500,
+          headers: {'x-correlation-id': correlationId},
         );
-      });
-    }
-  });
+        return apiWithClient(LenientFakeClient(handlers));
+      }
+
+      /// Pumps [build] with only [failedPath] failing, opens [tab]
+      /// when the section is not the default tab, and proves the
+      /// section error shows the server's correlation ID with retry.
+      /// [placeholder] is false for Facilities, whose section error
+      /// delegates to the page-level ErrorState instead of a
+      /// SectionPlaceholder.
+      Future<void> checkSectionError(
+        WidgetTester tester, {
+        required Widget Function(ApiClient) build,
+        required String failedPath,
+        required String correlationId,
+        required String title,
+        String? tab,
+        bool placeholder = true,
+      }) async {
+        final api = sectionApi(
+          failedPath: failedPath,
+          correlationId: correlationId,
+        );
+        await tester.pumpWidget(wrap(build(api)));
+        await tester.pumpAndSettle();
+        if (tab != null) {
+          await tester.tap(find.text(tab));
+          await tester.pumpAndSettle();
+        }
+        if (placeholder) {
+          expect(find.byType(SectionPlaceholder), findsWidgets);
+        } else {
+          expect(find.byType(ErrorState), findsWidgets);
+        }
+        expect(find.text(title), findsOneWidget);
+        expect(find.text('Reference: $correlationId'), findsOneWidget);
+        expect(find.text('Retry'), findsWidgets);
+      }
+
+      // One case per section-error key. Where several guards share a
+      // key, the failing endpoint is the last guard for that key: a
+      // later guard's success clears the key, so failing an earlier
+      // guard would not leave the error standing. Fees structure
+      // (heads, plans, schedules) fails fee-schedules; library loans
+      // (loans, overdue) fails overdue; hostel mess (menus,
+      // meal-attendance) fails meal-attendance.
+      final cases =
+          <
+            ({
+              String name,
+              Widget Function(ApiClient) build,
+              String failedPath,
+              String correlationId,
+              String title,
+              String? tab,
+              bool placeholder,
+            })
+          >[
+            (
+              name: 'fees invoices',
+              build: (api) => FeesPage(apiClient: api),
+              failedPath: '/api/v1/finance/invoices',
+              correlationId: 'corr-fees-invoices',
+              title: 'Could not load invoices',
+              tab: null,
+              placeholder: true,
+            ),
+            (
+              name: 'fees receipts',
+              build: (api) => FeesPage(apiClient: api),
+              failedPath: '/api/v1/finance/receipts',
+              correlationId: 'corr-fees-receipts',
+              title: 'Could not load receipts',
+              tab: 'Receipts',
+              placeholder: true,
+            ),
+            (
+              name: 'fees structure',
+              build: (api) => FeesPage(apiClient: api),
+              failedPath: '/api/v1/finance/fee-schedules',
+              correlationId: 'corr-fees-structure',
+              title: 'Could not load fee structure',
+              tab: 'Fee structure',
+              placeholder: true,
+            ),
+            (
+              name: 'fees payments',
+              build: (api) => FeesPage(apiClient: api),
+              failedPath: '/api/v1/finance/payments',
+              correlationId: 'corr-fees-payments',
+              title: 'Could not load payments',
+              tab: 'Payments',
+              placeholder: true,
+            ),
+            (
+              name: 'hostel applications',
+              build: (api) => HostelPage(apiClient: api),
+              failedPath: '/api/v1/hostel/applications',
+              correlationId: 'corr-hostel-applications',
+              title: 'Could not load applications',
+              tab: null,
+              placeholder: true,
+            ),
+            (
+              name: 'hostel room',
+              build: (api) => HostelPage(apiClient: api),
+              failedPath: '/api/v1/hostel/allocations',
+              correlationId: 'corr-hostel-room',
+              title: 'Could not load allocations',
+              tab: 'My room',
+              placeholder: true,
+            ),
+            (
+              name: 'hostel out-passes',
+              build: (api) => HostelPage(apiClient: api),
+              failedPath: '/api/v1/hostel/out-passes',
+              correlationId: 'corr-hostel-out-passes',
+              title: 'Could not load out-passes',
+              tab: 'Out-passes',
+              placeholder: true,
+            ),
+            (
+              name: 'hostel visitors',
+              build: (api) => HostelPage(apiClient: api),
+              failedPath: '/api/v1/hostel/visitors',
+              correlationId: 'corr-hostel-visitors',
+              title: 'Could not load visitors',
+              tab: 'Visitors',
+              placeholder: true,
+            ),
+            (
+              name: 'hostel mess',
+              build: (api) => HostelPage(apiClient: api),
+              failedPath: '/api/v1/hostel/mess/meal-attendance',
+              correlationId: 'corr-hostel-mess',
+              title: 'Could not load mess menu',
+              tab: 'Mess',
+              placeholder: true,
+            ),
+            (
+              name: 'library catalogue',
+              build: (api) => LibraryPage(apiClient: api),
+              failedPath: '/api/v1/library/catalogue',
+              correlationId: 'corr-library-catalogue',
+              title: 'Could not load catalogue',
+              tab: null,
+              placeholder: true,
+            ),
+            (
+              name: 'library loans',
+              build: (api) => LibraryPage(apiClient: api),
+              failedPath: '/api/v1/library/overdue',
+              correlationId: 'corr-library-loans',
+              title: 'Could not load loans',
+              tab: 'My loans',
+              placeholder: true,
+            ),
+            (
+              name: 'library reservations',
+              build: (api) => LibraryPage(apiClient: api),
+              failedPath: '/api/v1/library/reservations',
+              correlationId: 'corr-library-reservations',
+              title: 'Could not load reservations',
+              tab: 'Reservations',
+              placeholder: true,
+            ),
+            (
+              name: 'library fines',
+              build: (api) => LibraryPage(apiClient: api),
+              failedPath: '/api/v1/library/fines',
+              correlationId: 'corr-library-fines',
+              title: 'Could not load fines',
+              tab: 'Fines',
+              placeholder: true,
+            ),
+            (
+              name: 'facilities bookings',
+              build: (api) => FacilitiesPage(apiClient: api),
+              failedPath: '/api/v1/facilities/bookings',
+              correlationId: 'corr-facilities-bookings',
+              title: 'Could not load bookings',
+              tab: null,
+              placeholder: false,
+            ),
+          ];
+      for (final c in cases) {
+        testWidgets('${c.name} section error shows its correlation ID', (
+          tester,
+        ) async {
+          await checkSectionError(
+            tester,
+            build: c.build,
+            failedPath: c.failedPath,
+            correlationId: c.correlationId,
+            title: c.title,
+            tab: c.tab,
+            placeholder: c.placeholder,
+          );
+        });
+      }
+    },
+  );
 }

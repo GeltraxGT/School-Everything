@@ -59,6 +59,21 @@ void main() {
   );
 }
 
+/// Builds the push service. Firebase config is optional at build time
+/// (no google-services.json / GoogleService-Info.plist in the repo),
+/// so when the real service cannot be built the app logs why and runs
+/// with [FakeNotificationService]. [real] is the test seam.
+NotificationService createNotificationService({
+  NotificationService Function()? real,
+}) {
+  try {
+    return (real ?? () => RealNotificationService())();
+  } catch (error, stack) {
+    debugPrint('Push disabled, Firebase is not configured: $error\n$stack');
+    return FakeNotificationService();
+  }
+}
+
 class SchoolApp extends StatefulWidget {
   const SchoolApp({
     super.key,
@@ -71,6 +86,7 @@ class SchoolApp extends StatefulWidget {
     required this.biometric,
     required this.scope,
     this.notificationService,
+    this.notificationFactory,
   });
 
   final AuthController auth;
@@ -85,6 +101,10 @@ class SchoolApp extends StatefulWidget {
   /// Defaults to the real service with a fake fallback when Firebase
   /// config is missing. Tests pass [FakeNotificationService].
   final NotificationService? notificationService;
+
+  /// Builds the real push service. Tests pass a factory that throws to
+  /// exercise the fallback. Null means [RealNotificationService].
+  final NotificationService Function()? notificationFactory;
 
   @override
   State<SchoolApp> createState() => _SchoolAppState();
@@ -112,7 +132,9 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _reconciler = Reconciler(outbox: widget.outbox);
     _socket = RealChatSocket(apiClient: widget.apiClient);
-    _notifications = widget.notificationService ?? RealNotificationService();
+    // Falls back to the fake (and logs why) before _start() runs.
+    _notifications = widget.notificationService ??
+        createNotificationService(real: widget.notificationFactory);
     _start();
   }
 
@@ -123,10 +145,11 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
     });
     try {
       await _notifications.initialise();
-    } catch (_) {
+    } catch (error, stack) {
       // No Firebase config at build time (no google-services.json /
       // GoogleService-Info.plist). Push stays off and the app keeps
       // working: the inbox reconciles over REST on reconnect.
+      debugPrint('Push initialise failed, using fake: $error\n$stack');
       _notifications = FakeNotificationService();
       await _notifications.initialise();
     }
@@ -218,8 +241,12 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
     // the router (with its tab back stacks) is untouched. The
     // router owns auth gating and HomeShell; main.dart only wires
     // the theme and the startup skeleton around it.
+    // Auth and scope too: the router is first built before sign-in
+    // (role defaults to family), so a staff sign-in must re-check
+    // the effective role. The _routerRole guard below keeps
+    // unrelated rebuilds from resetting tab stacks.
     return ListenableBuilder(
-      listenable: themeMode,
+      listenable: Listenable.merge([themeMode, widget.auth, widget.scope]),
       builder: (context, _) {
         if (!_started) {
           return MaterialApp(

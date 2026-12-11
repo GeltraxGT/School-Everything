@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/ui/action_dock.dart';
+import '../../core/ui/motion.dart';
 import '../../core/ui/round_icon_button.dart';
 import '../../core/ui/tint_scaffold.dart';
 import '../../theme/app_theme.dart';
@@ -16,6 +17,7 @@ import 'screen_states.dart';
 class _UploadPage {
   int turns = 0;
   bool cropFrame = false;
+  String? name;
 }
 
 /// Upload document (CHANGES.md §3.2, ref 4): capture review.
@@ -65,6 +67,42 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
     setState(() => _current.cropFrame = !_current.cropFrame);
   }
 
+  /// No capture source exists yet, so Retake replaces the current
+  /// page with a fresh placeholder.
+  void _retake() {
+    if (!_hasPages) return;
+    setState(() => _pages[_currentIndex] = _UploadPage());
+  }
+
+  Future<void> _rename() async {
+    if (!_hasPages) return;
+    final controller = TextEditingController(text: _current.name ?? '');
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Rename page'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Name'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (!mounted || value == null) return;
+    setState(() => _current.name = value.isEmpty ? null : value);
+  }
+
   void _deleteCurrent() {
     if (!_hasPages) return;
     setState(() {
@@ -102,6 +140,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
+    final width = MediaQuery.sizeOf(context).width;
     return TintScaffold(
       title: 'Upload document',
       subtitle: 'Leave note · Medical certificate · Homework photo',
@@ -113,25 +152,20 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
           Wrap(
             spacing: SchoolSpacing.sm,
             children: [
-              ActionChip(
-                label: const Text('+ Add page'),
-                onPressed: _addPage,
+              _OutlineChip(
+                icon: Icons.add,
+                label: '+ Add page',
+                onTap: _addPage,
               ),
-              ActionChip(
-                label: const Text('Rotate'),
-                onPressed: _hasPages ? _rotateCurrent : null,
-              ),
-              FilterChip(
-                label: const Text('Crop'),
-                selected: _hasPages && _current.cropFrame,
-                onSelected: _hasPages ? (_) => _toggleCrop() : null,
+              _OutlineChip(
+                icon: Icons.crop_rotate,
+                label: 'Rotate',
+                onTap: _hasPages ? _rotateCurrent : null,
               ),
             ],
           ),
           SizedBox(height: SchoolSpacing.md),
-          Expanded(
-            child: _hasPages ? _preview(context) : _empty(context),
-          ),
+          Expanded(child: _hasPages ? _preview(context) : _empty(context)),
           if (_pages.length > 1) ...[
             SizedBox(height: SchoolSpacing.md),
             Row(
@@ -162,46 +196,50 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
               ],
             ),
           ],
-          SizedBox(height: SchoolSpacing.md),
-          ActionDock(
-            items: [
-              ActionDockItem(
-                icon: Icons.send_outlined,
-                label: 'Submit',
-                onTap: null,
-                enabled: false,
-              ),
-              ActionDockItem(
-                icon: Icons.share_outlined,
-                label: 'Share',
-                onTap: null,
-                enabled: false,
-              ),
-              ActionDockItem(
-                icon: Icons.picture_as_pdf_outlined,
-                label: 'Save PDF',
-                onTap: null,
-                enabled: false,
-              ),
-              ActionDockItem(
-                icon: Icons.person_outline,
-                label: 'Send to teacher',
-                onTap: null,
-                enabled: false,
-              ),
-            ],
-          ),
           SizedBox(height: SchoolSpacing.sm),
           Text(
             'Document upload is not available yet: the server has '
-            'no document endpoint, so these actions stay off and '
+            'no document endpoint, so Upload stays off and '
             'pages stay on this device.',
-            style: SchoolType.caption.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
             textAlign: TextAlign.center,
           ),
-          SizedBox(height: SchoolSpacing.lg),
+          SizedBox(height: SchoolSpacing.md),
+          // Full-bleed dock: the scaffold pads its body by the
+          // gutter, so the dock lets itself out to the screen edge.
+          // IntrinsicHeight bounds the OverflowBox, which would
+          // otherwise take infinite height inside this Column.
+          IntrinsicHeight(
+            child: OverflowBox(
+              minWidth: width,
+              maxWidth: width,
+              child: ActionDock(
+                items: [
+                  ActionDockItem(
+                    icon: Icons.crop,
+                    label: 'Crop',
+                    onTap: _hasPages ? _toggleCrop : null,
+                  ),
+                  ActionDockItem(
+                    icon: Icons.camera_alt_outlined,
+                    label: 'Retake',
+                    onTap: _hasPages ? _retake : null,
+                  ),
+                  ActionDockItem(
+                    icon: Icons.edit_outlined,
+                    label: 'Rename',
+                    onTap: _hasPages ? _rename : null,
+                  ),
+                  const ActionDockItem(
+                    icon: Icons.upload_outlined,
+                    label: 'Upload',
+                    onTap: null,
+                    enabled: false,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -210,7 +248,8 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
   Widget _empty(BuildContext context) {
     return ScreenStates.empty(
       title: 'No pages yet',
-      body: 'Add a page to review it here. Pages stay on this '
+      body:
+          'Add a page to review it here. Pages stay on this '
           'device until upload is available.',
       actionLabel: 'Add a page',
       onAction: _addPage,
@@ -230,7 +269,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
               child: Container(
                 decoration: BoxDecoration(
                   color: colors.surfaceSurface,
-                  borderRadius: BorderRadius.circular(SchoolRadius.card),
+                  borderRadius: BorderRadius.circular(SchoolRadius.tile),
                   border: Border.all(color: colors.surfaceBorder),
                 ),
                 child: Column(
@@ -250,7 +289,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
                     ),
                     SizedBox(height: SchoolSpacing.xs),
                     Text(
-                      'Placeholder',
+                      _current.name ?? 'Placeholder',
                       style: SchoolType.caption.copyWith(
                         color: colors.textTextSecondary,
                       ),
@@ -269,25 +308,75 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
               heightFactor: 0.6,
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(
-                    color: colors.brandPrimary,
-                    width: 2,
-                  ),
+                  border: Border.all(color: colors.brandPrimary, width: 2),
                   borderRadius: BorderRadius.circular(SchoolRadius.card),
                 ),
               ),
             ),
           ),
         Positioned(
-          top: SchoolSpacing.sm,
+          bottom: SchoolSpacing.sm,
           right: SchoolSpacing.sm,
           child: RoundIconButton(
+            accent: true,
             icon: Icons.more_horiz,
             onPressed: _showOverflowMenu,
             tooltip: 'More actions',
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Outline chip (phoneUI §2.6): 36pt visual inside a 44pt hit
+/// area, 1pt border, pill radius, body 15/500.
+class _OutlineChip extends StatelessWidget {
+  const _OutlineChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    final enabled = onTap != null;
+    final fg = enabled ? colors.textTextPrimary : colors.textTextMuted;
+    return Pressable(
+      onTap: onTap,
+      semanticsLabel: label,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: schoolMinTarget(context)),
+        child: Center(
+          widthFactor: 1,
+          child: Container(
+            height: 36,
+            padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.md),
+            decoration: BoxDecoration(
+              color: colors.surfaceSurfaceRaised,
+              border: Border.all(color: colors.surfaceBorder),
+              borderRadius: BorderRadius.circular(SchoolRadius.pill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: SchoolType.body.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

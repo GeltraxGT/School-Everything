@@ -40,11 +40,15 @@ class ShellTab {
     required this.label,
     required this.icon,
     required this.rootPath,
+    this.activeIcon,
   });
 
   final AppTab tab;
   final String label;
   final IconData icon;
+
+  /// Filled icon for the selected state.
+  final IconData? activeIcon;
 
   /// Branch root path, for example `/learning`. Detail routes nest
   /// under it so each tab keeps its own back stack.
@@ -55,12 +59,14 @@ const _homeTab = ShellTab(
   tab: AppTab.home,
   label: 'Home',
   icon: Icons.home_outlined,
+  activeIcon: Icons.home_rounded,
   rootPath: '/home',
 );
 const _messagesTab = ShellTab(
   tab: AppTab.messages,
   label: 'Messages',
-  icon: Icons.chat_bubble_outlined,
+  icon: Icons.chat_bubble_outline_rounded,
+  activeIcon: Icons.chat_bubble_rounded,
   rootPath: '/messages',
 );
 
@@ -91,13 +97,15 @@ List<ShellTab> tabsForRole(AppRole role) {
       ShellTab(
         tab: AppTab.learning,
         label: 'Learning',
-        icon: Icons.school_outlined,
+        icon: Icons.auto_stories_outlined,
+        activeIcon: Icons.auto_stories_rounded,
         rootPath: '/learning',
       ),
       ShellTab(
         tab: AppTab.fees,
         label: 'Pay',
-        icon: Icons.receipt_long_outlined,
+        icon: Icons.account_balance_wallet_outlined,
+        activeIcon: Icons.account_balance_wallet_rounded,
         rootPath: '/fees',
       ),
       _messagesTab,
@@ -108,12 +116,14 @@ List<ShellTab> tabsForRole(AppRole role) {
         tab: AppTab.classes,
         label: 'Classes',
         icon: Icons.class_outlined,
+        activeIcon: Icons.class_rounded,
         rootPath: '/classes',
       ),
       ShellTab(
         tab: AppTab.approvals,
         label: 'Approvals',
         icon: Icons.fact_check_outlined,
+        activeIcon: Icons.fact_check_rounded,
         rootPath: '/approvals',
       ),
       _messagesTab,
@@ -124,12 +134,14 @@ List<ShellTab> tabsForRole(AppRole role) {
         tab: AppTab.hostel,
         label: 'Hostel',
         icon: Icons.bed_outlined,
+        activeIcon: Icons.bed_rounded,
         rootPath: '/hostel',
       ),
       ShellTab(
         tab: AppTab.approvals,
         label: 'Approvals',
         icon: Icons.fact_check_outlined,
+        activeIcon: Icons.fact_check_rounded,
         rootPath: '/approvals',
       ),
       _messagesTab,
@@ -204,3 +216,12 @@ AppRole roleFor(MeResponse? me) {
   final roles = availableRoles(me);
   return roles.first;
 }
+
+/// `TEACHER`, `CLASS_TEACHER` becomes `Teacher · Class teacher`.
+String humanizeRoleNames(Iterable<String> names) => names
+    .map((n) {
+      final words = n.trim().replaceAll(RegExp(r'[_\-\s]+'), ' ').toLowerCase();
+      return words.isEmpty ? words : words[0].toUpperCase() + words.substring(1);
+    })
+    .where((n) => n.isNotEmpty)
+    .join(' · ');

@@ -48,7 +48,10 @@ void main() {
     test('parses the error envelope into ApiError', () async {
       final http = FakeHttpClient([
         jsonResponse(
-          errorBody('identity.invalid_credentials', 'Identifier or password is incorrect.'),
+          errorBody(
+            'identity.invalid_credentials',
+            'Identifier or password is incorrect.',
+          ),
           401,
         ),
       ]);
@@ -70,30 +73,36 @@ void main() {
       );
     });
 
-    test('retries a 429 once when Retry-After is zero, then succeeds', () async {
-      final http = FakeHttpClient([
-        jsonResponse(
-          errorBody('identity.rate_limited', 'Too many login attempts.'),
-          429,
-          headers: {'retry-after': '0'},
-        ),
-        jsonResponse({'ok': true}, 200),
-      ]);
-      final client = ApiClient(
-        baseUrl: Uri.parse('http://localhost:8080'),
-        httpClient: http,
-      );
+    test(
+      'retries a 429 once when Retry-After is zero, then succeeds',
+      () async {
+        final http = FakeHttpClient([
+          jsonResponse(
+            errorBody('identity.rate_limited', 'Too many login attempts.'),
+            429,
+            headers: {'retry-after': '0'},
+          ),
+          jsonResponse({'ok': true}, 200),
+        ]);
+        final client = ApiClient(
+          baseUrl: Uri.parse('http://localhost:8080'),
+          httpClient: http,
+        );
 
-      final response = await client.get('/api/v1/identity/auth/me');
+        final response = await client.get('/api/v1/identity/auth/me');
 
-      expect(response.statusCode, 200);
-      expect(http.requests, hasLength(2));
-    });
+        expect(response.statusCode, 200);
+        expect(http.requests, hasLength(2));
+      },
+    );
 
     test('retries a 401 once after the refresh hook succeeds', () async {
       final http = FakeHttpClient([
         jsonResponse(
-          errorBody('identity.unauthenticated', 'No valid session was presented.'),
+          errorBody(
+            'identity.unauthenticated',
+            'No valid session was presented.',
+          ),
           401,
         ),
         jsonResponse({'ok': true}, 200),
@@ -118,7 +127,10 @@ void main() {
     test('surfaces the 401 when the refresh hook declines', () async {
       final http = FakeHttpClient([
         jsonResponse(
-          errorBody('identity.unauthenticated', 'No valid session was presented.'),
+          errorBody(
+            'identity.unauthenticated',
+            'No valid session was presented.',
+          ),
           401,
         ),
       ]);
@@ -131,7 +143,11 @@ void main() {
       await expectLater(
         client.get('/api/v1/identity/auth/me'),
         throwsA(
-          isA<ApiError>().having((e) => e.code, 'code', 'identity.unauthenticated'),
+          isA<ApiError>().having(
+            (e) => e.code,
+            'code',
+            'identity.unauthenticated',
+          ),
         ),
       );
       expect(http.requests, hasLength(1));
@@ -158,9 +174,11 @@ void main() {
 
     test('stores session cookies from Set-Cookie and replays them', () async {
       final http = FakeHttpClient([
-        jsonResponse({'ok': true}, 200, headers: {
-          'set-cookie': 'session_id=abc123; Path=/; HttpOnly',
-        }),
+        jsonResponse(
+          {'ok': true},
+          200,
+          headers: {'set-cookie': 'session_id=abc123; Path=/; HttpOnly'},
+        ),
         jsonResponse({'ok': true}, 200),
       ]);
       final client = ApiClient(
@@ -176,12 +194,21 @@ void main() {
 
     test('gives up after maxAttempts on persistent 500s', () async {
       final http = FakeHttpClient([
-        jsonResponse(errorBody('platform.internal', 'Boom.', module: 'platform'), 500,
-            headers: {'retry-after': '0'}),
-        jsonResponse(errorBody('platform.internal', 'Boom.', module: 'platform'), 500,
-            headers: {'retry-after': '0'}),
-        jsonResponse(errorBody('platform.internal', 'Boom.', module: 'platform'), 500,
-            headers: {'retry-after': '0'}),
+        jsonResponse(
+          errorBody('platform.internal', 'Boom.', module: 'platform'),
+          500,
+          headers: {'retry-after': '0'},
+        ),
+        jsonResponse(
+          errorBody('platform.internal', 'Boom.', module: 'platform'),
+          500,
+          headers: {'retry-after': '0'},
+        ),
+        jsonResponse(
+          errorBody('platform.internal', 'Boom.', module: 'platform'),
+          500,
+          headers: {'retry-after': '0'},
+        ),
       ]);
       final client = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
@@ -191,9 +218,7 @@ void main() {
 
       await expectLater(
         client.get('/api/v1/identity/auth/me'),
-        throwsA(
-          isA<ApiError>().having((e) => e.statusCode, 'statusCode', 500),
-        ),
+        throwsA(isA<ApiError>().having((e) => e.statusCode, 'statusCode', 500)),
       );
       expect(http.requests, hasLength(3));
     });

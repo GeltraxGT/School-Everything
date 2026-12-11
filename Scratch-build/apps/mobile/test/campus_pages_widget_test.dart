@@ -50,34 +50,41 @@ List<http.Response> hostelLoad({
     jsonResponse(pageOf(buildings), 200),
   ];
   if (withRoom) {
-    responses.add(jsonResponse({
-      'id': 'room-1',
-      'floor_id': 'floor-1',
-      'room_number': '204',
-      'room_type': 'double',
-      'capacity': 2,
-      'status': 'occupied',
-      'created_at': '2026-12-06T10:00:00Z',
-      'updated_at': '2026-12-06T10:00:00Z',
-    }, 200));
-    responses.add(jsonResponse(pageOf([
-      {
-        'id': 'bed-1',
-        'room_id': 'room-1',
-        'bed_number': 'A',
+    responses.add(
+      jsonResponse({
+        'id': 'room-1',
+        'floor_id': 'floor-1',
+        'room_number': '204',
+        'room_type': 'double',
+        'capacity': 2,
         'status': 'occupied',
         'created_at': '2026-12-06T10:00:00Z',
         'updated_at': '2026-12-06T10:00:00Z',
-      },
-      {
-        'id': 'bed-2',
-        'room_id': 'room-1',
-        'bed_number': 'B',
-        'status': 'available',
-        'created_at': '2026-12-06T10:00:00Z',
-        'updated_at': '2026-12-06T10:00:00Z',
-      },
-    ]), 200));
+      }, 200),
+    );
+    responses.add(
+      jsonResponse(
+        pageOf([
+          {
+            'id': 'bed-1',
+            'room_id': 'room-1',
+            'bed_number': 'A',
+            'status': 'occupied',
+            'created_at': '2026-12-06T10:00:00Z',
+            'updated_at': '2026-12-06T10:00:00Z',
+          },
+          {
+            'id': 'bed-2',
+            'room_id': 'room-1',
+            'bed_number': 'B',
+            'status': 'available',
+            'created_at': '2026-12-06T10:00:00Z',
+            'updated_at': '2026-12-06T10:00:00Z',
+          },
+        ]),
+        200,
+      ),
+    );
   }
   return responses;
 }
@@ -103,8 +110,9 @@ List<http.Response> libraryLoad({
 
 void main() {
   group('HostelPage widget', () {
-    testWidgets('empty applications state names the empty state',
-        (tester) async {
+    testWidgets('empty applications state names the empty state', (
+      tester,
+    ) async {
       final fake = FakeHttpClient(hostelLoad());
       await tester.pumpWidget(wrap(HostelPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
@@ -112,8 +120,9 @@ void main() {
       expect(find.text('Apply for a hostel'), findsOneWidget);
     });
 
-    testWidgets('403 on applications renders the reason, not an empty list',
-        (tester) async {
+    testWidgets('403 on applications renders the reason, not an empty list', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(pageOf([studentJson(id: 'student-1')]), 200),
         jsonResponse(
@@ -134,27 +143,26 @@ void main() {
       await tester.pumpWidget(wrap(HostelPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('Not allowed: applications'), findsOneWidget);
-      expect(
-        find.textContaining('hostel.application.read'),
-        findsOneWidget,
-      );
+      expect(find.textContaining("access to this yet"), findsOneWidget);
       expect(find.text('No hostel applications'), findsNothing);
     });
 
-    testWidgets('withdraw posts and the card shows the new status',
-        (tester) async {
+    testWidgets('withdraw posts and the card shows the new status', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         ...hostelLoad(applications: [applicationJson()]),
         jsonResponse(applicationJson(status: 'withdrawn'), 200),
-        ...hostelLoad(applications: [applicationJson(status: 'withdrawn')])
-            .sublist(1),
+        ...hostelLoad(
+          applications: [applicationJson(status: 'withdrawn')],
+        ).sublist(1),
       ]);
       await tester.pumpWidget(wrap(HostelPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
-      expect(find.text('submitted'), findsOneWidget);
+      expect(find.text('Submitted'), findsOneWidget);
       await tester.tap(find.text('Withdraw application'));
       await tester.pumpAndSettle();
-      expect(find.text('withdrawn'), findsOneWidget);
+      expect(find.text('Withdrawn'), findsOneWidget);
       expect(
         fake.requests.any(
           (r) => r.url.path == '/api/v1/hostel/applications/app-1/withdraw',
@@ -163,8 +171,7 @@ void main() {
       );
     });
 
-    testWidgets('room tab shows room number and bed occupancy',
-        (tester) async {
+    testWidgets('room tab shows room number and bed occupancy', (tester) async {
       final fake = FakeHttpClient(
         hostelLoad(allocations: [allocationJson()], withRoom: true),
       );
@@ -177,8 +184,9 @@ void main() {
       expect(find.text('1 of 2'), findsOneWidget);
     });
 
-    testWidgets('out-pass tab shows the request and its status',
-        (tester) async {
+    testWidgets('out-pass tab shows the request and its status', (
+      tester,
+    ) async {
       final fake = FakeHttpClient(
         hostelLoad(
           outPasses: [outPassJson()],
@@ -191,23 +199,25 @@ void main() {
       await tester.tap(find.text('Out-passes'));
       await tester.pumpAndSettle();
       expect(find.text('Family visit'), findsOneWidget);
-      expect(find.text('requested'), findsOneWidget);
+      expect(find.text('Requested'), findsOneWidget);
     });
   });
 
   group('LibraryPage widget', () {
     testWidgets('catalogue search filters client-side', (tester) async {
-      final fake = FakeHttpClient(libraryLoad(catalogue: [
-        catalogueJson(),
-        catalogueJson(
-          id: 'item-2',
-          title: 'Chemistry Basics',
-          author: 'M. Iyer',
+      final fake = FakeHttpClient(
+        libraryLoad(
+          catalogue: [
+            catalogueJson(),
+            catalogueJson(
+              id: 'item-2',
+              title: 'Chemistry Basics',
+              author: 'M. Iyer',
+            ),
+          ],
         ),
-      ]));
-      await tester.pumpWidget(
-        wrap(LibraryPage(apiClient: apiWithFake(fake))),
       );
+      await tester.pumpWidget(wrap(LibraryPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('Physics Fundamentals'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'rao');
@@ -218,18 +228,13 @@ void main() {
 
     testWidgets('fines tab points payment at the Fees tab', (tester) async {
       final fake = FakeHttpClient(libraryLoad(fines: [fineJson()]));
-      await tester.pumpWidget(
-        wrap(LibraryPage(apiClient: apiWithFake(fake))),
-      );
+      await tester.pumpWidget(wrap(LibraryPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Fines'));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('paid from the Fees tab'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('paid from the Fees tab'), findsOneWidget);
       expect(find.text('INR 150.00'), findsOneWidget);
-      expect(find.text('unpaid'), findsOneWidget);
+      expect(find.text('Unpaid'), findsOneWidget);
     });
 
     testWidgets('return posts and the loan shows returned', (tester) async {
@@ -238,15 +243,13 @@ void main() {
         jsonResponse(loanJson(status: 'returned'), 200),
         ...libraryLoad(loans: [loanJson(status: 'returned')]).sublist(1),
       ]);
-      await tester.pumpWidget(
-        wrap(LibraryPage(apiClient: apiWithFake(fake))),
-      );
+      await tester.pumpWidget(wrap(LibraryPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       await tester.tap(find.text('My loans'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Return book'));
       await tester.pumpAndSettle();
-      expect(find.text('returned'), findsOneWidget);
+      expect(find.text('Returned'), findsOneWidget);
       expect(
         fake.requests.any(
           (r) => r.url.path == '/api/v1/library/loans/loan-1/return',
@@ -274,16 +277,12 @@ void main() {
         wrap(TransportPage(apiClient: apiWithFake(fake))),
       );
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('transport.assignment.read'),
-        findsOneWidget,
-      );
+      expect(find.textContaining("access to this yet"), findsOneWidget);
     });
   });
 
   group('FacilitiesPage widget', () {
-    testWidgets('empty bookings state names the empty state',
-        (tester) async {
+    testWidgets('empty bookings state names the empty state', (tester) async {
       final fake = FakeHttpClient([
         jsonResponse(pageOf([]), 200),
         jsonResponse(pageOf([]), 200),
@@ -299,8 +298,9 @@ void main() {
   });
 
   group('CampusPage widget', () {
-    testWidgets('hub lists four areas and opens the hostel page',
-        (tester) async {
+    testWidgets('hub lists four areas and opens the hostel page', (
+      tester,
+    ) async {
       final fake = FakeHttpClient(hostelLoad());
       await tester.pumpWidget(wrap(CampusPage(apiClient: apiWithFake(fake))));
       expect(find.text('Hostel'), findsOneWidget);

@@ -182,6 +182,31 @@ class AcademicRepository {
     return _list(response.body, AttendanceSession.fromJson);
   }
 
+  /// Opens today's register for a timetable slot:
+  /// `POST /api/v1/attendance/sessions`. The server enforces who
+  /// may open one and refuses a duplicate for the same slot/date.
+  Future<AttendanceSession> createAttendanceSession({
+    required String structureId,
+    required String date,
+    required String startsAt,
+    String? timetableSlotId,
+  }) async {
+    final response = await _api.post(
+      '/api/v1/attendance/sessions',
+      jsonBody: {
+        'structure_id': structureId,
+        'date': date,
+        'starts_at': startsAt.length >= 5 ? startsAt.substring(0, 5) : startsAt,
+        'timetable_slot_id': ?timetableSlotId,
+      },
+    );
+    final body = response.body;
+    if (body is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected create-session response');
+    }
+    return AttendanceSession.fromJson(body);
+  }
+
   Future<List<AttendanceRecord>> fetchSessionRecords(String sessionId) async {
     final response = await _api.get(
       '/api/v1/attendance/sessions/$sessionId/records',

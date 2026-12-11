@@ -33,7 +33,11 @@ class FakeHttpClient extends http.BaseClient {
   }
 }
 
-http.Response jsonResponse(Object body, int status, {Map<String, String>? headers}) {
+http.Response jsonResponse(
+  Object body,
+  int status, {
+  Map<String, String>? headers,
+}) {
   return http.Response(
     jsonEncode(body),
     status,
@@ -41,7 +45,11 @@ http.Response jsonResponse(Object body, int status, {Map<String, String>? header
   );
 }
 
-Map<String, dynamic> errorBody(String code, String message, {String module = 'identity'}) {
+Map<String, dynamic> errorBody(
+  String code,
+  String message, {
+  String module = 'identity',
+}) {
   return {
     'error': {'code': code, 'module': module, 'message': message},
   };

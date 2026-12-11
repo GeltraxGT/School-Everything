@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:school_platform/features/academics/results_page.dart';
+import 'package:school_platform/features/academics/fees_page.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:school_platform/core/auth/auth_state.dart';
@@ -16,14 +18,9 @@ import 'package:school_platform/core/notifications/deep_links.dart';
 import 'package:school_platform/core/notifications/notification_service.dart';
 import 'package:school_platform/core/realtime/chat_socket.dart';
 import 'package:school_platform/core/storage/outbox.dart';
-import 'package:school_platform/features/academics/attendance_page.dart';
-import 'package:school_platform/features/academics/fees_page.dart';
-import 'package:school_platform/features/academics/timetable_page.dart';
-import 'package:school_platform/features/campus/trip_detail_page.dart';
 import 'package:school_platform/features/finance/invoice_detail_page.dart';
 import 'package:school_platform/features/home/dashboard_page.dart';
 import 'package:school_platform/features/home/screen_states.dart';
-import 'package:school_platform/features/notifications/inbox_page.dart';
 import 'package:school_platform/theme/theme_mode.dart';
 
 import 'app_router_test.dart'
@@ -51,20 +48,14 @@ Map<String, http.Response Function(Uri)> gateHandlers() {
         ),
         200,
       );
-  handlers['/api/v1/communication/conversations/thread-1/messages'] =
-      (_) => jsonResponse(
-        pageOf([messageJson(conversationId: 'thread-1')]),
-        200,
-      );
+  handlers['/api/v1/communication/conversations/thread-1/messages'] = (_) =>
+      jsonResponse(pageOf([messageJson(conversationId: 'thread-1')]), 200);
   return handlers;
 }
 
 Future<GoRouter> gateRouter(ThemeModeController controller) async {
   final built = buildAuth(['parent']);
-  await built.auth.login(
-    identifier: 'riya@example.school',
-    password: 'secret',
-  );
+  await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final api = ApiClient(
     baseUrl: Uri.parse('http://localhost:8080'),
@@ -104,22 +95,30 @@ void main() {
     });
 
     test('the tab sets match the CHANGES.md §3.1 table', () {
-      expect(
-        tabsForRole(AppRole.family).map((t) => t.label),
-        ['Home', 'Learning', 'Pay', 'Messages'],
-      );
-      expect(
-        tabsForRole(AppRole.teacher).map((t) => t.label),
-        ['Home', 'Classes', 'Approvals', 'Messages'],
-      );
-      expect(
-        tabsForRole(AppRole.warden).map((t) => t.label),
-        ['Home', 'Hostel', 'Approvals', 'Messages'],
-      );
-      expect(
-        tabsForRole(AppRole.driver).map((t) => t.label),
-        ['Home', 'Route', 'Incidents', 'Messages'],
-      );
+      expect(tabsForRole(AppRole.family).map((t) => t.label), [
+        'Home',
+        'Learning',
+        'Pay',
+        'Messages',
+      ]);
+      expect(tabsForRole(AppRole.teacher).map((t) => t.label), [
+        'Home',
+        'Classes',
+        'Approvals',
+        'Messages',
+      ]);
+      expect(tabsForRole(AppRole.warden).map((t) => t.label), [
+        'Home',
+        'Hostel',
+        'Approvals',
+        'Messages',
+      ]);
+      expect(tabsForRole(AppRole.driver).map((t) => t.label), [
+        'Home',
+        'Route',
+        'Incidents',
+        'Messages',
+      ]);
     });
   });
 
@@ -132,133 +131,52 @@ void main() {
       final router = await gateRouter(ThemeModeController());
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      expect(find.text('Fee due'), findsOneWidget);
+      expect(find.text('Homework'), findsOneWidget);
       return router;
     }
 
-    testWidgets('attendance tile opens attendance, back returns Home', (
+    for (final tile in [
+      'Timetable|Tomorrow',
+      'Homework',
+      'Grades',
+      'Test results',
+      'Circulars',
+      'Events',
+    ]) {
+      testWidgets('$tile tile opens its detail sheet in one tap', (
+        tester,
+      ) async {
+        await routerOnHome(tester);
+        await tester.tap(find.bySemanticsLabel(RegExp('^($tile): ')));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget);
+      });
+    }
+
+    testWidgets('fee strip opens Pay, back returns Home', (tester) async {
+      final router = await routerOnHome(tester);
+      await tester.tap(find.bySemanticsLabel(RegExp('^Pay ')));
+      await tester.pumpAndSettle();
+      expect(find.byType(FeesPage), findsOneWidget);
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(currentLocation(router).split('?').first, '/home');
+      expect(find.text('Homework'), findsOneWidget);
+    });
+
+    testWidgets('report card link closes the sheet and opens results', (
       tester,
     ) async {
       final router = await routerOnHome(tester);
-      await tester.tap(find.byKey(const ValueKey('attendance')));
+      await tester.tap(find.bySemanticsLabel(RegExp('^Grades: ')));
       await tester.pumpAndSettle();
-      // A push leaves the URL at /home (go_router does not reflect
-      // imperative pushes in the URL); the detail is asserted by
-      // the page on screen, not the location.
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.byType(AttendancePage), findsOneWidget);
-      // The attendance page is a bare body inside the shell; the
-      // shell AppBar above the pushed detail carries the back arrow.
-      expect(find.byType(BackButton), findsOneWidget);
+      await tester.tap(find.text('Report card'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(find.byType(ResultsPage), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
-    });
-
-    testWidgets('results tile opens the report card for the term', (
-      tester,
-    ) async {
-      final router = await routerOnHome(tester);
-      await tester.tap(find.byKey(const ValueKey('results')));
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Result · Half-yearly'), findsWidgets);
-      router.pop();
-      await tester.pumpAndSettle();
-      // Fixup-U3: back from a Home tile detail returns to Home,
-      // not to the tab root the detail belongs to.
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
-    });
-
-    testWidgets('timetable tile opens the timetable', (tester) async {
-      final router = await routerOnHome(tester);
-      await tester.tap(find.byKey(const ValueKey('timetable')));
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('08:00–08:45'), findsWidgets);
-      expect(find.byType(TimetablePage), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
-    });
-
-    testWidgets('fees tile opens the invoice, back returns Home', (
-      tester,
-    ) async {
-      final router = await routerOnHome(tester);
-      await tester.tap(find.byKey(const ValueKey('fees')));
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.byType(InvoiceDetailPage), findsOneWidget);
-      expect(find.text('Invoice INV-2026-0114'), findsWidgets);
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
-    });
-
-    testWidgets('bus tile opens the trip detail for the route', (
-      tester,
-    ) async {
-      final router = await routerOnHome(tester);
-      await tester.tap(find.byKey(const ValueKey('transport')));
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Morning route (7)'), findsWidgets);
-      // Fixup-U3: the trip detail used to be a top-level route
-      // outside the shell with nothing to pop to (canPop false,
-      // router.pop() threw GoError). Home now pushes it, so it has
-      // a back arrow and popping returns to Home.
-      expect(router.canPop(), isTrue);
-      expect(find.byType(TripDetailPage), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
-    });
-
-    testWidgets('bus trip back arrow returns to Home', (tester) async {
-      final router = await routerOnHome(tester);
-      await tester.tap(find.byKey(const ValueKey('transport')));
-      await tester.pumpAndSettle();
-      expect(find.byType(TripDetailPage), findsOneWidget);
-      await tester.tap(find.byType(BackButton));
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
-    });
-
-    testWidgets('notice tile opens the notification', (tester) async {
-      final router = await routerOnHome(tester);
-      await tester.tap(find.byKey(const ValueKey('notice')));
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('PTM 12 Dec'), findsWidgets);
-      expect(find.byType(InboxPage), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
-    });
-
-    testWidgets('chat tile opens the class teacher thread', (
-      tester,
-    ) async {
-      final router = await routerOnHome(tester);
-      await tester.tap(find.byKey(const ValueKey('chat')));
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Class teacher'), findsWidgets);
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(currentLocation(router).split('?').first, '/home');
-      expect(find.text('Fee due'), findsOneWidget);
+      expect(find.text('Homework'), findsOneWidget);
     });
   });
 
@@ -309,9 +227,7 @@ void main() {
   });
 
   group('gate 9.2: no screen title shows a mock label', () {
-    testWidgets('Home and the invoice detail name the real item', (
-      tester,
-    ) async {
+    testWidgets('Home and the Pay tab show no mock text', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -319,19 +235,11 @@ void main() {
       final router = await gateRouter(ThemeModeController());
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining(RegExp('mock', caseSensitive: false)),
-        findsNothing,
-        reason: 'Home shows no mock text',
-      );
-      await tester.tap(find.byKey(const ValueKey('fees')));
+      final mock = find.textContaining(RegExp('mock', caseSensitive: false));
+      expect(mock, findsNothing, reason: 'Home shows no mock text');
+      await tester.tap(find.bySemanticsLabel(RegExp('^Pay ')));
       await tester.pumpAndSettle();
-      expect(find.text('Invoice INV-2026-0114'), findsWidgets);
-      expect(
-        find.textContaining(RegExp('mock', caseSensitive: false)),
-        findsNothing,
-        reason: 'invoice detail shows no mock text',
-      );
+      expect(mock, findsNothing, reason: 'Pay shows no mock text');
     });
   });
 
@@ -346,8 +254,8 @@ void main() {
       final router = await gateRouter(ThemeModeController());
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
+      expect(find.text('Riya Singh'), findsOneWidget);
       expect(find.text('Aarav'), findsNothing);
-      expect(find.text('₹6,000 · Due 20 Dec'), findsOneWidget);
       for (final leaked in [
         'school-wide',
         'overdue accounts',
@@ -362,8 +270,6 @@ void main() {
     testWidgets('every Home tile headline value appears exactly once', (
       tester,
     ) async {
-      // A tall surface keeps the hero and the feed on screen, so
-      // no value needs the list to scroll first.
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -379,15 +285,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      for (final value in [
-        '90.0%',
-        'A · Rank 3',
-        'P1 · 08:00–08:45',
-        '₹6,000 · Due 20 Dec',
-        'Pickup pending',
-        'PTM 12 Dec',
-        '2 unread',
-      ]) {
+      for (final value in ['3 due', 'A', '18/20', '2 new', '14 Dec']) {
         expect(find.text(value), findsOneWidget, reason: value);
       }
     });
@@ -395,37 +293,33 @@ void main() {
 
   group('gate 9.7: the invoice deep link opens the same invoice', () {
     test('the schoolapp fees link resolves to the fees tab', () {
-      expect(
-        locationForDeepLink(DeepLink.parse('schoolapp://fees')),
-        '/fees',
-      );
+      expect(locationForDeepLink(DeepLink.parse('schoolapp://fees')), '/fees');
     });
 
-    test('the /finance/invoices/INV-2026-0114 link opens the invoice detail', () {
-      expect(
-        locationForDeepLink(
-          DeepLink.parse(
-            'https://app.example/finance/invoices/INV-2026-0114',
+    test(
+      'the /finance/invoices/INV-2026-0114 link opens the invoice detail',
+      () {
+        expect(
+          locationForDeepLink(
+            DeepLink.parse(
+              'https://app.example/finance/invoices/INV-2026-0114',
+            ),
           ),
-        ),
-        '/fees/invoices/INV-2026-0114',
-      );
-    });
+          '/fees/invoices/INV-2026-0114',
+        );
+      },
+    );
 
     test('an unknown link falls back to Home instead of crashing', () {
       expect(
-        locationForDeepLink(
-          DeepLink.parse('schoolapp://nowhere/at/all'),
-        ),
+        locationForDeepLink(DeepLink.parse('schoolapp://nowhere/at/all')),
         '/home',
       );
     });
   });
 
   group('gate 9.9: dynamic type at 200 percent does not clip', () {
-    testWidgets('Home renders the child card, hero, and feed with no overflow', (
-      tester,
-    ) async {
+    testWidgets('Home renders every tile with no overflow', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -433,9 +327,7 @@ void main() {
       final fake = FakeHttpClient(bentoDashboardScript());
       await tester.pumpWidget(
         MediaQuery(
-          data: const MediaQueryData(
-            textScaler: TextScaler.linear(2.0),
-          ),
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
           child: wrap(
             DashboardPage(
               apiClient: apiWithFake(fake),
@@ -448,16 +340,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       for (final title in [
-        'My Children',
         'Riya Singh',
-        'Attendance',
         'Homework',
-        'Results',
-        'Fees',
-        'Fee due',
-        'Next period',
-        'Bus 7',
-        'Class teacher',
+        'Grades',
+        'Test results',
+        'Circulars',
+        'Events',
       ]) {
         expect(find.text(title), findsOneWidget, reason: title);
       }
@@ -465,9 +353,7 @@ void main() {
   });
 
   group('gate 9.10: loading, empty, error and offline states', () {
-    testWidgets('loading is a skeleton, never a bare spinner', (
-      tester,
-    ) async {
+    testWidgets('loading is a skeleton, never a bare spinner', (tester) async {
       await tester.pumpWidget(wrap(ScreenStates.loading()));
       expect(find.byType(Skeleton), findsWidgets);
       expect(find.byType(CircularProgressIndicator), findsNothing);

@@ -12,26 +12,22 @@ Map<String, dynamic> notificationJson({
   String id = 'notif-1',
   bool isRead = false,
   String? deepLink,
-}) =>
-    {
-      'id': id,
-      'user_id': 'user-1',
-      'title': 'Marks published',
-      'body': 'Half Yearly results are out.',
-      'category': 'assessment',
-      'delivery_status': 'delivered',
-      'deep_link': deepLink,
-      'related_resource_type': 'assessment',
-      'related_resource_id': 'assess-1',
-      'is_read': isRead,
-      'read_at': null,
-      'created_at': '2026-12-06T09:00:00Z',
-    };
+}) => {
+  'id': id,
+  'user_id': 'user-1',
+  'title': 'Marks published',
+  'body': 'Half Yearly results are out.',
+  'category': 'assessment',
+  'delivery_status': 'delivered',
+  'deep_link': deepLink,
+  'related_resource_type': 'assessment',
+  'related_resource_id': 'assess-1',
+  'is_read': isRead,
+  'read_at': null,
+  'created_at': '2026-12-06T09:00:00Z',
+};
 
-Map<String, dynamic> preferencesJson({
-  String? quietStart,
-  String? quietEnd,
-}) =>
+Map<String, dynamic> preferencesJson({String? quietStart, String? quietEnd}) =>
     {
       'user_id': 'user-1',
       'push_enabled': true,
@@ -60,14 +56,14 @@ Map<String, dynamic> deviceJson({String id = 'dev-1', bool revoked = false}) =>
     };
 
 Map<String, dynamic> pageOf(List<Map<String, dynamic>> data) => {
-      'data': data,
-      'pagination': {
-        'page': 1,
-        'page_size': 20,
-        'total_items': data.length,
-        'total_pages': 1,
-      },
-    };
+  'data': data,
+  'pagination': {
+    'page': 1,
+    'page_size': 20,
+    'total_items': data.length,
+    'total_pages': 1,
+  },
+};
 
 ApiClient apiWith(List<http.Response> responses) {
   final api = ApiClient(
@@ -93,8 +89,7 @@ void main() {
         httpClient: fake,
         maxAttempts: 1,
       );
-      final result =
-          await InboxRepository(apiClient: api).fetchInbox();
+      final result = await InboxRepository(apiClient: api).fetchInbox();
       expect(result.notImplemented, isFalse);
       expect(result.items, hasLength(2));
       final item = result.items.first;
@@ -116,9 +111,7 @@ void main() {
     });
 
     test('unreadCount counts unread items only', () {
-      final repo = InboxRepository(
-        apiClient: apiWith([]),
-      );
+      final repo = InboxRepository(apiClient: apiWith([]));
       final items = [
         NotificationItem.fromJson(notificationJson(isRead: false)),
         NotificationItem.fromJson(
@@ -137,11 +130,12 @@ void main() {
         httpClient: fake,
         maxAttempts: 1,
       );
-      final read =
-          await InboxRepository(apiClient: api).markRead('notif-1');
+      final read = await InboxRepository(apiClient: api).markRead('notif-1');
       expect(read.isRead, isTrue);
-      expect(fake.requests.first.url.path,
-          '/api/v1/notifications/inbox/notif-1/read');
+      expect(
+        fake.requests.first.url.path,
+        '/api/v1/notifications/inbox/notif-1/read',
+      );
     });
 
     test('markAllRead posts to mark-all-read', () async {
@@ -152,18 +146,22 @@ void main() {
         maxAttempts: 1,
       );
       await InboxRepository(apiClient: api).markAllRead();
-      expect(fake.requests.first.url.path,
-          '/api/v1/notifications/inbox/mark-all-read');
+      expect(
+        fake.requests.first.url.path,
+        '/api/v1/notifications/inbox/mark-all-read',
+      );
     });
   });
 
   group('NotificationPreferences', () {
     test('parses quiet hours and per-category opt-outs', () async {
       final api = apiWith([
-        jsonResponse(preferencesJson(quietStart: '22:00', quietEnd: '07:00'), 200),
+        jsonResponse(
+          preferencesJson(quietStart: '22:00', quietEnd: '07:00'),
+          200,
+        ),
       ]);
-      final prefs =
-          await InboxRepository(apiClient: api).fetchPreferences();
+      final prefs = await InboxRepository(apiClient: api).fetchPreferences();
       expect(prefs.quietHoursOn, isTrue);
       expect(prefs.quietHoursStart, '22:00');
       expect(prefs.quietHoursTimezone, 'Asia/Kolkata');
@@ -174,48 +172,44 @@ void main() {
     });
 
     test('updating a category sends only that category', () async {
-      final fake = FakeHttpClient([
-        jsonResponse(preferencesJson(), 200),
-      ]);
+      final fake = FakeHttpClient([jsonResponse(preferencesJson(), 200)]);
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
         httpClient: fake,
         maxAttempts: 1,
       );
       api.csrfToken = 'csrf-1';
-      await InboxRepository(apiClient: api).updatePreferences(
-        categories: {'finance': true},
-      );
-      final sentBody = jsonDecode(fake.requestBodies.first!)
-          as Map<String, dynamic>;
-      expect(sentBody, {'categories': {'finance': true}});
+      await InboxRepository(
+        apiClient: api,
+      ).updatePreferences(categories: {'finance': true});
+      final sentBody =
+          jsonDecode(fake.requestBodies.first!) as Map<String, dynamic>;
+      expect(sentBody, {
+        'categories': {'finance': true},
+      });
     });
 
     test('clearing quiet hours sends explicit nulls', () async {
-      final fake = FakeHttpClient([
-        jsonResponse(preferencesJson(), 200),
-      ]);
+      final fake = FakeHttpClient([jsonResponse(preferencesJson(), 200)]);
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
         httpClient: fake,
         maxAttempts: 1,
       );
       api.csrfToken = 'csrf-1';
-      await InboxRepository(apiClient: api)
-          .updatePreferences(clearQuietHours: true);
-      final sentBody = jsonDecode(fake.requestBodies.first!)
-          as Map<String, dynamic>;
+      await InboxRepository(
+        apiClient: api,
+      ).updatePreferences(clearQuietHours: true);
+      final sentBody =
+          jsonDecode(fake.requestBodies.first!) as Map<String, dynamic>;
       expect(sentBody['quiet_hours_start'], isNull);
       expect(sentBody['quiet_hours_end'], isNull);
     });
   });
 
   group('DeviceRegistration', () {
-    test('registerDevice sends the token in the body, never the URL',
-        () async {
-      final fake = FakeHttpClient([
-        jsonResponse(deviceJson(), 201),
-      ]);
+    test('registerDevice sends the token in the body, never the URL', () async {
+      final fake = FakeHttpClient([jsonResponse(deviceJson(), 201)]);
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
         httpClient: fake,
@@ -234,23 +228,27 @@ void main() {
       final request = fake.requests.first;
       expect(request.url.queryParameters.containsKey('device_token'), isFalse);
       expect(request.url.toString().contains('fcm-token-secret'), isFalse);
-      final sentBody = jsonDecode(fake.requestBodies.first!)
-          as Map<String, dynamic>;
+      final sentBody =
+          jsonDecode(fake.requestBodies.first!) as Map<String, dynamic>;
       expect(sentBody['device_token'], 'fcm-token-secret');
       expect(sentBody['installation_id'], 'install-1');
       expect(request.headers['Idempotency-Key'], isNotEmpty);
     });
 
     test('revokeDevice posts to the revoke endpoint', () async {
-      final fake = FakeHttpClient([jsonResponse(deviceJson(revoked: true), 200)]);
+      final fake = FakeHttpClient([
+        jsonResponse(deviceJson(revoked: true), 200),
+      ]);
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
         httpClient: fake,
         maxAttempts: 1,
       );
       await InboxRepository(apiClient: api).revokeDevice('dev-1');
-      expect(fake.requests.first.url.path,
-          '/api/v1/notifications/devices/dev-1/revoke');
+      expect(
+        fake.requests.first.url.path,
+        '/api/v1/notifications/devices/dev-1/revoke',
+      );
     });
 
     test('fetchDevices parses the list', () async {

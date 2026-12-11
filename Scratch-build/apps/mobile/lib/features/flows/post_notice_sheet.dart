@@ -120,7 +120,7 @@ class _PostNoticeSheetState extends State<PostNoticeSheet> {
             ),
             SizedBox(height: SchoolSpacing.md),
             Text(
-              'Notices cannot be posted from this account yet: posting needs the communication.conversation.manage permission, which the teacher role does not hold, and an announcement needs a recipient to send to. Your notice above is ready to send once the school enables it.',
+              'Notices cannot be posted from this account yet: posting needs access your account does not have yet, and an announcement needs a recipient to send to. Your notice above is ready to send once the school enables it.',
               style: SchoolType.body.copyWith(
                 color: colors.textTextSecondary,
               ),

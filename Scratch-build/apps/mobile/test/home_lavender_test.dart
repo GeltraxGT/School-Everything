@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,29 +14,32 @@ import 'package:school_platform/core/network/connectivity_monitor.dart';
 import 'package:school_platform/core/notifications/notification_service.dart';
 import 'package:school_platform/core/realtime/chat_socket.dart';
 import 'package:school_platform/core/storage/outbox.dart';
-import 'package:school_platform/core/ui/initials_avatar.dart';
-import 'package:school_platform/core/ui/object_card.dart';
-import 'package:school_platform/features/academics/attendance_page.dart';
-import 'package:school_platform/features/academics/result_detail_page.dart';
-import 'package:school_platform/features/academics/student_detail_page.dart';
-import 'package:school_platform/features/academics/timetable_page.dart';
-import 'package:school_platform/features/campus/trip_detail_page.dart';
-import 'package:school_platform/features/finance/invoice_detail_page.dart';
+import 'package:school_platform/core/models/finance_models.dart';
+import 'package:school_platform/core/ui/floating_pill_nav.dart';
+import 'package:school_platform/core/ui/motion.dart' show Shimmer;
+import 'package:school_platform/features/home/child_health.dart';
+import 'package:school_platform/features/home/child_home_card.dart';
 import 'package:school_platform/features/home/dashboard_page.dart';
 import 'package:school_platform/features/home/home_models.dart';
-import 'package:school_platform/features/notifications/inbox_page.dart';
 import 'package:school_platform/theme/theme_mode.dart';
 
 import 'app_router_test.dart'
-    show
-        LenientFakeClient,
-        buildAuth,
-        depsFor,
-        pageHandlers;
-import 'bento_live_test.dart' show bentoHandlers, bentoStudentJson;
-import 'chat_repository_test.dart'
-    show conversationJson, messageJson, pageOf;
+    show LenientFakeClient, buildAuth, depsFor, pageHandlers;
+import 'bento_live_test.dart'
+    show bentoDashboardScript, bentoHandlers, bentoStudentJson;
+import 'finance_repository_test.dart' show apiWithFake;
+import 'chat_repository_test.dart' show conversationJson, messageJson, pageOf;
 import 'test_client.dart';
+
+/// The six overview tiles, by their visible label.
+const homeTileLabels = [
+  'Timetable|Tomorrow',
+  'Homework',
+  'Grades',
+  'Test results',
+  'Circulars',
+  'Events',
+];
 
 Widget wrap(Widget child) {
   return MaterialApp(home: Scaffold(body: child));
@@ -45,10 +50,7 @@ Widget wrap(Widget child) {
 /// child detail fetches, the route stops, and the thread.
 Future<GoRouter> homeLavenderRouter() async {
   final built = buildAuth(['parent']);
-  await built.auth.login(
-    identifier: 'riya@example.school',
-    password: 'secret',
-  );
+  await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final handlers = bentoHandlers();
   handlers['/api/v1/students/child-1'] = (_) =>
@@ -64,11 +66,8 @@ Future<GoRouter> homeLavenderRouter() async {
         ),
         200,
       );
-  handlers['/api/v1/communication/conversations/thread-1/messages'] =
-      (_) => jsonResponse(
-        pageOf([messageJson(conversationId: 'thread-1')]),
-        200,
-      );
+  handlers['/api/v1/communication/conversations/thread-1/messages'] = (_) =>
+      jsonResponse(pageOf([messageJson(conversationId: 'thread-1')]), 200);
   final api = ApiClient(
     baseUrl: Uri.parse('http://localhost:8080'),
     httpClient: LenientFakeClient(handlers),
@@ -97,10 +96,7 @@ Future<GoRouter> homeLavenderRouter() async {
 /// other can only be the permission answer.
 Future<GoRouter> learningRouter(http.Response timetableResponse) async {
   final built = buildAuth(['parent']);
-  await built.auth.login(
-    identifier: 'riya@example.school',
-    password: 'secret',
-  );
+  await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final handlers = pageHandlers();
   handlers['/api/v1/timetable'] = (_) => timetableResponse;
@@ -128,13 +124,10 @@ Map<String, dynamic> overdueInvoiceJson() => {
 };
 
 void main() {
-  group('lavender Home: missing data never hides a card (§3.3 fix 1)', () {
-    testWidgets('a child with no readable data still renders', (
-      tester,
-    ) async {
-      // One linked child; every enrichment read answers 501, so
-      // every bar has no data. The card and the feed empty state
-      // must still render.
+  group('overview Home: one screen of tiles', () {
+    testWidgets('a child with no readable data still renders', (tester) async {
+      // Only the students read answers; the overview still renders
+      // the child and all six tiles.
       final handlers = <String, http.Response Function(Uri)>{
         '/api/v1/students': (_) =>
             jsonResponse(pageOf([bentoStudentJson()]), 200),
@@ -155,86 +148,119 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('My Children'), findsOneWidget);
       expect(find.text('Riya Singh'), findsOneWidget);
-      expect(find.text('Not yet'), findsNWidgets(4));
-      expect(find.text('Nothing new yet'), findsOneWidget);
+      for (final label in homeTileLabels) {
+        expect(
+          find.bySemanticsLabel(RegExp('^($label): ')),
+          findsOneWidget,
+          reason: '$label tile',
+        );
+      }
       expect(find.text('Nothing to show yet'), findsNothing);
     });
-  });
 
-  group('lavender Home: every card and bar deep-links', () {
-    testWidgets('child card, bars, hero, and feed all navigate', (
-      tester,
-    ) async {
+    testWidgets('the overview fits a phone without scrolling', (tester) async {
+      tester.view.physicalSize = const Size(402, 874);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final fake = FakeHttpClient(bentoDashboardScript());
+      await tester.pumpWidget(
+        wrap(
+          DashboardPage(
+            apiClient: apiWithFake(fake),
+            currentUserId: 'user-1',
+            initialChildId: 'child-1',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The last tile row sits fully inside the viewport.
+      final events = tester.getRect(find.bySemanticsLabel(RegExp('^Events: ')));
+      expect(events.bottom, lessThanOrEqualTo(874));
+    });
+
+    testWidgets('each tile opens its full detail in a sheet', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final router = await homeLavenderRouter();
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-      expect(find.text('Fee due'), findsOneWidget);
-
-      // Tap the avatar in the title row: the card centre is the
-      // health-bars row, and a tap there would hit a bar instead.
-      // The shell AppBar carries its own avatar, so scope the
-      // finder to the card.
-      await tester.tap(
-        find.descendant(
-          of: find.byType(ObjectCard),
-          matching: find.byType(InitialsAvatar),
+      final fake = FakeHttpClient(bentoDashboardScript());
+      await tester.pumpWidget(
+        wrap(
+          DashboardPage(
+            apiClient: apiWithFake(fake),
+            currentUserId: 'user-1',
+            initialChildId: 'child-1',
+          ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(StudentDetailPage), findsOneWidget);
-      expect(find.text('Details'), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(find.text('Fee due'), findsOneWidget);
+      const details = {
+        'Homework': 'Exercise 6.2, questions 1–14',
+        'Grades': 'Report card',
+        'Test results': 'Grammar test',
+        'Circulars': 'Term 2 exam datesheet',
+        'Events': 'Annual sports day',
+      };
+      for (final entry in details.entries) {
+        await tester.tap(find.bySemanticsLabel(RegExp('^${entry.key}: ')));
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsOneWidget, reason: entry.key);
+        expect(find.text(entry.value), findsWidgets, reason: entry.key);
+        Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+        await tester.pumpAndSettle();
+        expect(find.byType(BottomSheet), findsNothing);
+      }
+    });
 
-      await tester.tap(find.byKey(const ValueKey('attendance')));
+    testWidgets('loading shows Shimmer skeletons, not a spinner', (
+      tester,
+    ) async {
+      final fake = FakeHttpClient(bentoDashboardScript());
+      await tester.pumpWidget(
+        wrap(
+          DashboardPage(
+            apiClient: apiWithFake(fake),
+            currentUserId: 'user-1',
+            initialChildId: 'child-1',
+          ),
+        ),
+      );
+      expect(find.byType(Shimmer), findsWidgets);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       await tester.pumpAndSettle();
-      expect(find.byType(AttendancePage), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
+      expect(find.byType(Shimmer), findsNothing);
+    });
 
-      await tester.tap(find.byKey(const ValueKey('results')));
+    testWidgets('homework ticks off from its sheet', (tester) async {
+      tester.view.physicalSize = const Size(800, 1400);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final fake = FakeHttpClient(bentoDashboardScript());
+      await tester.pumpWidget(
+        wrap(
+          DashboardPage(
+            apiClient: apiWithFake(fake),
+            currentUserId: 'user-1',
+            initialChildId: 'child-1',
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
-      expect(find.byType(ResultDetailPage), findsOneWidget);
-      router.pop();
+      await tester.tap(find.bySemanticsLabel(RegExp('^Homework: ')));
       await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey('fees')));
+      final row = find.bySemanticsLabel(
+        RegExp(r'^Maths: Exercise 6\.2.*Not done'),
+      );
+      expect(row, findsOneWidget);
+      await tester.tap(row);
       await tester.pumpAndSettle();
-      expect(find.byType(InvoiceDetailPage), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey('timetable')));
-      await tester.pumpAndSettle();
-      expect(find.byType(TimetablePage), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey('transport')));
-      await tester.pumpAndSettle();
-      expect(find.byType(TripDetailPage), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey('notice')));
-      await tester.pumpAndSettle();
-      expect(find.byType(InboxPage), findsOneWidget);
-      router.pop();
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey('chat')));
-      await tester.pumpAndSettle();
-      expect(find.text('Class teacher'), findsWidgets);
-      router.pop();
-      await tester.pumpAndSettle();
-      expect(find.text('Fee due'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(RegExp(r'^Maths: Exercise 6\.2.*\. Done')),
+        findsOneWidget,
+      );
     });
   });
 
@@ -278,43 +304,132 @@ void main() {
       );
     });
 
-    testWidgets('an overdue invoice reads Overdue, never Due', (
+    testWidgets('an overdue fee puts a Pay pill on the child card', (
       tester,
     ) async {
-      // A tall surface keeps the fee feed card on screen.
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final handlers = bentoHandlers();
-      handlers['/api/v1/finance/invoices'] = (_) =>
-          jsonResponse(pageOf([overdueInvoiceJson()]), 200);
-      final api = ApiClient(
-        baseUrl: Uri.parse('http://localhost:8080'),
-        httpClient: LenientFakeClient(handlers),
-        maxAttempts: 1,
+      final child = HomeChild(id: 'child-1', name: 'Riya Singh');
+      final invoice = Invoice(
+        id: 'inv-overdue',
+        studentId: 'child-1',
+        invoiceNumber: 'INV-000002',
+        status: 'overdue',
+        total: const Money(1000000, 'INR'),
+        paid: const Money(400000, 'INR'),
+        outstanding: const Money(600000, 'INR'),
+        currency: 'INR',
+        dueDate: '2026-06-15',
+        lines: const [],
+        createdAt: DateTime.utc(2026, 6, 1),
       );
-      api.csrfToken = 'csrf-1';
+      final tapped = <String>[];
       await tester.pumpWidget(
         wrap(
-          DashboardPage(
-            apiClient: api,
-            currentUserId: 'user-1',
-            initialChildId: 'child-1',
+          ChildHomeCard(
+            health: ChildHealth(
+              child: child,
+              attendancePercent: 92,
+              feePercent: 40,
+              feeInvoice: invoice,
+            ),
+            onNavigate: tapped.add,
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('₹6,000 · Overdue'), findsOneWidget);
-      expect(find.text('Overdue'), findsOneWidget);
-      expect(find.textContaining('Due 15 Jun'), findsNothing);
+      expect(find.text('Pay ₹6,000'), findsOneWidget);
+      expect(find.text('See attendance'), findsNothing);
+      await tester.tap(find.text('Pay ₹6,000'));
+      expect(tapped, ['/fees/invoices/inv-overdue']);
+    });
+
+    testWidgets('low attendance puts a See attendance pill on the card', (
+      tester,
+    ) async {
+      final tapped = <String>[];
+      await tester.pumpWidget(
+        wrap(
+          ChildHomeCard(
+            health: ChildHealth(
+              child: HomeChild(id: 'child-1', name: 'Riya Singh'),
+              attendancePercent: 62,
+            ),
+            onNavigate: tapped.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('62.0%'), findsOneWidget);
+      expect(find.text('Not yet'), findsNothing);
+      await tester.tap(find.text('See attendance'));
+      expect(tapped, ['/learning/attendance?child=child-1']);
+    });
+  });
+
+  group('floating nav is icon-only', () {
+    testWidgets('no item shows visible text; labels live in semantics', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(
+          FloatingPillNav(
+            items: const [
+              FloatingPillNavItem(icon: Icons.home_outlined, label: 'Home'),
+              FloatingPillNavItem(
+                icon: Icons.school_outlined,
+                activeIcon: Icons.school,
+                label: 'Learning',
+              ),
+              FloatingPillNavItem(icon: Icons.payment, label: 'Pay'),
+            ],
+            activeIndex: 1,
+            onTap: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['Home', 'Learning', 'Pay']) {
+        expect(find.text(label), findsNothing);
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+      }
+      // The selected item swaps to its filled icon.
+      expect(find.byIcon(Icons.school), findsOneWidget);
+      expect(find.byIcon(Icons.school_outlined), findsNothing);
+      final learning = tester.getSemantics(find.bySemanticsLabel('Learning'));
+      final home = tester.getSemantics(find.bySemanticsLabel('Home'));
+      expect(learning.flagsCollection.isSelected, ui.Tristate.isTrue);
+      expect(home.flagsCollection.isSelected, ui.Tristate.isFalse);
+    });
+
+    testWidgets('reduced motion skips the selection animation', (tester) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: wrap(
+            FloatingPillNav(
+              items: const [
+                FloatingPillNavItem(icon: Icons.home_outlined, label: 'Home'),
+                FloatingPillNavItem(
+                  icon: Icons.school_outlined,
+                  label: 'Learning',
+                ),
+              ],
+              activeIndex: 0,
+              onTap: (_) {},
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final animated = tester.widgetList<AnimatedContainer>(
+        find.byType(AnimatedContainer),
+      );
+      expect(animated, isNotEmpty);
+      expect(animated.every((w) => w.duration == Duration.zero), isTrue);
     });
   });
 
   group('Learning as a parent (§3.3 fix 3)', () {
-    testWidgets('a 403 on the timetable read walls Learning', (
-      tester,
-    ) async {
+    testWidgets('a 403 on the timetable read walls Learning', (tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -335,10 +450,7 @@ void main() {
       await tester.pumpAndSettle();
       router.go('/learning');
       await tester.pumpAndSettle();
-      expect(
-        find.text('Timetable is not available for your role'),
-        findsOneWidget,
-      );
+      expect(find.text('Timetable coming soon'), findsOneWidget);
       expect(find.text('08:00–08:45'), findsNothing);
     });
 
@@ -371,10 +483,7 @@ void main() {
       await tester.pumpAndSettle();
       router.go('/learning');
       await tester.pumpAndSettle();
-      expect(
-        find.text('Timetable is not available for your role'),
-        findsNothing,
-      );
+      expect(find.text('Timetable coming soon'), findsNothing);
       expect(find.text('08:00–08:45'), findsWidgets);
     });
   });

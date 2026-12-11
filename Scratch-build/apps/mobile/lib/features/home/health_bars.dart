@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
+import '../../core/ui/motion.dart';
 import '../../theme/theme_mode.dart';
 
 /// Which health bar this is. The fill colour comes from the
-/// token subject hues (CHANGES.md §2.1): one hue per bar, never a
-/// hard-coded colour.
+/// status tokens by threshold (phoneUI §2.4), never a hard-coded
+/// colour.
 enum HealthKind { attendance, homework, results, fees }
 
-/// One vertical health bar on a child card: a label, a vertical
-/// fill, and a value. [percent] is null when the read has no
-/// data yet; the bar renders empty with "Not yet" instead of
-/// hiding. [destination] is null when the bar has nowhere to go
-/// (homework has no screen yet), and then the bar is not tappable.
+/// One health metric on a child card. [percent] is null when the
+/// read has no data yet; such a metric is not drawn at all (see
+/// [HealthBars]). [destination] is null when the metric has
+/// nowhere to go, and then it is not tappable. [overdue] marks a
+/// fee that must be paid now (only read by the fees chip).
 class HealthBarData {
   const HealthBarData({
     required this.kind,
@@ -21,6 +22,8 @@ class HealthBarData {
     required this.valueText,
     this.destination,
     this.keyName,
+    this.overdue = false,
+    this.paid = false,
   });
 
   final HealthKind kind;
@@ -29,49 +32,67 @@ class HealthBarData {
   final String valueText;
   final String? destination;
   final String? keyName;
+  final bool overdue;
+  final bool paid;
 }
 
-/// The four vertical health bars of a child card (CHANGES.md
-/// §3.2, ref 1 supply bars): Attendance · Homework · Results ·
-/// Fees, each filled to its % in its subject colour, label under
-/// it, and the "Estimated for this term" caption below the row.
-/// A tappable bar fires [onNavigate] with its destination; a bar
-/// with no destination is inert but still renders.
+/// The health metrics of a child card (phoneUI §1 Parent Home, ref 8).
+///
+/// Each metric with data is a caption row (label left, value right in
+/// tabular figures) over a 6pt pill bar: track `surface.chip`, fill
+/// from a status token (success at 75% and up, warning at 50% and up,
+/// danger below; an overdue fee is always danger and a fully paid fee
+/// always success). Metrics with no data are not drawn. When no metric
+/// has data, the block is replaced by one calm line ([emptyMessage]).
+/// A tappable metric fires [onNavigate] with its destination and is at
+/// least a minimum touch target tall.
 class HealthBars extends StatelessWidget {
   const HealthBars({
     super.key,
     required this.bars,
     required this.onNavigate,
     this.caption = 'Estimated for this term',
+    this.emptyMessage = 'Updates appear after the first week of term.',
   });
 
   final List<HealthBarData> bars;
   final ValueChanged<String> onNavigate;
   final String? caption;
+  final String emptyMessage;
 
-  Color _fillFor(SchoolColors colors, HealthKind kind) {
-    return switch (kind) {
-      HealthKind.attendance => colors.subjectsMaths,
-      HealthKind.homework => colors.subjectsEnglish,
-      HealthKind.results => colors.subjectsScience,
-      HealthKind.fees => colors.subjectsPe,
-    };
+  /// Bar height (phoneUI §2.4).
+  static const double barHeight = 6;
+
+  Color _fillFor(SchoolColors colors, HealthBarData bar) {
+    if (bar.overdue) return colors.statusDanger;
+    if (bar.paid) return colors.statusSuccess;
+    final percent = bar.percent ?? 0;
+    if (percent >= 75) return colors.statusSuccess;
+    if (percent >= 50) return colors.statusWarning;
+    return colors.statusDanger;
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
+    final drawn = [
+      for (final bar in bars)
+        if (bar.percent != null) bar,
+    ];
+    if (drawn.isEmpty) {
+      return Text(
+        emptyMessage,
+        style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
+      );
+    }
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (final bar in bars)
-              Expanded(child: _bar(context, colors, bar)),
-          ],
-        ),
+        for (var i = 0; i < drawn.length; i++) ...[
+          if (i > 0) SizedBox(height: SchoolSpacing.sm),
+          _bar(context, colors, drawn[i]),
+        ],
         if (caption != null) ...[
           SizedBox(height: SchoolSpacing.sm),
           Text(
@@ -86,41 +107,59 @@ class HealthBars extends StatelessWidget {
   }
 
   Widget _bar(BuildContext context, SchoolColors colors, HealthBarData bar) {
-    final hasData = bar.percent != null;
     final fill = (bar.percent ?? 0).clamp(0, 100).toDouble() / 100;
-    final column = Column(
+    final valueColor = bar.overdue
+        ? colors.statusDanger
+        : colors.textTextPrimary;
+    final body = Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          bar.valueText,
-          style: SchoolType.body.copyWith(
-            color: hasData
-                ? colors.textTextPrimary
-                : colors.textTextMuted,
-            fontWeight: FontWeight.w600,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                bar.label,
+                style: SchoolType.caption.copyWith(
+                  color: colors.textTextSecondary,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            SizedBox(width: SchoolSpacing.sm),
+            // Tight so the value hugs the right edge (phoneUI §2.4).
+            Flexible(
+              fit: FlexFit.tight,
+              child: Text(
+                bar.valueText,
+                textAlign: TextAlign.end,
+                style: SchoolType.caption.copyWith(
+                  color: valueColor,
+                  fontWeight: FontWeight.w600,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ),
-        SizedBox(height: SchoolSpacing.sm),
+        SizedBox(height: SchoolSpacing.xs),
         SizedBox(
-          width: SchoolSpacing.sm,
-          height: SchoolSpacing.xxxl + SchoolSpacing.lg,
+          height: barHeight,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: colors.surfaceChip,
               borderRadius: BorderRadius.circular(SchoolRadius.pill),
             ),
             child: Align(
-              alignment: Alignment.bottomCenter,
+              alignment: AlignmentDirectional.centerStart,
               child: FractionallySizedBox(
-                widthFactor: 1.0,
-                heightFactor: fill,
+                widthFactor: fill,
+                heightFactor: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: hasData
-                        ? _fillFor(colors, bar.kind)
-                        : colors.surfaceChip,
+                    color: _fillFor(colors, bar),
                     borderRadius: BorderRadius.circular(SchoolRadius.pill),
                   ),
                 ),
@@ -128,32 +167,24 @@ class HealthBars extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(height: SchoolSpacing.sm),
-        Text(
-          bar.label,
-          style: SchoolType.caption.copyWith(
-            color: colors.textTextSecondary,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
       ],
     );
+    final label = '${bar.label}: ${bar.valueText}';
     final destination = bar.destination;
     if (destination == null) {
       return Semantics(
-        label: '${bar.label}: ${bar.valueText}',
-        child: column,
+        label: label,
+        excludeSemantics: true,
+        child: body,
       );
     }
-    return Semantics(
-      label: '${bar.label}: ${bar.valueText}',
-      button: true,
-      child: InkWell(
-        key: bar.keyName == null ? null : ValueKey(bar.keyName!),
-        onTap: () => onNavigate(destination),
-        borderRadius: BorderRadius.circular(SchoolRadius.card),
-        child: column,
+    return Pressable(
+      key: bar.keyName == null ? null : ValueKey(bar.keyName!),
+      onTap: () => onNavigate(destination),
+      semanticsLabel: label,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: schoolMinTarget(context)),
+        child: Center(child: ExcludeSemantics(child: body)),
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:school_platform/core/auth/auth_state.dart';
@@ -17,6 +18,8 @@ import 'package:school_platform/features/staff/attendance_marking_page.dart';
 
 import 'app_router_test.dart';
 import 'test_client.dart';
+import 'package:school_platform/theme/app_theme.dart';
+import 'package:school_platform/theme/theme_mode.dart';
 
 /// A router whose timetable endpoint answers 403 `identity.forbidden`,
 /// the way the server answered a parent before the gate-10 fix.
@@ -24,10 +27,7 @@ import 'test_client.dart';
 /// parent read the timetable.
 Future<GoRouter> routerWithTimetableForbidden() async {
   final built = buildAuth(['parent']);
-  await built.auth.login(
-    identifier: 'riya@example.school',
-    password: 'secret',
-  );
+  await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final handlers = pageHandlers();
   handlers['/api/v1/timetable'] = (_) => jsonResponse(
@@ -54,9 +54,7 @@ void main() {
 
       expect(find.byType(FloatingPillNav), findsOneWidget);
       expect(find.byType(NavigationBar), findsNothing);
-      final pill = tester.widget<FloatingPillNav>(
-        find.byType(FloatingPillNav),
-      );
+      final pill = tester.widget<FloatingPillNav>(find.byType(FloatingPillNav));
       expect(pill.items.length, 4);
       expect(pill.items.map((i) => i.label).toList(), [
         'Home',
@@ -74,10 +72,7 @@ void main() {
       for (final label in ['Home', 'Learning', 'Pay', 'Messages']) {
         expect(find.bySemanticsLabel(label), findsOneWidget);
       }
-      expect(
-        pill.items.map((i) => i.label),
-        isNot(contains('Me')),
-      );
+      expect(pill.items.map((i) => i.label), isNot(contains('Me')));
     });
 
     testWidgets('tapping the pill switches tabs', (tester) async {
@@ -115,14 +110,17 @@ void main() {
       expect(find.byType(FloatingPillNav), findsNothing);
     });
 
-    testWidgets('the bell opens the Alerts inbox as a sheet', (
-      tester,
-    ) async {
+    testWidgets('the bell opens the Alerts inbox as a sheet', (tester) async {
       final router = await routerFor(['parent']);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.bySemanticsLabel('Alerts'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AppBar),
+          matching: find.bySemanticsLabel('Alerts'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(InboxPage), findsOneWidget);
       expect(find.text('Alerts'), findsOneWidget);
@@ -137,6 +135,7 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Quick actions'));
       await tester.pumpAndSettle();
       expect(find.text('Quick actions'), findsOneWidget);
+      expect(find.text('Link a child'), findsOneWidget);
       expect(find.text('Apply leave'), findsOneWidget);
       expect(find.text('Upload document'), findsOneWidget);
       expect(find.text('Pay fee'), findsOneWidget);
@@ -167,10 +166,7 @@ void main() {
       await tester.tap(find.text('Apply leave'));
       await tester.pumpAndSettle();
       expect(find.byType(LeavePage), findsOneWidget);
-      expect(
-        find.textContaining('Pick your child, the dates'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Pick your child, the dates'), findsOneWidget);
       // A push over the shell does not move currentLocation (the
       // helper reads the shell branch URI), so assert on the
       // match list: /leave/apply is on top of /home.
@@ -245,10 +241,7 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Learning'));
         await tester.pumpAndSettle();
         expect(find.byType(TimetablePage), findsOneWidget);
-        expect(
-          find.text('Timetable is not available for your role'),
-          findsNothing,
-        );
+        expect(find.text('Timetable coming soon'), findsNothing);
         expect(find.text('08:00–08:45'), findsOneWidget);
       },
     );
@@ -263,11 +256,101 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Learning'));
         await tester.pumpAndSettle();
         expect(find.byType(TimetablePage), findsOneWidget);
-        expect(
-          find.text('Timetable is not available for your role'),
-          findsOneWidget,
-        );
+        expect(find.text('Timetable coming soon'), findsOneWidget);
       },
     );
+  });
+
+  group('floating pill nav (phoneUI §2.5)', () {
+    Widget navApp(int active, {bool highContrast = false}) {
+      return MaterialApp(
+        theme: schoolThemeDataFor(
+          highContrast
+              ? SchoolThemeMode.highContrast
+              : SchoolThemeMode.lavender,
+        ),
+        home: Scaffold(
+          body: Center(
+            child: FloatingPillNav(
+              items: const [
+                FloatingPillNavItem(icon: Icons.home_outlined, label: 'Home'),
+                FloatingPillNavItem(
+                  icon: Icons.school_outlined,
+                  label: 'Learning',
+                ),
+                FloatingPillNavItem(
+                  icon: Icons.payment_outlined,
+                  label: 'Pay',
+                  badgeCount: 2,
+                ),
+              ],
+              activeIndex: active,
+              onTap: (_) {},
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('items are icon-only, even the selected one', (tester) async {
+      await tester.pumpWidget(navApp(1));
+      await tester.pumpAndSettle();
+      expect(find.text('Learning'), findsNothing);
+      expect(find.text('Home'), findsNothing);
+      expect(find.text('Pay'), findsNothing);
+    });
+
+    testWidgets('every item is at least 44pt and carries selected semantics', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(navApp(1));
+      await tester.pumpAndSettle();
+      for (final label in ['Home', 'Learning', 'Pay, 2 new']) {
+        final finder = find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == label,
+        );
+        expect(
+          tester.getSize(finder).height,
+          greaterThanOrEqualTo(SchoolTouch.minTarget),
+        );
+      }
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Learning'))
+            .hasFlag(SemanticsFlag.isSelected),
+        isTrue,
+      );
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Home'))
+            .hasFlag(SemanticsFlag.isSelected),
+        isFalse,
+      );
+      handle.dispose();
+    });
+
+    testWidgets('a badge count is announced in semantics only', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(navApp(0));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel('Pay, 2 new'), findsOneWidget);
+      expect(find.text('2'), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('high contrast renders a solid pill', (tester) async {
+      await tester.pumpWidget(navApp(0, highContrast: true));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    testWidgets('the glass pill blurs its backdrop in lavender', (
+      tester,
+    ) async {
+      await tester.pumpWidget(navApp(0));
+      await tester.pumpAndSettle();
+      expect(find.byType(BackdropFilter), findsOneWidget);
+    });
   });
 }

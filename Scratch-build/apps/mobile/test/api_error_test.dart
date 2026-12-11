@@ -4,13 +4,17 @@ import 'package:school_platform/core/errors/api_error.dart';
 void main() {
   group('ApiError.tryParse', () {
     test('parses the standard error envelope', () {
-      final error = ApiError.tryParse({
-        'error': {
-          'code': 'identity.invalid_credentials',
-          'module': 'identity',
-          'message': 'Identifier or password is incorrect.',
+      final error = ApiError.tryParse(
+        {
+          'error': {
+            'code': 'identity.invalid_credentials',
+            'module': 'identity',
+            'message': 'Identifier or password is incorrect.',
+          },
         },
-      }, statusCode: 401, correlationId: 'corr-1');
+        statusCode: 401,
+        correlationId: 'corr-1',
+      );
 
       expect(error, isNotNull);
       expect(error!.code, 'identity.invalid_credentials');
@@ -25,7 +29,12 @@ void main() {
     test('returns null for a body that is not an envelope', () {
       expect(ApiError.tryParse({'ok': true}), isNull);
       expect(ApiError.tryParse({'error': 'plain string'}), isNull);
-      expect(ApiError.tryParse({'error': {'code': 'x'}}), isNull);
+      expect(
+        ApiError.tryParse({
+          'error': {'code': 'x'},
+        }),
+        isNull,
+      );
       expect(ApiError.tryParse(null), isNull);
       expect(ApiError.tryParse('not json'), isNull);
     });
@@ -38,8 +47,16 @@ void main() {
           'message': 'Request failed validation.',
           'details': {
             'field_errors': [
-              {'field': 'identifier', 'code': 'required', 'message': 'Required.'},
-              {'field': 'password', 'code': 'too_short', 'message': 'Too short.'},
+              {
+                'field': 'identifier',
+                'code': 'required',
+                'message': 'Required.',
+              },
+              {
+                'field': 'password',
+                'code': 'too_short',
+                'message': 'Too short.',
+              },
               {'field': 'broken'},
             ],
           },

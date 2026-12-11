@@ -1,3 +1,4 @@
+import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
@@ -5,6 +6,9 @@ import 'package:uuid/uuid.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/object_card.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
 import 'finance_repository.dart';
@@ -181,39 +185,30 @@ class _PayPageState extends State<PayPage> {
                   : _payment != null
                       ? _success(context)
                       : ListView(
-                          padding: const EdgeInsets.all(16),
+                          padding: EdgeInsets.all(SchoolSpacing.lg),
                           children: [
-                            Card(
-                              child: Padding(
-                                padding: const EdgeInsets.all(16),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Invoice ${invoice.invoiceNumber}',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.titleMedium,
-                                    ),
-                                    const SizedBox(height: 8),
-                                    DetailRow(
-                                      label: 'Outstanding',
-                                      value: invoice.outstanding.display,
-                                    ),
-                                    DetailRow(
-                                      label: 'Total',
-                                      value: invoice.total.display,
-                                    ),
-                                    DetailRow(
-                                      label: 'Due date',
-                                      value: invoice.dueDate,
-                                    ),
-                                  ],
-                                ),
+                            ObjectCard(
+                              title: 'Invoice ${invoice.invoiceNumber}',
+                              status: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  DetailRow(
+                                    label: 'Outstanding',
+                                    value: invoice.outstanding.display,
+                                  ),
+                                  DetailRow(
+                                    label: 'Total',
+                                    value: invoice.total.display,
+                                  ),
+                                  DetailRow(
+                                    label: 'Due date',
+                                    value: formatIsoDate(invoice.dueDate),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            SizedBox(height: SchoolSpacing.lg),
                             if (!invoice.isPayable)
                               Text(
                                 'This invoice is ${invoice.status} and cannot take a payment.',
@@ -233,7 +228,7 @@ class _PayPageState extends State<PayPage> {
                                   decimal: true,
                                 ),
                               ),
-                              const SizedBox(height: 12),
+                              SizedBox(height: SchoolSpacing.md),
                               DropdownButtonFormField<String>(
                                 initialValue: _method,
                                 decoration: const InputDecoration(
@@ -254,7 +249,7 @@ class _PayPageState extends State<PayPage> {
                                 },
                               ),
                               if (_method == 'gateway') ...[
-                                const SizedBox(height: 12),
+                                SizedBox(height: SchoolSpacing.md),
                                 TextField(
                                   controller: _referenceController,
                                   decoration: const InputDecoration(
@@ -267,24 +262,27 @@ class _PayPageState extends State<PayPage> {
                                 ),
                               ],
                               if (_paymentError != null) ...[
-                                const SizedBox(height: 12),
+                                SizedBox(height: SchoolSpacing.md),
                                 Text(
                                   _paymentError!,
-                                  style: TextStyle(
-                                    color: Theme.of(
+                                  style: SchoolType.body.copyWith(
+                                    color: schoolColorsOf(
                                       context,
-                                    ).colorScheme.error,
+                                    ).statusDanger,
                                   ),
                                 ),
                               ],
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
+                              SizedBox(height: SchoolSpacing.lg),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: Size.fromHeight(
+                                    SchoolSpacing.xxxl + SchoolSpacing.xs,
+                                  ),
+                                  shape: const StadiumBorder(),
+                                ),
                                 onPressed:
                                     _submitting ? null : _pay,
-                                icon: const Icon(
-                                  Icons.payments_outlined,
-                                ),
-                                label: Text(
+                                child: Text(
                                   _submitting
                                       ? 'Recording payment…'
                                       : 'Pay ${invoice.outstanding.display}',
@@ -299,41 +297,34 @@ class _PayPageState extends State<PayPage> {
   Widget _success(BuildContext context) {
     final payment = _payment!;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(SchoolSpacing.lg),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Payment recorded',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-                const SizedBox(height: 8),
-                DetailRow(
-                  label: 'Amount',
-                  value: payment.amount.display,
-                ),
-                DetailRow(label: 'Method', value: payment.method),
-                if (payment.receiptId != null)
-                  DetailRow(
-                    label: 'Receipt',
-                    value: payment.receiptId!,
-                  ),
-              ],
-            ),
+        ObjectCard(
+          title: 'Payment recorded',
+          status: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              DetailRow(label: 'Amount', value: payment.amount.display),
+              DetailRow(label: 'Method', value: payment.method),
+              if (payment.receiptId != null)
+                DetailRow(label: 'Receipt', value: payment.receiptId!),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: SchoolSpacing.lg),
         FilledButton(
+          style: FilledButton.styleFrom(
+            minimumSize: Size.fromHeight(
+              SchoolSpacing.xxxl + SchoolSpacing.xs,
+            ),
+            shape: const StadiumBorder(),
+          ),
           onPressed: () => context.go(
             '/fees/invoices/${widget.invoiceId}/receipt',
           ),
           child: const Text('View receipt'),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: SchoolSpacing.sm),
         TextButton(
           onPressed: () => context.go('/fees'),
           child: const Text('Back to fees'),

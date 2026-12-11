@@ -166,9 +166,7 @@ void main() {
     test('no open invoices is a zero balance, not an error', () {
       final balance = OutstandingBalance.fromInvoices(
         studentId: 'student-1',
-        invoices: [
-          _invoice(status: 'paid', paid: 1000000, outstanding: 0),
-        ],
+        invoices: [_invoice(status: 'paid', paid: 1000000, outstanding: 0)],
         now: DateTime.utc(2026, 12, 9),
       );
       expect(balance.totalOutstanding.minorUnits, 0);
@@ -179,8 +177,9 @@ void main() {
   });
 
   group('FeesPage balance (§3.3 fix 4)', () {
-    testWidgets('the balance comes from the invoices, never the ledger',
-        (tester) async {
+    testWidgets('the balance comes from the invoices, never the ledger', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(pageOf([studentJson()]), 200),
         jsonResponse(
@@ -206,9 +205,7 @@ void main() {
         jsonResponse(pageOf([]), 200),
         jsonResponse(pageOf([]), 200),
       ]);
-      await tester.pumpWidget(
-        _wrap(FeesPage(apiClient: apiWithFake(fake))),
-      );
+      await tester.pumpWidget(_wrap(FeesPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(
         fake.requests.any(
@@ -221,7 +218,7 @@ void main() {
       expect(find.text('₹8,000'), findsOneWidget);
       expect(find.text('Overdue'), findsWidgets);
       expect(
-        find.text('2 open invoices · oldest due 15 Jun'),
+        find.text('2 open invoices · oldest due 15 Jun 2026'),
         findsOneWidget,
       );
       expect(find.text('Balance is not available'), findsNothing);
@@ -231,8 +228,9 @@ void main() {
   });
 
   group('Pay flow: feed card to preview sheet to Pay (§3.2)', () {
-    testWidgets('the sheet rows lead to a prefilled pay screen',
-        (tester) async {
+    testWidgets('the sheet rows lead to a prefilled pay screen', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -240,10 +238,8 @@ void main() {
       final handlers = <String, http.Response Function(Uri)>{
         '/api/v1/finance/invoices/inv-1': (_) =>
             jsonResponse(invoiceJson(), 200),
-        '/api/v1/students': (_) =>
-            jsonResponse(pageOf([studentJson()]), 200),
-        '/api/v1/finance/fee-plans': (_) =>
-            jsonResponse(pageOf([]), 200),
+        '/api/v1/students': (_) => jsonResponse(pageOf([studentJson()]), 200),
+        '/api/v1/finance/fee-plans': (_) => jsonResponse(pageOf([]), 200),
       };
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
@@ -279,8 +275,9 @@ void main() {
       expect(find.text('cash'), findsOneWidget);
     });
 
-    testWidgets('the instalment stepper splits the prefilled amount',
-        (tester) async {
+    testWidgets('the instalment stepper splits the prefilled amount', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -288,12 +285,9 @@ void main() {
       final handlers = <String, http.Response Function(Uri)>{
         '/api/v1/finance/invoices/inv-1': (_) =>
             jsonResponse(_invoiceWithPlanJson(), 200),
-        '/api/v1/students': (_) =>
-            jsonResponse(pageOf([studentJson()]), 200),
-        '/api/v1/finance/fee-plans': (_) => jsonResponse(
-          pageOf([feePlanJson()]),
-          200,
-        ),
+        '/api/v1/students': (_) => jsonResponse(pageOf([studentJson()]), 200),
+        '/api/v1/finance/fee-plans': (_) =>
+            jsonResponse(pageOf([feePlanJson()]), 200),
       };
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
@@ -306,9 +300,12 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Pay ₹6,000'), findsOneWidget);
+      expect(find.bySemanticsLabel('Drag handle'), findsOneWidget);
+      expect(find.text('₹6,000'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.add));
       await tester.pump();
       expect(find.text('Pay ₹3,000'), findsOneWidget);
+      expect(find.text('₹3,000'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.add));
       await tester.pump();
       expect(find.text('Pay ₹4,500'), findsOneWidget);
@@ -319,20 +316,15 @@ void main() {
   });
 
   group('Upload document (§3.2)', () {
-    testWidgets('capture review: add, rotate, crop, delete', (
-      tester,
-    ) async {
+    testWidgets('capture review: add, rotate, crop, delete', (tester) async {
       await tester.pumpWidget(_wrap(const UploadDocumentPage()));
       await tester.pumpAndSettle();
       expect(find.text('No pages yet'), findsOneWidget);
-      expect(find.text('Submit'), findsOneWidget);
-      expect(find.text('Share'), findsOneWidget);
-      expect(find.text('Save PDF'), findsOneWidget);
-      expect(find.text('Send to teacher'), findsOneWidget);
-      expect(
-        find.textContaining('no document endpoint'),
-        findsOneWidget,
-      );
+      expect(find.text('Crop'), findsOneWidget);
+      expect(find.text('Retake'), findsOneWidget);
+      expect(find.text('Rename'), findsOneWidget);
+      expect(find.text('Upload'), findsOneWidget);
+      expect(find.textContaining('no document endpoint'), findsOneWidget);
 
       await tester.tap(find.text('+ Add page'));
       await tester.pumpAndSettle();
@@ -348,10 +340,7 @@ void main() {
 
       await tester.tap(find.text('Crop'));
       await tester.pump();
-      expect(
-        find.byKey(const ValueKey('crop-frame')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('crop-frame')), findsOneWidget);
       await tester.tap(find.text('Crop'));
       await tester.pump();
       expect(find.byKey(const ValueKey('crop-frame')), findsNothing);

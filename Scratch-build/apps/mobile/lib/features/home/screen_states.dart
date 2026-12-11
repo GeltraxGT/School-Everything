@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import '../../core/components/components.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/ui/illustrations.dart';
+import '../../core/ui/object_card.dart';
+import '../../theme/app_theme.dart';
 
 /// Shared loading / error / empty states for the wired feature
-/// pages (brief section 7). Loading is a skeleton, never a bare
-/// spinner. Errors name the failure, show the correlation ID for
+/// pages (brief section 7). Loading is a [Shimmer] skeleton shaped
+/// like an object card, never a bare spinner. Errors name the failure, show the correlation ID for
 /// support, and offer a retry. A 403 is a permission state, never
 /// a generic error and never an empty list.
 class ScreenStates {
@@ -14,11 +16,12 @@ class ScreenStates {
 
   static Widget loading({int rows = 4}) {
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(SchoolSpacing.lg),
+      physics: const NeverScrollableScrollPhysics(),
       children: [
         for (var i = 0; i < rows; i++) ...[
-          const Skeleton(height: 72),
-          const SizedBox(height: 12),
+          const ObjectCardSkeleton(),
+          SizedBox(height: SchoolSpacing.md),
         ],
       ],
     );

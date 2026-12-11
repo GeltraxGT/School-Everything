@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/illustrations.dart';
+import '../../core/ui/ui.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
+
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
@@ -75,29 +80,50 @@ class _TimetablePageState extends State<TimetablePage> {
   Widget build(BuildContext context) {
     if (_loading) return ScreenStates.loading();
     if (_error != null) {
+      if (_error!.isForbidden || _error!.statusCode == 403) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PageLargeTitle('Timetable'),
+            Expanded(
+              child: ScreenStates.empty(
+                title: 'Timetable coming soon',
+                body: "Your school hasn't shared timetables with parents yet.",
+                illustration: SchoolIllustrations.image(
+                  SchoolIllustrations.timetable,
+                  semanticsLabel: 'Timetable illustration',
+                ),
+              ),
+            ),
+          ],
+        );
+      }
       return ScreenStates.error(
         _error!,
-        title: _error!.isForbidden
-            ? 'Timetable is not available for your role'
-            : 'Could not load timetable',
+        title: 'Could not load timetable',
         onRetry: _load,
       );
     }
     final days = _slots.map((s) => s.dayOfWeek).toSet().toList()..sort();
-    final shown = _slots
-        .where((s) => s.dayOfWeek == _dayFilter)
-        .toList(growable: false)
-      ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final shown =
+        _slots.where((s) => s.dayOfWeek == _dayFilter).toList(growable: false)
+          ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
+    final todayLabel = _dayFilter == DateTime.now().weekday
+        ? "Today's timetable"
+        : '${TimetableSlot.dayNames[_dayFilter]} timetable';
     return Column(
       children: [
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          padding: EdgeInsets.symmetric(
+            horizontal: SchoolSpacing.lg,
+            vertical: SchoolSpacing.sm,
+          ),
           child: Row(
             children: [
               for (final day in [1, 2, 3, 4, 5, 6, 7])
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
+                  padding: EdgeInsets.only(right: SchoolSpacing.sm),
                   child: ChoiceChip(
                     label: Text(TimetableSlot.dayNames[day]!.substring(0, 3)),
                     selected: _dayFilter == day,
@@ -114,43 +140,54 @@ class _TimetablePageState extends State<TimetablePage> {
                   body: 'No slots are scheduled for this institution yet.',
                 )
               : shown.isEmpty
-                  ? ScreenStates.empty(
-                      title:
-                          'Nothing on ${TimetableSlot.dayNames[_dayFilter]}',
-                      body: days.isEmpty
-                          ? 'No slots are scheduled.'
-                          : 'Try another day.',
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: shown.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final slot = shown[index];
-                          return Card(
-                            child: ListTile(
-                              title: Text(
-                                '${slot.startsAt}–${slot.endsAt}',
-                              ),
-                              subtitle: Text(
-                                [
-                                  if (slot.room != null) slot.room!,
-                                  slot.status,
-                                ].join(' · '),
-                              ),
-                              trailing: slot.status == 'cancelled'
-                                  ? const Icon(Icons.cancel_outlined)
-                                  : slot.status == 'substituted'
-                                      ? const Icon(Icons.swap_horiz_outlined)
-                                      : null,
-                            ),
-                          );
-                        },
+              ? ScreenStates.empty(
+                  title: 'Nothing on ${TimetableSlot.dayNames[_dayFilter]}',
+                  body: days.isEmpty
+                      ? 'No slots are scheduled.'
+                      : 'Try another day.',
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView(
+                    padding: EdgeInsets.all(SchoolSpacing.lg),
+                    children: [
+                      // Honest hero: the count comes from the loaded
+                      // slots, not from a promotion.
+                      HeroPromoCard(
+                        eyebrow: 'This week',
+                        headline: '${_slots.length} periods scheduled',
+                        trailingImage: SchoolIllustrations.image(
+                          SchoolIllustrations.timetable,
+                          semanticsLabel: 'Timetable illustration',
+                        ),
                       ),
-                    ),
+                      SizedBox(height: SchoolSpacing.xl),
+                      Padding(
+                        padding: EdgeInsets.only(bottom: SchoolSpacing.sm),
+                        child: Text(
+                          todayLabel.toUpperCase(),
+                          style: SchoolType.label.copyWith(
+                            color: schoolColorsOf(context).textTextSecondary,
+                          ),
+                        ),
+                      ),
+                      for (var i = 0; i < shown.length; i++) ...[
+                        if (i > 0) SizedBox(height: SchoolSpacing.md),
+                        FeedCard(
+                          title: '${shown[i].startsAt}–${shown[i].endsAt}',
+                          subtitle: [
+                            if (shown[i].room != null) shown[i].room!,
+                            shown[i].status,
+                          ].join(' · '),
+                          trailingImage: SchoolIllustrations.image(
+                            SchoolIllustrations.timetable,
+                            semanticsLabel: 'Timetable',
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
         ),
       ],
     );

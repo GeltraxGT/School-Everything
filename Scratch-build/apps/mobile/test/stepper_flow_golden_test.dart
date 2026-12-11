@@ -57,42 +57,42 @@ void main() {
           baseUrl: Uri.parse('http://localhost:8080'),
           httpClient: LenientFakeClient({
             '/api/v1/academics/structures': (_) => jsonResponse(
-                  pageOf([
-                    {
-                      'id': 'struct-g8',
-                      'name': 'Grade 8',
-                      'kind': 'grade',
-                      'code': 'G8',
-                      'academic_year_id': 'year-1',
-                    },
-                  ]),
-                  200,
-                ),
+              pageOf([
+                {
+                  'id': 'struct-g8',
+                  'name': 'Grade 8',
+                  'kind': 'grade',
+                  'code': 'G8',
+                  'academic_year_id': 'year-1',
+                },
+              ]),
+              200,
+            ),
             '/api/v1/institution/academic-years': (_) => jsonResponse(
-                  pageOf([
-                    {
-                      'id': 'year-1',
-                      'name': '2026-27',
-                      'starts_on': '2026-04-01',
-                      'ends_on': '2027-03-31',
-                      'status': 'active',
-                    },
-                  ]),
-                  200,
-                ),
+              pageOf([
+                {
+                  'id': 'year-1',
+                  'name': '2026-27',
+                  'starts_on': '2026-04-01',
+                  'ends_on': '2027-03-31',
+                  'status': 'active',
+                },
+              ]),
+              200,
+            ),
             '/api/v1/students': (_) => jsonResponse(
-                  pageOf([
-                    {
-                      'id': 'child-1',
-                      'first_name': 'Riya',
-                      'last_name': 'Singh',
-                      'enrollment_status': 'active',
-                      'structure_id': 'struct-g8',
-                      'academic_year_id': 'year-1',
-                    },
-                  ]),
-                  200,
-                ),
+              pageOf([
+                {
+                  'id': 'child-1',
+                  'first_name': 'Riya',
+                  'last_name': 'Singh',
+                  'enrollment_status': 'active',
+                  'structure_id': 'struct-g8',
+                  'academic_year_id': 'year-1',
+                },
+              ]),
+              200,
+            ),
           }),
           maxAttempts: 1,
         );

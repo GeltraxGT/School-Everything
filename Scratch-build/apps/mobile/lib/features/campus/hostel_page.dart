@@ -1,3 +1,4 @@
+import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_error.dart';
@@ -254,6 +255,7 @@ class _HostelPageState extends State<HostelPage>
         TabBar(
           controller: _tabs,
           isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: [for (final s in _sections) Tab(text: s)],
         ),
         Expanded(
@@ -982,7 +984,7 @@ class _HostelPageState extends State<HostelPage>
               children: [
                 Expanded(
                   child: Text(
-                    '${menu.meal[0].toUpperCase()}${menu.meal.substring(1)} — ${menu.menuDate}',
+                    '${menu.meal[0].toUpperCase()}${menu.meal.substring(1)} — ${formatIsoDate(menu.menuDate)}',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'motion.dart';
 
 /// One step in a [VerticalStepper]. [state] is the step's own
 /// state; the stepper never infers it from position alone.
@@ -20,31 +21,34 @@ class VerticalStep {
   final VerticalStepState state;
 }
 
-/// Guided vertical stepper (CHANGES.md §2.2, §3.2, ref 2).
+/// Guided vertical stepper (phoneUI §2.6, ref 9).
 ///
-/// Numbered circles joined by a connector line in
-/// [SchoolColors.surfaceDivider]. The active step is an accent
-/// circle ([SchoolColors.brandPrimary] with a
-/// [SchoolColors.brandOnPrimary] number) with its sub-status in
-/// [SchoolColors.textTextSecondary]; a complete step shows a check
-/// in the token success colour; upcoming steps are muted circles.
-/// The caller owns progression: a step becomes active only when
-/// the caller marks it so, and the Continue button stays disabled
-/// until the active step completes.
+/// 28pt circles joined by a 2pt connector. A complete step is a
+/// filled [SchoolColors.brandPrimary] circle with a check; the
+/// active step is a 2pt primary ring with its number in primary
+/// (and `Semantics(selected: true)`); an upcoming step is a 1pt
+/// [SchoolColors.surfaceBorder] ring with a muted number. The
+/// connector below a complete step is primary and below any other
+/// step is [SchoolColors.surfaceDivider]; the primary fill grows
+/// top to bottom over 250ms and the active ring scales 0.8 to 1
+/// over 150ms, both through [motionDur] so reduced motion is
+/// instant. The caller owns progression.
 ///
 /// States: default (complete, active, upcoming steps as above);
 /// pressed/hover (steps are not tappable; only the caller's
-/// Continue button presses); focused (steps are not focusable);
-/// disabled (a step marked [VerticalStepState.upcoming] with no
-/// title renders muted; the whole stepper has no disabled variant
-/// of its own); loading (not applicable; a step in progress is the
-/// active state); empty (an empty [steps] list renders nothing);
-/// error (a failed step is reported by the caller as the active
-/// step's subtitle in [SchoolColors.statusDanger]).
+/// Continue pill presses); focused (steps are not focusable);
+/// disabled (the stepper has no disabled variant); loading (not
+/// applicable; a step in progress is the active state); empty (an
+/// empty [steps] list renders nothing); error (a failed step is
+/// reported by the caller as the active step's subtitle in
+/// [SchoolColors.statusDanger]).
 class VerticalStepper extends StatelessWidget {
   const VerticalStepper({super.key, required this.steps});
 
   final List<VerticalStep> steps;
+
+  /// Circle diameter (phoneUI §2.6).
+  static const double circleSize = 28;
 
   @override
   Widget build(BuildContext context) {
@@ -54,58 +58,101 @@ class VerticalStepper extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         for (var i = 0; i < steps.length; i++)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Column(
-                children: [
-                  _StepCircle(step: steps[i], index: i),
-                  if (i < steps.length - 1)
-                    Container(
-                      width: SchoolSpacing.xs / 2,
-                      height: SchoolSpacing.xl,
-                      color: colors.surfaceDivider,
+          Semantics(
+            container: true,
+            selected: steps[i].state == VerticalStepState.active,
+            child: Stack(
+              children: [
+                if (i < steps.length - 1)
+                  Positioned(
+                    left: (circleSize - SchoolSpacing.xs / 2) / 2,
+                    top: circleSize,
+                    bottom: 0,
+                    width: SchoolSpacing.xs / 2,
+                    child: _Connector(
+                      filled: steps[i].state == VerticalStepState.complete,
                     ),
-                ],
-              ),
-              SizedBox(width: SchoolSpacing.md),
-              Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(top: SchoolSpacing.sm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        steps[i].title,
-                        style: SchoolType.body.copyWith(
-                          color: steps[i].state ==
-                                  VerticalStepState.upcoming
-                              ? colors.textTextMuted
-                              : colors.textTextPrimary,
-                          fontWeight: steps[i].state ==
-                                  VerticalStepState.active
-                              ? FontWeight.w600
-                              : FontWeight.w400,
+                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: circleSize,
+                      child: _StepCircle(step: steps[i], index: i),
+                    ),
+                    SizedBox(width: SchoolSpacing.md),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(top: SchoolSpacing.xs),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              steps[i].title,
+                              style: SchoolType.body.copyWith(
+                                color:
+                                    steps[i].state == VerticalStepState.upcoming
+                                    ? colors.textTextMuted
+                                    : colors.textTextPrimary,
+                                fontWeight:
+                                    steps[i].state == VerticalStepState.active
+                                    ? FontWeight.w600
+                                    : FontWeight.w400,
+                              ),
+                            ),
+                            if (steps[i].subtitle != null) ...[
+                              SizedBox(height: SchoolSpacing.xs),
+                              Text(
+                                steps[i].subtitle!,
+                                style: SchoolType.caption.copyWith(
+                                  color: colors.textTextSecondary,
+                                ),
+                              ),
+                            ],
+                            SizedBox(height: SchoolSpacing.xl),
+                          ],
                         ),
                       ),
-                      if (steps[i].subtitle != null) ...[
-                        SizedBox(height: SchoolSpacing.xs),
-                        Text(
-                          steps[i].subtitle!,
-                          style: SchoolType.caption.copyWith(
-                            color: colors.textTextSecondary,
-                          ),
-                        ),
-                      ],
-                      SizedBox(height: SchoolSpacing.lg),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
       ],
+    );
+  }
+}
+
+/// 2pt connector: divider track with a primary fill that grows
+/// from the top when [filled].
+class _Connector extends StatelessWidget {
+  const _Connector({required this.filled});
+
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    return SizedBox(
+      width: SchoolSpacing.xs / 2,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: colors.surfaceDivider),
+          TweenAnimationBuilder<double>(
+            tween: Tween(end: filled ? 1.0 : 0.0),
+            duration: motionDur(context, SchoolMotion.push),
+            curve: kMotionEasing,
+            builder: (context, t, _) => FractionallySizedBox(
+              heightFactor: t.clamp(0.0, 1.0),
+              alignment: Alignment.topCenter,
+              child: ColoredBox(color: colors.brandPrimary),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -119,52 +166,61 @@ class _StepCircle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
-    final size = SchoolSpacing.xxl;
+    const size = VerticalStepper.circleSize;
     return switch (step.state) {
       VerticalStepState.complete => Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: colors.statusSuccess,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            Icons.check,
-            size: SchoolSpacing.lg,
-            color: colors.surfaceSurface,
-          ),
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.brandPrimary,
+          shape: BoxShape.circle,
         ),
-      VerticalStepState.active => Container(
+        child: Icon(
+          Icons.check,
+          size: SchoolSpacing.lg,
+          color: colors.brandOnPrimary,
+        ),
+      ),
+      VerticalStepState.active => TweenAnimationBuilder<double>(
+        key: const ValueKey('active-ring'),
+        tween: Tween(begin: 0.8, end: 1.0),
+        duration: motionDur(context, SchoolMotion.press),
+        curve: kMotionEasing,
+        builder: (context, scale, child) =>
+            Transform.scale(scale: scale, child: child),
+        child: Container(
           width: size,
           height: size,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: colors.brandPrimary,
+            color: colors.surfaceSurface,
             shape: BoxShape.circle,
+            border: Border.all(color: colors.brandPrimary, width: 2),
           ),
           child: Text(
             '${index + 1}',
             style: SchoolType.body.copyWith(
-              color: colors.brandOnPrimary,
+              color: colors.brandPrimary,
               fontWeight: FontWeight.w600,
             ),
           ),
         ),
+      ),
       VerticalStepState.upcoming => Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: colors.surfaceSurfaceRaised,
-            shape: BoxShape.circle,
-            border: Border.all(color: colors.surfaceBorder),
-          ),
-          child: Text(
-            '${index + 1}',
-            style: SchoolType.body.copyWith(color: colors.textTextMuted),
-          ),
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.surfaceSurface,
+          shape: BoxShape.circle,
+          border: Border.all(color: colors.surfaceBorder),
         ),
+        child: Text(
+          '${index + 1}',
+          style: SchoolType.body.copyWith(color: colors.textTextMuted),
+        ),
+      ),
     };
   }
 }

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/object_card.dart';
+import '../../theme/app_theme.dart';
 import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
 import 'finance_repository.dart';
@@ -96,46 +98,43 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView(
-                    padding: const EdgeInsets.all(16),
+                    padding: EdgeInsets.all(SchoolSpacing.lg),
                     children: [
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Receipt ${_receipt.receiptNumber}',
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              DetailRow(
-                                label: 'Amount',
-                                value: _receipt.amount.display,
-                              ),
-                              DetailRow(
-                                label: 'Issued',
-                                value: shortDateTime(_receipt.issuedAt),
-                              ),
-                              DetailRow(
-                                label: 'Payment',
-                                value: _receipt.paymentId,
-                              ),
-                              DetailRow(
-                                label: 'Invoice',
-                                value: _invoice == null
-                                    ? _receipt.invoiceId
-                                    : 'Invoice ${_invoice!.invoiceNumber}',
-                              ),
-                            ],
-                          ),
+                      ObjectCard(
+                        title: 'Receipt ${_receipt.receiptNumber}',
+                        status: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            DetailRow(
+                              label: 'Amount',
+                              value: _receipt.amount.display,
+                            ),
+                            DetailRow(
+                              label: 'Issued',
+                              value: shortDateTime(_receipt.issuedAt),
+                            ),
+                            DetailRow(
+                              label: 'Payment',
+                              value: _receipt.paymentId,
+                            ),
+                            DetailRow(
+                              label: 'Invoice',
+                              value: _invoice == null
+                                  ? _receipt.invoiceId
+                                  : 'Invoice ${_invoice!.invoiceNumber}',
+                            ),
+                          ],
                         ),
                       ),
                       if (_invoice != null) ...[
-                        const SizedBox(height: 16),
+                        SizedBox(height: SchoolSpacing.lg),
                         FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: Size.fromHeight(
+                              SchoolSpacing.xxxl + SchoolSpacing.xs,
+                            ),
+                            shape: const StadiumBorder(),
+                          ),
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(
                               builder: (context) => InvoiceDetailPage(

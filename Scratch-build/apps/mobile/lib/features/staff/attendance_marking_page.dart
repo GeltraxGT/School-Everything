@@ -4,6 +4,12 @@ import '../../core/auth/biometric_unlock.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/illustrations.dart';
+import '../../core/ui/motion.dart';
+import '../../core/ui/stepper_flow_scaffold.dart';
+import '../../core/ui/vertical_stepper.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
 import '../home/screen_states.dart';
 
@@ -27,6 +33,8 @@ class AttendanceMarkingPage extends StatefulWidget {
     this.biometric,
     this.initialStructureId,
     this.initialPeriod,
+    this.initialSlotId,
+    this.showTitle = true,
   });
 
   final ApiClient apiClient;
@@ -40,6 +48,15 @@ class AttendanceMarkingPage extends StatefulWidget {
   /// session for the period.
   final String? initialStructureId;
   final String? initialPeriod;
+
+  /// The timetable slot the teacher tapped on Home. When no session
+  /// exists yet for it today, the page opens one for this slot.
+  final String? initialSlotId;
+
+  /// False when the host app bar already names the page (the
+  /// `/classes/:id/attendance` detail route), so the title is not
+  /// shown twice.
+  final bool showTitle;
 
   @override
   State<AttendanceMarkingPage> createState() => _AttendanceMarkingPageState();
@@ -59,6 +76,7 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
   bool _loading = true;
   bool _submitting = false;
   String? _savedMessage;
+  int _step = 0;
 
   String _today() {
     final now = DateTime.now();
@@ -119,6 +137,7 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
       _roster = const [];
       _marks.clear();
       _loading = true;
+      _error = null;
       _savedMessage = null;
     });
     try {
@@ -131,14 +150,73 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
         _sessions = sessions;
         _loading = false;
       });
+      final period = widget.initialPeriod;
+      if (period != null && period.isNotEmpty) {
+        final slotId = widget.initialSlotId;
+        var match = sessions
+            .where(
+              (x) =>
+                  (slotId != null && x.timetableSlotId == slotId) ||
+                  _sameTime(x.startsAt, period),
+            )
+            .firstOrNull;
+        match ??= await _openSession(structureId, period, slotId);
+        if (match != null) await _selectSession(match.id);
+      }
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() {
         _error = e;
         _loading = false;
       });
+    } on TransportException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = toApiError(e);
+        _loading = false;
+      });
     }
   }
+
+  /// No register exists for the tapped period yet: open today's.
+  /// A refusal is shown as plain words, never a permission code.
+  Future<AttendanceSession?> _openSession(
+    String structureId,
+    String period,
+    String? slotId,
+  ) async {
+    setState(() => _loading = true);
+    try {
+      final created = await _repo.createAttendanceSession(
+        structureId: structureId,
+        date: _today(),
+        startsAt: period,
+        timetableSlotId: slotId,
+      );
+      if (!mounted) return null;
+      setState(() => _sessions = [..._sessions, created]);
+      return created;
+    } on ApiError catch (e) {
+      if (!mounted) return null;
+      setState(() {
+        _error = e.isForbidden || e.statusCode == 403
+            ? const ApiError(
+                code: 'identity.forbidden',
+                module: 'attendance',
+                message:
+                    "Today's register for this period isn't open yet, and "
+                    'your account cannot open it. Ask your school admin.',
+              )
+            : e;
+        _loading = false;
+      });
+      return null;
+    }
+  }
+
+  /// `09:00` vs `09:00:00`: compares the HH:MM prefix.
+  bool _sameTime(String a, String b) =>
+      a.length >= 5 && b.length >= 5 && a.substring(0, 5) == b.substring(0, 5);
 
   Future<void> _selectSession(String? sessionId) async {
     if (sessionId == null || _selectedStructureId == null) return;
@@ -159,6 +237,7 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
           _marks[record.studentId] = record.status;
         }
         _loading = false;
+        _step = 1;
       });
     } on ApiError catch (e) {
       if (!mounted) return;
@@ -200,23 +279,81 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
       if (!mounted) return;
       setState(() {
         _submitting = false;
-        _savedMessage =
-            'Attendance saved for ${_roster.length} student(s).';
+        _savedMessage = 'Attendance saved for ${_roster.length} student(s).';
       });
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
   String _studentName(String studentId) {
-    final match = _students
-        .where((s) => s.id == studentId)
-        .firstOrNull;
+    final match = _students.where((s) => s.id == studentId).firstOrNull;
     return match?.displayName ?? studentId;
+  }
+
+  int _count(String status) =>
+      _roster.where((e) => _marks[e.studentId] == status).length;
+
+  String get _reviewLabel {
+    final late = _count('late');
+    return 'Review ${_count('present')} present · ${_count('absent')} absent'
+        '${late > 0 ? ' · $late late' : ''}';
+  }
+
+  void _back() {
+    if (_step > 0) setState(() => _step--);
+  }
+
+  void _next() {
+    if (_step == 0 && _selectedSessionId != null) {
+      setState(() => _step = 1);
+    } else if (_step == 1 && _allMarked) {
+      setState(() => _step = 2);
+    } else if (_step == 2) {
+      _submit();
+    }
+  }
+
+  bool get _canContinue => switch (_step) {
+    0 => _selectedSessionId != null && !_loading,
+    1 => _allMarked,
+    _ => _allMarked && !_submitting,
+  };
+
+  List<VerticalStep> get _steps => [
+    for (final (i, t) in const [
+      'Pick period',
+      'Mark',
+      'Review & submit',
+    ].indexed)
+      VerticalStep(
+        title: t,
+        subtitle: switch (i) {
+          0 when _step > 0 => _periodSummary,
+          1 when _step > 1 => '${_count('present')} present',
+          _ => null,
+        },
+        state: i < _step
+            ? VerticalStepState.complete
+            : i == _step
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
+      ),
+  ];
+
+  String? get _periodSummary {
+    final session = _sessions
+        .where((x) => x.id == _selectedSessionId)
+        .firstOrNull;
+    final structure = _structures
+        .where((x) => x.id == _selectedStructureId)
+        .firstOrNull;
+    if (session == null) return null;
+    return '${structure?.displayName ?? ''} ${session.startsAt}'.trim();
   }
 
   @override
@@ -237,15 +374,51 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
         body: 'No academic structures are visible to this account yet.',
       );
     }
-    return ListView(
-      padding: const EdgeInsets.all(16),
+    return StepperFlowScaffold(
+      embedded: true,
+      scrollAll: true,
+      title: widget.showTitle ? 'Mark attendance' : '',
+      subtitle: 'Three quick steps',
+      instruction: switch (_step) {
+        0 => 'Pick the class and the period you are marking.',
+        1 => 'Mark every student. Nothing is pre-marked.',
+        _ => 'Check the totals, then submit the register.',
+      },
+      illustration: SchoolIllustrations.image(
+        SchoolIllustrations.attendance,
+        semanticsLabel: 'Attendance illustration',
+      ),
+      steps: _steps,
+      stepBody: switch (_step) {
+        0 => _pickStep(context),
+        1 => _markStep(context),
+        _ => _reviewStep(context),
+      },
+      canContinue: _canContinue,
+      isSubmitting: _submitting,
+      onBack: _back,
+      onContinue: _next,
+      continueLabel: switch (_step) {
+        0 => 'Continue',
+        1 => _allMarked ? _reviewLabel : 'Mark every student to review',
+        _ => _savedMessage != null ? 'Update attendance' : 'Submit attendance',
+      },
+    );
+  }
+
+  Widget _pickStep(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.initialPeriod != null &&
-            widget.initialPeriod!.isNotEmpty)
+        if (widget.initialPeriod != null && widget.initialPeriod!.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: EdgeInsets.only(bottom: SchoolSpacing.md),
             child: Text(
-              'Marking period ${widget.initialPeriod} — pick the session for this period below.',
+              'Period ${widget.initialPeriod} requested.',
+              style: SchoolType.caption.copyWith(
+                color: colors.textTextSecondary,
+              ),
             ),
           ),
         DropdownButtonFormField<String>(
@@ -263,10 +436,13 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
           ],
           onChanged: _selectStructure,
         ),
-        const SizedBox(height: 12),
+        SizedBox(height: SchoolSpacing.md),
         if (_selectedStructureId != null) ...[
           if (_sessions.isEmpty)
-            const Text('No sessions scheduled for today for this class.')
+            Text(
+              'No sessions scheduled for today for this class.',
+              style: SchoolType.body.copyWith(color: colors.textTextSecondary),
+            )
           else
             DropdownButtonFormField<String>(
               initialValue: _selectedSessionId,
@@ -278,77 +454,179 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
                 for (final session in _sessions)
                   DropdownMenuItem(
                     value: session.id,
-                    child: Text(
-                      '${session.startsAt} — ${session.status}',
-                    ),
+                    child: Text('${session.startsAt} — ${session.status}'),
                   ),
               ],
               onChanged: _selectSession,
             ),
         ],
         if (_error != null) ...[
-          const SizedBox(height: 12),
+          SizedBox(height: SchoolSpacing.md),
           Text(
             _error!.message,
-            style: TextStyle(color: Theme.of(context).colorScheme.error),
+            style: SchoolType.body.copyWith(color: colors.statusDanger),
           ),
-        ],
-        if (_selectedSessionId != null) ...[
-          const SizedBox(height: 12),
-          if (_roster.isEmpty)
-            const Text('No active students on this roster.')
-          else
-            for (final entry in _roster)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _studentName(entry.studentId),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final status in const [
-                            'present',
-                            'absent',
-                            'late',
-                            'excused',
-                          ])
-                            ChoiceChip(
-                              label: Text(status),
-                              selected: _marks[entry.studentId] == status,
-                              onSelected: (_) => setState(
-                                () => _marks[entry.studentId] = status,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _allMarked && !_submitting ? _submit : null,
-            child: _submitting
-                ? const Text('Saving…')
-                : Text(
-                    _allMarked
-                        ? 'Submit attendance'
-                        : 'Mark every student to submit',
-                  ),
-          ),
-          if (_savedMessage != null) ...[
-            const SizedBox(height: 8),
-            Text(_savedMessage!),
-          ],
         ],
       ],
+    );
+  }
+
+  Widget _markStep(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    if (_loading) return ScreenStates.loading(rows: 2);
+    if (_roster.isEmpty) {
+      return Text(
+        'No active students on this roster.',
+        style: SchoolType.body.copyWith(color: colors.textTextSecondary),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: () => setState(() {
+              for (final e in _roster) {
+                _marks[e.studentId] = 'present';
+              }
+            }),
+            child: const Text('Mark all present'),
+          ),
+        ),
+        for (final entry in _roster)
+          _RosterRow(
+            name: _studentName(entry.studentId),
+            status: _marks[entry.studentId],
+            onChanged: (v) => setState(() => _marks[entry.studentId] = v),
+          ),
+      ],
+    );
+  }
+
+  Widget _reviewStep(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        StepperReviewRow(label: 'Period', value: _periodSummary ?? ''),
+        StepperReviewRow(label: 'Present', value: '${_count('present')}'),
+        StepperReviewRow(label: 'Absent', value: '${_count('absent')}'),
+        StepperReviewRow(label: 'Late', value: '${_count('late')}'),
+        StepperReviewRow(label: 'Excused', value: '${_count('excused')}'),
+        if (_savedMessage != null)
+          Padding(
+            padding: EdgeInsets.only(top: SchoolSpacing.sm),
+            child: Text(
+              _savedMessage!,
+              style: SchoolType.body.copyWith(color: colors.statusSuccess),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One 56pt roster row with a P / A / L segmented pill.
+class _RosterRow extends StatelessWidget {
+  const _RosterRow({
+    required this.name,
+    required this.status,
+    required this.onChanged,
+  });
+
+  final String name;
+  final String? status;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    final minTarget = schoolMinTarget(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: SchoolType.body.copyWith(
+                    color: colors.textTextPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (status == 'excused')
+                  Text(
+                    'Excused',
+                    style: SchoolType.caption.copyWith(
+                      color: colors.textTextSecondary,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          SizedBox(width: SchoolSpacing.sm),
+          Container(
+            decoration: BoxDecoration(
+              color: colors.surfaceChip,
+              borderRadius: BorderRadius.circular(SchoolRadius.pill),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (code, value, word) in const [
+                  ('P', 'present', 'Present'),
+                  ('A', 'absent', 'Absent'),
+                  ('L', 'late', 'Late'),
+                ])
+                  Semantics(
+                    button: true,
+                    selected: status == value,
+                    label: '$name $word',
+                    excludeSemantics: true,
+                    child: Pressable(
+                      onTap: () => onChanged(value),
+                      child: AnimatedContainer(
+                        duration: motionDur(context, SchoolMotion.press),
+                        curve: kMotionEasing,
+                        width: minTarget,
+                        height: minTarget,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: status == value
+                              ? (value == 'absent'
+                                    ? colors.statusDanger
+                                    : value == 'late'
+                                    ? colors.statusWarning
+                                    : colors.brandPrimary)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(
+                            SchoolRadius.pill,
+                          ),
+                        ),
+                        child: Text(
+                          code,
+                          style: SchoolType.body.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: status == value
+                                ? colors.brandOnPrimary
+                                : colors.textTextSecondary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

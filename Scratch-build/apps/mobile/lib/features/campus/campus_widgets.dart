@@ -1,3 +1,4 @@
+import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 
 /// Shared presentation helpers for the campus pages (hostel,
@@ -7,13 +8,7 @@ import 'package:flutter/material.dart';
 /// list.
 
 /// Short date for display, for example `6 Dec 2026`.
-String shortDate(DateTime value) {
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-  return '${value.day} ${months[value.month - 1]} ${value.year}';
-}
+String shortDate(DateTime value) => formatDate(value);
 
 /// Short date and time for display.
 String shortDateTime(DateTime value) {
@@ -54,7 +49,7 @@ class StatusChip extends StatelessWidget {
       ChipTone.neutral => scheme.onSurfaceVariant,
     };
     return Chip(
-      label: Text(label),
+      label: Text(humanizeStatus(label)),
       backgroundColor: background,
       labelStyle: TextStyle(color: foreground),
       visualDensity: VisualDensity.compact,
@@ -128,4 +123,11 @@ Future<DateTime?> pickDateTime(BuildContext context, DateTime initial) async {
   );
   if (time == null) return null;
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+}
+
+/// `overdue` becomes `Overdue`, `under_review` becomes `Under review`.
+String humanizeStatus(String status) {
+  final words = status.trim().replaceAll('_', ' ');
+  if (words.isEmpty) return words;
+  return words[0].toUpperCase() + words.substring(1).toLowerCase();
 }

@@ -190,136 +190,119 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : selected == null
-                  ? _assessments.isEmpty
-                      ? ScreenStates.empty(
-                          title: 'No assessments for this class',
-                          body:
-                              'No assessments exist for class ${widget.classId} yet. Create one from the assessments surface, then enter marks here.',
-                          actionLabel: 'Retry',
-                          onAction: _load,
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: _assessments.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 8),
-                          itemBuilder: (context, index) {
-                            final a = _assessments[index];
-                            return Card(
-                              child: ListTile(
-                                title: Text(
-                                  a.title ?? '${a.kind} · ${a.heldOn}',
-                                ),
-                                subtitle: Text(
-                                  'Max ${a.maxMarks} · ${a.status}',
-                                ),
-                                trailing: const Icon(Icons.chevron_right),
-                                onTap: () => _selectAssessment(a),
-                              ),
-                            );
-                          },
-                        )
-                  : RefreshIndicator(
-                      onRefresh: () => _selectAssessment(selected),
-                      child: ListView(
-                        padding: const EdgeInsets.all(16),
-                        children: [
-                          Text(
-                            selected.title ?? selected.kind,
-                            style: Theme.of(context).textTheme.titleMedium,
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : selected == null
+          ? _assessments.isEmpty
+                ? ScreenStates.empty(
+                    title: 'No assessments for this class',
+                    body:
+                        'No assessments exist for class ${widget.classId} yet. Create one from the assessments surface, then enter marks here.',
+                    actionLabel: 'Retry',
+                    onAction: _load,
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _assessments.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (context, index) {
+                      final a = _assessments[index];
+                      return Card(
+                        child: ListTile(
+                          title: Text(a.title ?? '${a.kind} · ${a.heldOn}'),
+                          subtitle: Text('Max ${a.maxMarks} · ${a.status}'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _selectAssessment(a),
+                        ),
+                      );
+                    },
+                  )
+          : RefreshIndicator(
+              onRefresh: () => _selectAssessment(selected),
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Text(
+                    selected.title ?? selected.kind,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text('Max marks ${selected.maxMarks}'),
+                  const SizedBox(height: 12),
+                  if (_roster.isEmpty)
+                    ScreenStates.empty(
+                      title: 'No students on the roster',
+                      body:
+                          'This class has no roster yet, so there is nobody to mark.',
+                    )
+                  else
+                    for (final entry in _roster)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 4,
                           ),
-                          Text('Max marks ${selected.maxMarks}'),
-                          const SizedBox(height: 12),
-                          if (_roster.isEmpty)
-                            ScreenStates.empty(
-                              title: 'No students on the roster',
-                              body:
-                                  'This class has no roster yet, so there is nobody to mark.',
-                            )
-                          else
-                            for (final entry in _roster)
-                              Card(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(entry.studentId)),
+                              SizedBox(
+                                width: 96,
+                                child: TextField(
+                                  controller: _controllers[entry.studentId],
+                                  enabled: !(_absent[entry.studentId] ?? false),
+                                  decoration: const InputDecoration(
+                                    labelText: 'Marks',
+                                    border: OutlineInputBorder(),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(entry.studentId),
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
                                       ),
-                                      SizedBox(
-                                        width: 96,
-                                        child: TextField(
-                                          controller:
-                                              _controllers[entry.studentId],
-                                          enabled:
-                                              !(_absent[entry.studentId] ??
-                                                  false),
-                                          decoration: const InputDecoration(
-                                            labelText: 'Marks',
-                                            border: OutlineInputBorder(),
-                                          ),
-                                          keyboardType:
-                                              const TextInputType.numberWithOptions(
-                                            decimal: true,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Checkbox(
-                                            value:
-                                                _absent[entry.studentId] ??
-                                                    false,
-                                            onChanged: (v) => setState(
-                                              () => _absent[entry.studentId] =
-                                                  v ?? false,
-                                            ),
-                                          ),
-                                          const Text('Absent'),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
                                 ),
                               ),
-                          if (_submitError != null) ...[
-                            const SizedBox(height: 12),
-                            Text(
-                              _submitError!,
-                              style: TextStyle(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.error,
+                              const SizedBox(width: 8),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Checkbox(
+                                    value: _absent[entry.studentId] ?? false,
+                                    onChanged: (v) => setState(
+                                      () =>
+                                          _absent[entry.studentId] = v ?? false,
+                                    ),
+                                  ),
+                                  const Text('Absent'),
+                                ],
                               ),
-                            ),
-                          ],
-                          if (_savedMessage != null) ...[
-                            const SizedBox(height: 12),
-                            Text(_savedMessage!),
-                          ],
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: _submitting ? null : _submit,
-                            child: Text(
-                              _submitting ? 'Saving…' : 'Save marks',
-                            ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          TextButton(
-                            onPressed: () =>
-                                setState(() => _selected = null),
-                            child: const Text('Choose another assessment'),
-                          ),
-                        ],
+                        ),
+                      ),
+                  if (_submitError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _submitError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                       ),
                     ),
+                  ],
+                  if (_savedMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Text(_savedMessage!),
+                  ],
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: _submitting ? null : _submit,
+                    child: Text(_submitting ? 'Saving…' : 'Save marks'),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => setState(() => _selected = null),
+                    child: const Text('Choose another assessment'),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }

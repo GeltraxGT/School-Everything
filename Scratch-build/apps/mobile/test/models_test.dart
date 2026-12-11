@@ -3,68 +3,70 @@ import 'package:school_platform/core/auth/auth_state.dart';
 import 'package:school_platform/core/models/models.dart';
 
 Map<String, dynamic> userJson({String id = 'u-1'}) => {
-      'id': id,
-      'email': 'riya@example.school',
-      'display_name': 'Riya Singh',
-      'status': 'active',
-      'created_at': '2026-12-01T00:00:00Z',
-      'updated_at': '2026-12-01T00:00:00Z',
-    };
+  'id': id,
+  'email': 'riya@example.school',
+  'display_name': 'Riya Singh',
+  'status': 'active',
+  'created_at': '2026-12-01T00:00:00Z',
+  'updated_at': '2026-12-01T00:00:00Z',
+};
 
 Map<String, dynamic> membershipJson({
   String id = 'm-1',
   String tenantId = 't-1',
   String tenantName = 'Greenwood High',
   List<String> roles = const ['parent'],
-}) =>
-    {
-      'id': id,
-      'user_id': 'u-1',
-      'tenant_id': tenantId,
-      'tenant_name': tenantName,
-      'roles': [
-        for (final role in roles)
-          {
-            'role': role,
-            'scope_type': 'tenant',
-            'scope_id': tenantId,
-            'permissions': ['students.record.read'],
-          },
-      ],
-      'status': 'active',
-    };
+}) => {
+  'id': id,
+  'user_id': 'u-1',
+  'tenant_id': tenantId,
+  'tenant_name': tenantName,
+  'roles': [
+    for (final role in roles)
+      {
+        'role': role,
+        'scope_type': 'tenant',
+        'scope_id': tenantId,
+        'permissions': ['students.record.read'],
+      },
+  ],
+  'status': 'active',
+};
 
-Map<String, dynamic> sessionJson({String id = 's-1', String tenantId = 't-1'}) => {
-      'id': id,
-      'user_id': 'u-1',
-      'tenant_id': tenantId,
-      'created_at': '2026-12-06T00:00:00Z',
-      'expires_at': '2026-12-13T00:00:00Z',
-      'device_label': 'Pixel 8',
-      'is_current': true,
-    };
+Map<String, dynamic> sessionJson({
+  String id = 's-1',
+  String tenantId = 't-1',
+}) => {
+  'id': id,
+  'user_id': 'u-1',
+  'tenant_id': tenantId,
+  'created_at': '2026-12-06T00:00:00Z',
+  'expires_at': '2026-12-13T00:00:00Z',
+  'device_label': 'Pixel 8',
+  'is_current': true,
+};
 
 Map<String, dynamic> loginJson({String? activeTenantId = 't-1'}) => {
-      'user': userJson(),
-      'session': sessionJson(),
-      'memberships': [membershipJson()],
-      'csrf_token': 'csrf-1',
-      'active_tenant_id': activeTenantId,
-    };
+  'user': userJson(),
+  'session': sessionJson(),
+  'memberships': [membershipJson()],
+  'csrf_token': 'csrf-1',
+  'active_tenant_id': activeTenantId,
+};
 
 Map<String, dynamic> meJson({String? activeTenantId = 't-1'}) => {
-      'user': userJson(),
-      'memberships': [membershipJson()],
-      'roles_in_active_tenant': [
-        {
-          'role': 'parent',
-          'scope_type': 'tenant',
-          'scope_id': 't-1',
-          'permissions': ['students.record.read'],
-        },
-      ],
-      'active_tenant_id': activeTenantId,
-    };
+  'user': userJson(),
+  'memberships': [membershipJson()],
+  'roles_in_active_tenant': [
+    {
+      'role': 'parent',
+      'scope_type': 'tenant',
+      'scope_id': 't-1',
+      'permissions': ['students.record.read'],
+    },
+  ],
+  'active_tenant_id': activeTenantId,
+};
 
 void main() {
   group('LoginResponse', () {
@@ -105,7 +107,9 @@ void main() {
 
   group('Membership', () {
     test('collects role names and permissions across roles', () {
-      final membership = Membership.fromJson(membershipJson(roles: ['teacher', 'parent']));
+      final membership = Membership.fromJson(
+        membershipJson(roles: ['teacher', 'parent']),
+      );
       expect(membership.roleNames, containsAll(['teacher', 'parent']));
       expect(membership.isActive, isTrue);
     });
@@ -131,7 +135,9 @@ void main() {
     test('teacher membership gets the staff shell', () {
       final me = MeResponse.fromJson({
         'user': userJson(),
-        'memberships': [membershipJson(roles: ['teacher'])],
+        'memberships': [
+          membershipJson(roles: ['teacher']),
+        ],
         'roles_in_active_tenant': [
           {
             'role': 'teacher',
@@ -148,7 +154,9 @@ void main() {
     test('staff wins when a user holds both family and staff roles', () {
       final me = MeResponse.fromJson({
         'user': userJson(),
-        'memberships': [membershipJson(roles: ['parent', 'teacher'])],
+        'memberships': [
+          membershipJson(roles: ['parent', 'teacher']),
+        ],
         'roles_in_active_tenant': [],
         'active_tenant_id': 't-1',
       });

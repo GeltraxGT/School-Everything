@@ -57,8 +57,9 @@ void main() {
       expect(find.text('PTA'), findsOneWidget);
       expect(find.text('2 unread message(s)'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
-      expect(find.text('Direct'), findsOneWidget);
-      expect(find.text('Teacher–parent'), findsOneWidget);
+      expect(find.text('ALL'), findsOneWidget);
+      expect(find.text('TEACHERS'), findsOneWidget);
+      expect(find.text('SCHOOL'), findsOneWidget);
     });
 
     testWidgets('search shows matching messages', (tester) async {
@@ -85,8 +86,9 @@ void main() {
   });
 
   group('InboxPage widget', () {
-    testWidgets('mark-all-read appears when unread, tap marks read',
-        (tester) async {
+    testWidgets('mark-all-read appears when unread, tap marks read', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(
           pageOf([notificationJson(), notificationJson(id: 'notif-2')]),
@@ -94,9 +96,7 @@ void main() {
         ),
         jsonResponse(notificationJson(isRead: true), 200),
       ]);
-      await tester.pumpWidget(
-        wrap(InboxPage(apiClient: apiWithFake(fake))),
-      );
+      await tester.pumpWidget(wrap(InboxPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('2 unread'), findsOneWidget);
       expect(find.text('Mark all read'), findsOneWidget);
@@ -114,7 +114,9 @@ void main() {
   });
 
   group('FeesPage', () {
-    testWidgets('shows the wired invoice list, not the old stub', (tester) async {
+    testWidgets('shows the wired invoice list, not the old stub', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(
           pageOf([
@@ -153,9 +155,7 @@ void main() {
         jsonResponse(pageOf([]), 200),
         jsonResponse(pageOf([]), 200),
       ]);
-      await tester.pumpWidget(
-        wrap(FeesPage(apiClient: apiWithFake(fake))),
-      );
+      await tester.pumpWidget(wrap(FeesPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('Invoice INV-001'), findsOneWidget);
       expect(find.textContaining('INR 6,000.00'), findsWidgets);
@@ -164,8 +164,9 @@ void main() {
   });
 
   group('TimetablePage widget', () {
-    testWidgets('403 renders the permission reason, not empty slots',
-        (tester) async {
+    testWidgets('403 renders the permission reason, not empty slots', (
+      tester,
+    ) async {
       final fake = FakeHttpClient([
         jsonResponse(
           errorBody(
@@ -179,12 +180,10 @@ void main() {
         wrap(TimetablePage(apiClient: apiWithFake(fake))),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Timetable coming soon'), findsOneWidget);
+      expect(find.textContaining('academics.'), findsNothing);
       expect(
-        find.text('Timetable is not available for your role'),
-        findsOneWidget,
-      );
-      expect(
-        find.textContaining('academics.timetable.manage'),
+        find.text("Your school hasn't shared timetables with parents yet."),
         findsOneWidget,
       );
     });

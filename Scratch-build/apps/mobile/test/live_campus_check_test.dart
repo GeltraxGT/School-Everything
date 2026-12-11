@@ -72,8 +72,7 @@ void main() {
     }
   });
 
-  test('live campus: authenticated lists answer 200 or a 403 reason',
-      () async {
+  test('live campus: authenticated lists answer 200 or a 403 reason', () async {
     if (!enabled) {
       markTestSkipped('LIVE_CHECK is not 1; live check skipped.');
       return;
@@ -94,7 +93,10 @@ void main() {
     // holds the read permission; 403 means the server said no and
     // gave its reason. Both are real answers from the live server.
     final outcomes = <String, String>{};
-    Future<void> probe(String name, Future<List<dynamic>> Function() call) async {
+    Future<void> probe(
+      String name,
+      Future<List<dynamic>> Function() call,
+    ) async {
       try {
         final items = await call();
         outcomes[name] = '200 with ${items.length} item(s)';

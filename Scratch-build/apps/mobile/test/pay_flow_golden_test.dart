@@ -50,10 +50,8 @@ void main() {
         final handlers = <String, http.Response Function(Uri)>{
           '/api/v1/finance/invoices/inv-1': (_) =>
               jsonResponse(invoiceJson(), 200),
-          '/api/v1/students': (_) =>
-              jsonResponse(pageOf([studentJson()]), 200),
-          '/api/v1/finance/fee-plans': (_) =>
-              jsonResponse(pageOf([]), 200),
+          '/api/v1/students': (_) => jsonResponse(pageOf([studentJson()]), 200),
+          '/api/v1/finance/fee-plans': (_) => jsonResponse(pageOf([]), 200),
         };
         final api = ApiClient(
           baseUrl: Uri.parse('http://localhost:8080'),

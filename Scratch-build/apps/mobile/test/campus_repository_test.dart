@@ -84,7 +84,10 @@ Map<String, dynamic> visitorJson({String status = 'registered'}) {
   };
 }
 
-Map<String, dynamic> menuJson({String meal = 'lunch', String date = '2026-12-06'}) {
+Map<String, dynamic> menuJson({
+  String meal = 'lunch',
+  String date = '2026-12-06',
+}) {
   return {
     'id': 'menu-1',
     'building_id': 'bldg-1',
@@ -165,9 +168,7 @@ void main() {
     });
 
     test('createApplication posts ids and an idempotency key', () async {
-      final fake = FakeHttpClient([
-        jsonResponse(applicationJson(), 201),
-      ]);
+      final fake = FakeHttpClient([jsonResponse(applicationJson(), 201)]);
       final repo = CampusRepository(apiClient: apiWithFake(fake));
       final created = await repo.createApplication(
         studentId: 'student-1',
@@ -211,24 +212,27 @@ void main() {
           'created_at': _now,
           'updated_at': _now,
         }, 200),
-        jsonResponse(pageOf([
-          {
-            'id': 'bed-1',
-            'room_id': 'room-1',
-            'bed_number': 'A',
-            'status': 'occupied',
-            'created_at': _now,
-            'updated_at': _now,
-          },
-          {
-            'id': 'bed-2',
-            'room_id': 'room-1',
-            'bed_number': 'B',
-            'status': 'available',
-            'created_at': _now,
-            'updated_at': _now,
-          },
-        ]), 200),
+        jsonResponse(
+          pageOf([
+            {
+              'id': 'bed-1',
+              'room_id': 'room-1',
+              'bed_number': 'A',
+              'status': 'occupied',
+              'created_at': _now,
+              'updated_at': _now,
+            },
+            {
+              'id': 'bed-2',
+              'room_id': 'room-1',
+              'bed_number': 'B',
+              'status': 'available',
+              'created_at': _now,
+              'updated_at': _now,
+            },
+          ]),
+          200,
+        ),
       ]);
       final repo = CampusRepository(apiClient: apiWithFake(fake));
       final allocations = await repo.fetchAllocations();
@@ -240,32 +244,40 @@ void main() {
       expect(beds.last.status, 'available');
     });
 
-    test('out-pass create, approve, and return hit the contract paths',
-        () async {
-      final fake = FakeHttpClient([
-        jsonResponse(outPassJson(), 201),
-        jsonResponse(outPassJson(status: 'approved'), 200),
-        jsonResponse(outPassJson(status: 'returned'), 200),
-      ]);
-      final repo = CampusRepository(apiClient: apiWithFake(fake));
-      final created = await repo.createOutPass(
-        studentId: 'student-1',
-        allocationId: 'alloc-1',
-        leaveAt: DateTime.utc(2026, 12, 7, 9),
-        expectedReturnAt: DateTime.utc(2026, 12, 7, 17),
-        reason: 'Family visit',
-      );
-      expect(created.isDecidable, isTrue);
-      final approved = await repo.decideOutPass(
-        outPassId: 'pass-1',
-        approve: true,
-      );
-      expect(approved.isReturnable, isTrue);
-      final returned = await repo.confirmOutPassReturn('pass-1');
-      expect(returned.status, 'returned');
-      expect(fake.requests[1].url.path, '/api/v1/hostel/out-passes/pass-1/approve');
-      expect(fake.requests[2].url.path, '/api/v1/hostel/out-passes/pass-1/return');
-    });
+    test(
+      'out-pass create, approve, and return hit the contract paths',
+      () async {
+        final fake = FakeHttpClient([
+          jsonResponse(outPassJson(), 201),
+          jsonResponse(outPassJson(status: 'approved'), 200),
+          jsonResponse(outPassJson(status: 'returned'), 200),
+        ]);
+        final repo = CampusRepository(apiClient: apiWithFake(fake));
+        final created = await repo.createOutPass(
+          studentId: 'student-1',
+          allocationId: 'alloc-1',
+          leaveAt: DateTime.utc(2026, 12, 7, 9),
+          expectedReturnAt: DateTime.utc(2026, 12, 7, 17),
+          reason: 'Family visit',
+        );
+        expect(created.isDecidable, isTrue);
+        final approved = await repo.decideOutPass(
+          outPassId: 'pass-1',
+          approve: true,
+        );
+        expect(approved.isReturnable, isTrue);
+        final returned = await repo.confirmOutPassReturn('pass-1');
+        expect(returned.status, 'returned');
+        expect(
+          fake.requests[1].url.path,
+          '/api/v1/hostel/out-passes/pass-1/approve',
+        );
+        expect(
+          fake.requests[2].url.path,
+          '/api/v1/hostel/out-passes/pass-1/return',
+        );
+      },
+    );
 
     test('visitor register, check-in, and check-out', () async {
       final fake = FakeHttpClient([
@@ -314,8 +326,7 @@ void main() {
       expect(fake.requestBodies.last, contains('"attended":true'));
     });
 
-    test('a 403 is rethrown with the server reason, not swallowed',
-        () async {
+    test('a 403 is rethrown with the server reason, not swallowed', () async {
       final fake = FakeHttpClient([
         jsonResponse(
           errorBody(
@@ -332,7 +343,7 @@ void main() {
           isA<ApiError>().having(
             (e) => e.message,
             'message',
-            contains('hostel.application.read'),
+            contains('access'),
           ),
         ),
       );
@@ -340,17 +351,19 @@ void main() {
   });
 
   group('CampusRepository library', () {
-    test('catalogue search is client-side over title, author, ISBN',
-        () async {
+    test('catalogue search is client-side over title, author, ISBN', () async {
       final fake = FakeHttpClient([
-        jsonResponse(pageOf([
-          catalogueJson(),
-          catalogueJson(
-            id: 'item-2',
-            title: 'Chemistry Basics',
-            author: 'M. Iyer',
-          ),
-        ]), 200),
+        jsonResponse(
+          pageOf([
+            catalogueJson(),
+            catalogueJson(
+              id: 'item-2',
+              title: 'Chemistry Basics',
+              author: 'M. Iyer',
+            ),
+          ]),
+          200,
+        ),
       ]);
       final repo = CampusRepository(apiClient: apiWithFake(fake));
       final items = await repo.fetchCatalogue();
@@ -362,10 +375,13 @@ void main() {
 
     test('loans: overdue flag, return, and renew', () async {
       final fake = FakeHttpClient([
-        jsonResponse(pageOf([
-          loanJson(),
-          loanJson(id: 'loan-2', dueAt: '2020-01-01T00:00:00Z'),
-        ]), 200),
+        jsonResponse(
+          pageOf([
+            loanJson(),
+            loanJson(id: 'loan-2', dueAt: '2020-01-01T00:00:00Z'),
+          ]),
+          200,
+        ),
         jsonResponse(loanJson(status: 'returned'), 200),
         jsonResponse(loanJson(status: 'renewed'), 200),
       ]);
@@ -415,29 +431,35 @@ void main() {
   group('CampusRepository transport and facilities', () {
     test('routes, stops, assignments, pickup and drop', () async {
       final fake = FakeHttpClient([
-        jsonResponse(pageOf([
-          {
-            'id': 'route-1',
-            'name': 'North Route',
-            'code': 'N1',
-            'start_point': 'Campus Gate',
-            'end_point': 'City Centre',
-            'status': 'active',
-            'created_at': _now,
-            'updated_at': _now,
-          },
-        ]), 200),
-        jsonResponse(pageOf([
-          {
-            'id': 'stop-1',
-            'route_id': 'route-1',
-            'name': 'Main Gate',
-            'sequence': 1,
-            'pickup_time': '07:30',
-            'created_at': _now,
-            'updated_at': _now,
-          },
-        ]), 200),
+        jsonResponse(
+          pageOf([
+            {
+              'id': 'route-1',
+              'name': 'North Route',
+              'code': 'N1',
+              'start_point': 'Campus Gate',
+              'end_point': 'City Centre',
+              'status': 'active',
+              'created_at': _now,
+              'updated_at': _now,
+            },
+          ]),
+          200,
+        ),
+        jsonResponse(
+          pageOf([
+            {
+              'id': 'stop-1',
+              'route_id': 'route-1',
+              'name': 'Main Gate',
+              'sequence': 1,
+              'pickup_time': '07:30',
+              'created_at': _now,
+              'updated_at': _now,
+            },
+          ]),
+          200,
+        ),
         jsonResponse({
           'id': 'assign-1',
           'student_id': 'student-1',
@@ -483,74 +505,81 @@ void main() {
       expect(fake.requestBodies.last, contains('"status":"picked_up"'));
     });
 
-    test('facilities: booking create and approve, maintenance create',
-        () async {
-      final fake = FakeHttpClient([
-        jsonResponse(pageOf([
-          {
-            'id': 'fac-1',
-            'name': 'Science Block',
-            'facility_type': 'academic',
-            'status': 'active',
+    test(
+      'facilities: booking create and approve, maintenance create',
+      () async {
+        final fake = FakeHttpClient([
+          jsonResponse(
+            pageOf([
+              {
+                'id': 'fac-1',
+                'name': 'Science Block',
+                'facility_type': 'academic',
+                'status': 'active',
+                'created_at': _now,
+                'updated_at': _now,
+              },
+            ]),
+            200,
+          ),
+          jsonResponse({
+            'id': 'book-1',
+            'facility_id': 'fac-1',
+            'booked_by_user_id': 'user-1',
+            'starts_at': '2026-12-08T10:00:00Z',
+            'ends_at': '2026-12-08T12:00:00Z',
+            'purpose': 'Physics lab',
+            'status': 'requested',
             'created_at': _now,
             'updated_at': _now,
-          },
-        ]), 200),
-        jsonResponse({
-          'id': 'book-1',
-          'facility_id': 'fac-1',
-          'booked_by_user_id': 'user-1',
-          'starts_at': '2026-12-08T10:00:00Z',
-          'ends_at': '2026-12-08T12:00:00Z',
-          'purpose': 'Physics lab',
-          'status': 'requested',
-          'created_at': _now,
-          'updated_at': _now,
-        }, 201),
-        jsonResponse({
-          'id': 'book-1',
-          'facility_id': 'fac-1',
-          'booked_by_user_id': 'user-1',
-          'starts_at': '2026-12-08T10:00:00Z',
-          'ends_at': '2026-12-08T12:00:00Z',
-          'purpose': 'Physics lab',
-          'status': 'approved',
-          'created_at': _now,
-          'updated_at': _now,
-        }, 200),
-        jsonResponse({
-          'id': 'maint-1',
-          'facility_id': 'fac-1',
-          'title': 'Leaking tap',
-          'description': 'Tap leaks in lab 2.',
-          'priority': 'high',
-          'status': 'open',
-          'reported_by_user_id': 'user-1',
-          'created_at': _now,
-          'updated_at': _now,
-        }, 201),
-      ]);
-      final repo = CampusRepository(apiClient: apiWithFake(fake));
-      final facilities = await repo.fetchFacilities();
-      expect(facilities.first.name, 'Science Block');
-      final booking = await repo.createBooking(
-        facilityId: 'fac-1',
-        startsAt: DateTime.utc(2026, 12, 8, 10),
-        endsAt: DateTime.utc(2026, 12, 8, 12),
-        purpose: 'Physics lab',
-      );
-      expect(booking.isDecidable, isTrue);
-      final approved = await repo.approveBooking(bookingId: 'book-1');
-      expect(approved.status, 'approved');
-      final request = await repo.createMaintenance(
-        facilityId: 'fac-1',
-        title: 'Leaking tap',
-        description: 'Tap leaks in lab 2.',
-        priority: 'high',
-      );
-      expect(request.isOpen, isTrue);
-      expect(fake.requests[2].url.path,
-          '/api/v1/facilities/bookings/book-1/approve');
-    });
+          }, 201),
+          jsonResponse({
+            'id': 'book-1',
+            'facility_id': 'fac-1',
+            'booked_by_user_id': 'user-1',
+            'starts_at': '2026-12-08T10:00:00Z',
+            'ends_at': '2026-12-08T12:00:00Z',
+            'purpose': 'Physics lab',
+            'status': 'approved',
+            'created_at': _now,
+            'updated_at': _now,
+          }, 200),
+          jsonResponse({
+            'id': 'maint-1',
+            'facility_id': 'fac-1',
+            'title': 'Leaking tap',
+            'description': 'Tap leaks in lab 2.',
+            'priority': 'high',
+            'status': 'open',
+            'reported_by_user_id': 'user-1',
+            'created_at': _now,
+            'updated_at': _now,
+          }, 201),
+        ]);
+        final repo = CampusRepository(apiClient: apiWithFake(fake));
+        final facilities = await repo.fetchFacilities();
+        expect(facilities.first.name, 'Science Block');
+        final booking = await repo.createBooking(
+          facilityId: 'fac-1',
+          startsAt: DateTime.utc(2026, 12, 8, 10),
+          endsAt: DateTime.utc(2026, 12, 8, 12),
+          purpose: 'Physics lab',
+        );
+        expect(booking.isDecidable, isTrue);
+        final approved = await repo.approveBooking(bookingId: 'book-1');
+        expect(approved.status, 'approved');
+        final request = await repo.createMaintenance(
+          facilityId: 'fac-1',
+          title: 'Leaking tap',
+          description: 'Tap leaks in lab 2.',
+          priority: 'high',
+        );
+        expect(request.isOpen, isTrue);
+        expect(
+          fake.requests[2].url.path,
+          '/api/v1/facilities/bookings/book-1/approve',
+        );
+      },
+    );
   });
 }

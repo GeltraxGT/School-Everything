@@ -11,32 +11,31 @@ Map<String, dynamic> studentJson({
   String id = 'stu-1',
   String firstName = 'Riya',
   String lastName = 'Singh',
-}) =>
-    {
-      'id': id,
-      'first_name': firstName,
-      'last_name': lastName,
-      'admission_number': 'GRN-1042',
-      'roll_number': '12',
-      'structure_id': 'struct-1',
-      'academic_year_id': 'year-1',
-      'campus_id': null,
-      'date_of_birth': '2012-05-01',
-      'enrollment_status': 'enrolled',
-      'tenant_id': 'tenant-1',
-      'created_at': '2026-12-01T00:00:00Z',
-      'updated_at': '2026-12-01T00:00:00Z',
-    };
+}) => {
+  'id': id,
+  'first_name': firstName,
+  'last_name': lastName,
+  'admission_number': 'GRN-1042',
+  'roll_number': '12',
+  'structure_id': 'struct-1',
+  'academic_year_id': 'year-1',
+  'campus_id': null,
+  'date_of_birth': '2012-05-01',
+  'enrollment_status': 'enrolled',
+  'tenant_id': 'tenant-1',
+  'created_at': '2026-12-01T00:00:00Z',
+  'updated_at': '2026-12-01T00:00:00Z',
+};
 
 Map<String, dynamic> pageOf(List<Map<String, dynamic>> data) => {
-      'data': data,
-      'pagination': {
-        'page': 1,
-        'page_size': 20,
-        'total_items': data.length,
-        'total_pages': 1,
-      },
-    };
+  'data': data,
+  'pagination': {
+    'page': 1,
+    'page_size': 20,
+    'total_items': data.length,
+    'total_pages': 1,
+  },
+};
 
 ApiClient apiWith(List<http.Response> responses) {
   final client = FakeHttpClient(responses);
@@ -52,9 +51,12 @@ ApiClient apiWith(List<http.Response> responses) {
 void main() {
   group('AcademicRepository family reads', () {
     test('fetchMyStudents parses linked children', () async {
-      final api = apiWith([jsonResponse(pageOf([studentJson()]), 200)]);
-      final students =
-          await AcademicRepository(apiClient: api).fetchMyStudents();
+      final api = apiWith([
+        jsonResponse(pageOf([studentJson()]), 200),
+      ]);
+      final students = await AcademicRepository(
+        apiClient: api,
+      ).fetchMyStudents();
       expect(students, hasLength(1));
       expect(students.first.displayName, 'Riya Singh');
       expect(students.first.admissionNumber, 'GRN-1042');
@@ -76,14 +78,16 @@ void main() {
       ]);
       final summary = await AcademicRepository(apiClient: api)
           .fetchAttendanceSummary(
-        studentId: 'stu-1',
-        from: '2026-11-06',
-        to: '2026-12-06',
-      );
+            studentId: 'stu-1',
+            from: '2026-11-06',
+            to: '2026-12-06',
+          );
       expect(summary.totalSessions, 40);
       expect(summary.attendancePercentage, 92.5);
-      expect(summary.present + summary.absent + summary.late + summary.excused,
-          40);
+      expect(
+        summary.present + summary.absent + summary.late + summary.excused,
+        40,
+      );
     });
 
     test('timetable passes the day filter and parses slots', () async {
@@ -115,8 +119,9 @@ void main() {
         httpClient: fake,
         maxAttempts: 1,
       );
-      final slots = await AcademicRepository(apiClient: api)
-          .fetchTimetable(dayOfWeek: 1);
+      final slots = await AcademicRepository(
+        apiClient: api,
+      ).fetchTimetable(dayOfWeek: 1);
       expect(fake.requests.first.url.queryParameters['day_of_week'], '1');
       expect(slots, hasLength(1));
       expect(slots.first.dayName, 'Monday');
@@ -164,10 +169,9 @@ void main() {
           200,
         ),
       ]);
-      final cards = await AcademicRepository(apiClient: api).fetchReportCards(
-        studentId: 'stu-1',
-        termId: 'term-1',
-      );
+      final cards = await AcademicRepository(
+        apiClient: api,
+      ).fetchReportCards(studentId: 'stu-1', termId: 'term-1');
       expect(cards, hasLength(1));
       expect(cards.first.overallPercentage, 88.0);
       expect(cards.first.rank, 3);
@@ -196,8 +200,9 @@ void main() {
           ],
         }, 200),
       ]);
-      final transcript =
-          await AcademicRepository(apiClient: api).fetchTranscript('stu-1');
+      final transcript = await AcademicRepository(
+        apiClient: api,
+      ).fetchTranscript('stu-1');
       expect(transcript.assessments, hasLength(1));
       expect(transcript.assessments.first.title, 'Half Yearly');
       expect(transcript.overallPercentage, 85.0);
@@ -239,13 +244,14 @@ void main() {
         ],
       );
       expect(records, hasLength(1));
-      final sentBody = jsonDecode(fake.requestBodies.first!)
-          as Map<String, dynamic>;
+      final sentBody =
+          jsonDecode(fake.requestBodies.first!) as Map<String, dynamic>;
       expect((sentBody['records'] as List).length, 2);
-      expect(
-        (sentBody['records'] as List)[1],
-        {'student_id': 'stu-2', 'status': 'absent', 'note': 'Sick'},
-      );
+      expect((sentBody['records'] as List)[1], {
+        'student_id': 'stu-2',
+        'status': 'absent',
+        'note': 'Sick',
+      });
     });
 
     test('decideCorrection posts the decision', () async {
@@ -270,14 +276,13 @@ void main() {
         maxAttempts: 1,
       );
       api.csrfToken = 'csrf-1';
-      final decided = await AcademicRepository(apiClient: api).decideCorrection(
-        correctionId: 'corr-1',
-        decision: 'approved',
-      );
+      final decided = await AcademicRepository(
+        apiClient: api,
+      ).decideCorrection(correctionId: 'corr-1', decision: 'approved');
       expect(decided.status, 'approved');
       expect(decided.requestedStatus, 'excused');
-      final sentBody = jsonDecode(fake.requestBodies.first!)
-          as Map<String, dynamic>;
+      final sentBody =
+          jsonDecode(fake.requestBodies.first!) as Map<String, dynamic>;
       expect(sentBody, {'decision': 'approved'});
     });
 
@@ -306,15 +311,15 @@ void main() {
       api.csrfToken = 'csrf-1';
       final decided = await AcademicRepository(apiClient: api)
           .decideApplication(
-        applicationId: 'app-1',
-        decision: 'accepted',
-        notes: 'Documents verified.',
-      );
+            applicationId: 'app-1',
+            decision: 'accepted',
+            notes: 'Documents verified.',
+          );
       expect(decided.status, 'accepted');
       expect(decided.applicantName, 'Aarav Kumar');
       expect(decided.isDecidable, isFalse);
-      final sentBody = jsonDecode(fake.requestBodies.first!)
-          as Map<String, dynamic>;
+      final sentBody =
+          jsonDecode(fake.requestBodies.first!) as Map<String, dynamic>;
       expect(sentBody['decision'], 'accepted');
     });
 
@@ -341,8 +346,9 @@ void main() {
         maxAttempts: 1,
       );
       api.csrfToken = 'csrf-1';
-      final approved = await AcademicRepository(apiClient: api)
-          .approveAssessment('assess-1');
+      final approved = await AcademicRepository(
+        apiClient: api,
+      ).approveAssessment('assess-1');
       expect(approved.status, 'approved');
       expect(approved.isModerated, isFalse);
     });
@@ -365,8 +371,9 @@ void main() {
           200,
         ),
       ]);
-      final years = await AcademicRepository(apiClient: api)
-          .fetchAcademicYears();
+      final years = await AcademicRepository(
+        apiClient: api,
+      ).fetchAcademicYears();
       expect(years, hasLength(1));
       expect(years.first.name, '2026-27');
       expect(years.first.startsOn, '2026-04-01');
@@ -374,20 +381,17 @@ void main() {
 
     test('createApplication posts the application body', () async {
       final fake = FakeHttpClient([
-        jsonResponse(
-          {
-            'id': 'app-1',
-            'applicant_first_name': 'Asha',
-            'applicant_last_name': 'Smoke',
-            'applying_for_structure_id': 'struct-g8',
-            'academic_year_id': 'year-1',
-            'date_of_birth': '2020-06-15',
-            'status': 'submitted',
-            'created_at': '2026-12-09T00:00:00Z',
-            'updated_at': '2026-12-09T00:00:00Z',
-          },
-          200,
-        ),
+        jsonResponse({
+          'id': 'app-1',
+          'applicant_first_name': 'Asha',
+          'applicant_last_name': 'Smoke',
+          'applying_for_structure_id': 'struct-g8',
+          'academic_year_id': 'year-1',
+          'date_of_birth': '2020-06-15',
+          'status': 'submitted',
+          'created_at': '2026-12-09T00:00:00Z',
+          'updated_at': '2026-12-09T00:00:00Z',
+        }, 200),
       ]);
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
@@ -397,16 +401,16 @@ void main() {
       api.csrfToken = 'csrf-1';
       final created = await AcademicRepository(apiClient: api)
           .createApplication(
-        firstName: 'Asha',
-        lastName: 'Smoke',
-        dateOfBirth: '2020-06-15',
-        structureId: 'struct-g8',
-        academicYearId: 'year-1',
-      );
+            firstName: 'Asha',
+            lastName: 'Smoke',
+            dateOfBirth: '2020-06-15',
+            structureId: 'struct-g8',
+            academicYearId: 'year-1',
+          );
       expect(created.status, 'submitted');
       expect(created.applicantName, 'Asha Smoke');
-      final sentBody = jsonDecode(fake.requestBodies.first!)
-          as Map<String, dynamic>;
+      final sentBody =
+          jsonDecode(fake.requestBodies.first!) as Map<String, dynamic>;
       expect(sentBody['applicant_first_name'], 'Asha');
       expect(sentBody['applying_for_structure_id'], 'struct-g8');
       expect(sentBody['academic_year_id'], 'year-1');

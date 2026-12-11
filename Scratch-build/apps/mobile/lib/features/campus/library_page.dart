@@ -217,6 +217,7 @@ class _LibraryPageState extends State<LibraryPage>
         TabBar(
           controller: _tabs,
           isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: [for (final s in _sections) Tab(text: s)],
         ),
         Expanded(

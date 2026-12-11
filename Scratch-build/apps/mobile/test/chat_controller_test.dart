@@ -34,20 +34,19 @@ WebSocketEvent messageCreatedEvent({
   String eventId = 'evt-1',
   String messageId = 'msg-9',
   String conversationId = 'conv-1',
-}) =>
-    WebSocketEvent(
-      eventId: eventId,
-      type: 'communication.message.created',
-      tenantId: 'tenant-1',
-      occurredAt: DateTime.utc(2026, 12, 6, 9, 0),
-      correlationId: 'corr-1',
-      data: {
-        'conversation_id': conversationId,
-        'message_id': messageId,
-        'sender_user_id': 'user-2',
-      },
-      conversationId: conversationId,
-    );
+}) => WebSocketEvent(
+  eventId: eventId,
+  type: 'communication.message.created',
+  tenantId: 'tenant-1',
+  occurredAt: DateTime.utc(2026, 12, 6, 9, 0),
+  correlationId: 'corr-1',
+  data: {
+    'conversation_id': conversationId,
+    'message_id': messageId,
+    'sender_user_id': 'user-2',
+  },
+  conversationId: conversationId,
+);
 
 ChatController controllerWith({
   required ApiClient api,
@@ -129,9 +128,7 @@ void main() {
       // Re-subscription happens on reconnect so delivery resumes.
       expect(
         socket.sentFrames.any(
-          (f) =>
-              f['type'] == 'subscribe' &&
-              f['conversation_id'] == 'conv-1',
+          (f) => f['type'] == 'subscribe' && f['conversation_id'] == 'conv-1',
         ),
         isTrue,
       );
@@ -228,108 +225,107 @@ void main() {
       controller.dispose();
     });
 
-    test('flushOutbox replays with the original key and clears pending',
-        () async {
-      final outbox = Outbox();
-      final online = FakeHttpClient([
-        jsonResponse(pageOf([]), 200),
-        jsonResponse(messageJson(id: 'msg-7', body: 'Queued hello'), 201),
-      ]);
-      final onlineApi = ApiClient(
-        baseUrl: Uri.parse('http://localhost:8080'),
-        httpClient: online,
-        maxAttempts: 1,
-      );
-      onlineApi.csrfToken = 'csrf-1';
-      final repo = ConversationsRepository(apiClient: onlineApi);
-      final write = repo.queueMessageSend(
-        outbox: outbox,
-        conversationId: 'conv-1',
-        text: 'Queued hello',
-      );
-      final socket = FakeChatSocket();
-      await socket.connect();
-      final controller = ChatController(
-        repository: repo,
-        outbox: outbox,
-        conversationId: 'conv-1',
-        currentUserId: 'user-1',
-        socket: socket,
-      );
-      // Mirror the pending row the UI would show.
-      await controller.start();
-      await controller.flushOutbox();
-      expect(outbox.isEmpty, isTrue);
-      expect(controller.messages.map((m) => m.id), ['msg-7']);
-      expect(
-        online.requests
-            .firstWhere((r) => r.method == 'POST')
-            .headers['Idempotency-Key'],
-        write.idempotencyKey,
-      );
-      controller.dispose();
-    });
+    test(
+      'flushOutbox replays with the original key and clears pending',
+      () async {
+        final outbox = Outbox();
+        final online = FakeHttpClient([
+          jsonResponse(pageOf([]), 200),
+          jsonResponse(messageJson(id: 'msg-7', body: 'Queued hello'), 201),
+        ]);
+        final onlineApi = ApiClient(
+          baseUrl: Uri.parse('http://localhost:8080'),
+          httpClient: online,
+          maxAttempts: 1,
+        );
+        onlineApi.csrfToken = 'csrf-1';
+        final repo = ConversationsRepository(apiClient: onlineApi);
+        final write = repo.queueMessageSend(
+          outbox: outbox,
+          conversationId: 'conv-1',
+          text: 'Queued hello',
+        );
+        final socket = FakeChatSocket();
+        await socket.connect();
+        final controller = ChatController(
+          repository: repo,
+          outbox: outbox,
+          conversationId: 'conv-1',
+          currentUserId: 'user-1',
+          socket: socket,
+        );
+        // Mirror the pending row the UI would show.
+        await controller.start();
+        await controller.flushOutbox();
+        expect(outbox.isEmpty, isTrue);
+        expect(controller.messages.map((m) => m.id), ['msg-7']);
+        expect(
+          online.requests
+              .firstWhere((r) => r.method == 'POST')
+              .headers['Idempotency-Key'],
+          write.idempotencyKey,
+        );
+        controller.dispose();
+      },
+    );
 
-    test('a socket message.created fetches the message once, deduped',
-        () async {
-      final fake = FakeHttpClient([
-        jsonResponse(pageOf([messageJson(id: 'msg-1')]), 200),
-        jsonResponse({
-          'conversation_id': 'conv-1',
-          'user_id': 'user-1',
-          'last_read_message_id': 'msg-1',
-          'last_read_at': '2026-12-06T09:05:00Z',
-          'unread_count': 0,
-        }, 200),
-        jsonResponse(messageJson(id: 'msg-9', body: 'Live hello'), 200),
-        jsonResponse({
-          'conversation_id': 'conv-1',
-          'user_id': 'user-1',
-          'last_read_message_id': 'msg-9',
-          'last_read_at': '2026-12-06T09:05:00Z',
-          'unread_count': 0,
-        }, 200),
-      ]);
-      final api = ApiClient(
-        baseUrl: Uri.parse('http://localhost:8080'),
-        httpClient: fake,
-        maxAttempts: 1,
-      );
-      final socket = FakeChatSocket();
-      await socket.connect();
-      final controller = controllerWith(api: api, socket: socket);
-      await controller.start();
-      socket.simulateEvent(messageCreatedEvent());
-      socket.simulateEvent(
-        messageCreatedEvent(eventId: 'evt-2', messageId: 'msg-9'),
-      );
-      await Future<void>.delayed(const Duration(milliseconds: 100));
-      expect(
-        controller.messages.map((m) => m.id),
-        ['msg-1', 'msg-9'],
-      );
-      // Only one fetch for the same message id: the duplicate
-      // delivery was ignored.
-      expect(
-        fake.requests
-            .where((r) => r.url.path.endsWith('/messages/msg-9'))
-            .length,
-        1,
-      );
-      // The controller acked the delivered event.
-      expect(
-        socket.sentFrames.any(
-          (f) => f['type'] == 'ack' && f['event_id'] == 'evt-1',
-        ),
-        isTrue,
-      );
-      controller.dispose();
-    });
+    test(
+      'a socket message.created fetches the message once, deduped',
+      () async {
+        final fake = FakeHttpClient([
+          jsonResponse(pageOf([messageJson(id: 'msg-1')]), 200),
+          jsonResponse({
+            'conversation_id': 'conv-1',
+            'user_id': 'user-1',
+            'last_read_message_id': 'msg-1',
+            'last_read_at': '2026-12-06T09:05:00Z',
+            'unread_count': 0,
+          }, 200),
+          jsonResponse(messageJson(id: 'msg-9', body: 'Live hello'), 200),
+          jsonResponse({
+            'conversation_id': 'conv-1',
+            'user_id': 'user-1',
+            'last_read_message_id': 'msg-9',
+            'last_read_at': '2026-12-06T09:05:00Z',
+            'unread_count': 0,
+          }, 200),
+        ]);
+        final api = ApiClient(
+          baseUrl: Uri.parse('http://localhost:8080'),
+          httpClient: fake,
+          maxAttempts: 1,
+        );
+        final socket = FakeChatSocket();
+        await socket.connect();
+        final controller = controllerWith(api: api, socket: socket);
+        await controller.start();
+        socket.simulateEvent(messageCreatedEvent());
+        socket.simulateEvent(
+          messageCreatedEvent(eventId: 'evt-2', messageId: 'msg-9'),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(controller.messages.map((m) => m.id), ['msg-1', 'msg-9']);
+        // Only one fetch for the same message id: the duplicate
+        // delivery was ignored.
+        expect(
+          fake.requests
+              .where((r) => r.url.path.endsWith('/messages/msg-9'))
+              .length,
+          1,
+        );
+        // The controller acked the delivered event.
+        expect(
+          socket.sentFrames.any(
+            (f) => f['type'] == 'ack' && f['event_id'] == 'evt-1',
+          ),
+          isTrue,
+        );
+        controller.dispose();
+      },
+    );
 
     test('typing events show the typing user, never the sender', () async {
-      final fake = FakeHttpClient([
-        jsonResponse(pageOf([]), 200),
-      ]);
+      final fake = FakeHttpClient([jsonResponse(pageOf([]), 200)]);
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
         httpClient: fake,

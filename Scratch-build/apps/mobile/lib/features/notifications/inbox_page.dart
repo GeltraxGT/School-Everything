@@ -5,6 +5,9 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/notifications/notification_service.dart';
+import '../../core/ui/illustrations.dart';
+import '../../core/ui/ui.dart';
+import '../../theme/app_theme.dart';
 import '../home/section_placeholder.dart';
 import '../home/screen_states.dart';
 import 'inbox_repository.dart';
@@ -228,30 +231,34 @@ class _InboxPageState extends State<InboxPage> {
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView.separated(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(SchoolSpacing.lg),
                     itemCount: items.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: SchoolSpacing.md),
                     itemBuilder: (context, index) {
                       final item = items[index];
-                      return Card(
-                        child: ListTile(
-                          title: Text(item.title),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(item.body),
-                              if (item.category != null)
-                                Text(
-                                  item.category!,
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                            ],
-                          ),
-                          trailing: item.isRead
+                      if (index == 0) {
+                        // The newest notice leads as a hero (phoneUI ref 10).
+                        final banner =
+                            SchoolIllustrations.heroBannerForNotice(item.title);
+                        return HeroPromoCard(
+                          eyebrow: item.category ?? 'Notice',
+                          headline: item.title,
+                          linkLabel: 'Read',
+                          trailingImage: banner == null
                               ? null
-                              : const Icon(Icons.circle, size: 10),
+                              : SchoolIllustrations.image(
+                                  banner,
+                                  semanticsLabel: item.category ?? 'Notice',
+                                ),
                           onTap: () => _openNotification(item),
-                        ),
+                        );
+                      }
+                      return FeedCard(
+                        title: item.title,
+                        subtitle: item.body,
+                        linkLabel: 'Read',
+                        onTap: () => _openNotification(item),
                       );
                     },
                   ),

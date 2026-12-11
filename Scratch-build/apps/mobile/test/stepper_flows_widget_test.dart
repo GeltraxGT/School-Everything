@@ -32,17 +32,14 @@ import 'test_client.dart';
 class _RecordingClient extends http.BaseClient {
   _RecordingClient(this._handlers);
 
-  final Map<String, http.Response Function(http.BaseRequest request)>
-      _handlers;
+  final Map<String, http.Response Function(http.BaseRequest request)> _handlers;
   final List<http.BaseRequest> requests = [];
   final List<String?> requestBodies = [];
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     requests.add(request);
-    requestBodies.add(
-      request is http.Request ? request.body : null,
-    );
+    requestBodies.add(request is http.Request ? request.body : null);
     final handler = _handlers[request.url.path];
     final response = handler != null
         ? handler(request)
@@ -72,77 +69,77 @@ class _RecordingClient extends http.BaseClient {
 }
 
 Map<String, dynamic> _childJson() => {
-      'id': 'child-1',
-      'first_name': 'Riya',
-      'last_name': 'Singh',
-      'enrollment_status': 'active',
-      'structure_id': 'struct-g8',
-      'academic_year_id': 'year-1',
-    };
+  'id': 'child-1',
+  'first_name': 'Riya',
+  'last_name': 'Singh',
+  'enrollment_status': 'active',
+  'structure_id': 'struct-g8',
+  'academic_year_id': 'year-1',
+};
 
 Map<String, dynamic> _structureJson() => {
-      'id': 'struct-g8',
-      'name': 'Grade 8',
-      'kind': 'grade',
-      'code': 'G8',
-      'academic_year_id': 'year-1',
-    };
+  'id': 'struct-g8',
+  'name': 'Grade 8',
+  'kind': 'grade',
+  'code': 'G8',
+  'academic_year_id': 'year-1',
+};
 
 Map<String, dynamic> _yearJson() => {
-      'id': 'year-1',
-      'name': '2026-27',
-      'starts_on': '2026-04-01',
-      'ends_on': '2027-03-31',
-      'status': 'active',
-      // AcademicYear.fromJson requires created_at.
-      'created_at': '2026-04-01T00:00:00Z',
-    };
+  'id': 'year-1',
+  'name': '2026-27',
+  'starts_on': '2026-04-01',
+  'ends_on': '2027-03-31',
+  'status': 'active',
+  // AcademicYear.fromJson requires created_at.
+  'created_at': '2026-04-01T00:00:00Z',
+};
 
 Map<String, dynamic> _allocationJson() => {
-      'id': 'alloc-1',
-      'student_id': 'child-1',
-      'academic_year_id': 'year-1',
-      'bed_id': 'bed-1',
-      'building_id': 'b-1',
-      'room_id': 'room-1',
-      'status': 'active',
-      'created_at': '2026-12-01T00:00:00Z',
-      'updated_at': '2026-12-01T00:00:00Z',
-    };
+  'id': 'alloc-1',
+  'student_id': 'child-1',
+  'academic_year_id': 'year-1',
+  'bed_id': 'bed-1',
+  'building_id': 'b-1',
+  'room_id': 'room-1',
+  'status': 'active',
+  'created_at': '2026-12-01T00:00:00Z',
+  'updated_at': '2026-12-01T00:00:00Z',
+};
 
 Map<String, dynamic> _applicationJson() => {
-      'id': 'app-1',
-      'applicant_first_name': 'Asha',
-      'applicant_last_name': 'Smoke',
-      'applying_for_structure_id': 'struct-g8',
-      'academic_year_id': 'year-1',
-      'date_of_birth': '2020-12-09',
-      'status': 'submitted',
-      'created_at': '2026-12-09T00:00:00Z',
-      'updated_at': '2026-12-09T00:00:00Z',
-    };
+  'id': 'app-1',
+  'applicant_first_name': 'Asha',
+  'applicant_last_name': 'Smoke',
+  'applying_for_structure_id': 'struct-g8',
+  'academic_year_id': 'year-1',
+  'date_of_birth': '2020-12-09',
+  'status': 'submitted',
+  'created_at': '2026-12-09T00:00:00Z',
+  'updated_at': '2026-12-09T00:00:00Z',
+};
 
 Map<String, dynamic> _outPassJson() => {
-      'id': 'pass-1',
-      'student_id': 'child-1',
-      'allocation_id': 'alloc-1',
-      'leave_at': '2026-12-10T10:00:00Z',
-      'expected_return_at': '2026-12-10T18:00:00Z',
-      'reason': 'Family function',
-      'status': 'requested',
-      'created_at': '2026-12-09T00:00:00Z',
-      'updated_at': '2026-12-09T00:00:00Z',
-    };
+  'id': 'pass-1',
+  'student_id': 'child-1',
+  'allocation_id': 'alloc-1',
+  'leave_at': '2026-12-10T10:00:00Z',
+  'expected_return_at': '2026-12-10T18:00:00Z',
+  'reason': 'Family function',
+  'status': 'requested',
+  'created_at': '2026-12-09T00:00:00Z',
+  'updated_at': '2026-12-09T00:00:00Z',
+};
 
 Map<String, dynamic> _prefsJson({bool pushEnabled = false}) => {
-      'user_id': 'u-1',
-      'push_enabled': pushEnabled,
-      'email_enabled': true,
-      'sms_enabled': false,
-      'lock_screen_privacy': 'minimal',
-      'categories': <String, bool>{},
-      'updated_at': '2026-12-09T00:00:00Z',
-    };
+  'user_id': 'u-1',
+  'push_enabled': pushEnabled,
+  'email_enabled': true,
+  'sms_enabled': false,
+  'lock_screen_privacy': 'minimal',
+  'categories': <String, bool>{},
+  'updated_at': '2026-12-09T00:00:00Z',
+};
 
 Widget _wrap(Widget child) {
   return MaterialApp(
@@ -157,10 +154,7 @@ Widget _wrap(Widget child) {
 /// appear. Answer it (the binding resets mocks between tests).
 void _mockClipboard() {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-      .setMockMethodCallHandler(
-    SystemChannels.platform,
-    (call) async => null,
-  );
+      .setMockMethodCallHandler(SystemChannels.platform, (call) async => null);
 }
 
 /// The stepper flows are taller than the default 800x600 test
@@ -175,15 +169,17 @@ void _tallViewport(WidgetTester tester) {
   addTearDown(tester.view.resetDevicePixelRatio);
 }
 
-Finder _continueWith(String label) =>
-    find.widgetWithText(FilledButton, label);
+Finder _continueWith(String label) => find.widgetWithText(FilledButton, label);
 
 bool _continueEnabled(WidgetTester tester, String label) {
   final button = tester.widget<FilledButton>(_continueWith(label));
   return button.onPressed != null;
 }
 
-Future<void> _tapContinue(WidgetTester tester, [String label = 'Continue']) async {
+Future<void> _tapContinue(
+  WidgetTester tester, [
+  String label = 'Continue',
+]) async {
   await tester.tap(_continueWith(label));
   await tester.pumpAndSettle();
 }
@@ -210,8 +206,7 @@ void main() {
             jsonResponse(pageOf([_structureJson()]), 200),
         '/api/v1/institution/academic-years': (_) =>
             jsonResponse(pageOf([_yearJson()]), 200),
-        '/api/v1/students': (_) =>
-            jsonResponse(pageOf([_childJson()]), 200),
+        '/api/v1/students': (_) => jsonResponse(pageOf([_childJson()]), 200),
         '/api/v1/admissions/applications': (request) =>
             jsonResponse(_applicationJson(), 200),
       });
@@ -219,8 +214,9 @@ void main() {
       client = built.client;
     });
 
-    testWidgets('progress, per-step validation, review, real submit',
-        (tester) async {
+    testWidgets('progress, per-step validation, review, real submit', (
+      tester,
+    ) async {
       _tallViewport(tester);
       await tester.pumpWidget(_wrap(AdmissionPage(apiClient: api)));
       await tester.pumpAndSettle();
@@ -260,33 +256,35 @@ void main() {
           .toList(growable: false);
       expect(posts, hasLength(1));
       expect(posts.first.url.path, '/api/v1/admissions/applications');
-      final body = jsonDecode(
-        client.requestBodies[client.requests.indexOf(posts.first)]!,
-      ) as Map<String, dynamic>;
+      final body =
+          jsonDecode(
+                client.requestBodies[client.requests.indexOf(posts.first)]!,
+              )
+              as Map<String, dynamic>;
       expect(body['applicant_first_name'], 'Asha');
       expect(body['applying_for_structure_id'], 'struct-g8');
       expect(body['academic_year_id'], 'year-1');
     });
 
-    testWidgets('falls back to a linked child grade when the lists 403',
-        (tester) async {
+    testWidgets('falls back to a linked child grade when the lists 403', (
+      tester,
+    ) async {
       final built = _recordingApi({
         '/api/v1/academics/structures': (_) => jsonResponse(
-              errorBody(
-                'identity.forbidden',
-                'Permission academics.structure.read is required.',
-              ),
-              403,
-            ),
+          errorBody(
+            'identity.forbidden',
+            'Permission academics.structure.read is required.',
+          ),
+          403,
+        ),
         '/api/v1/institution/academic-years': (_) => jsonResponse(
-              errorBody(
-                'identity.forbidden',
-                'Permission institution.profile.read is required.',
-              ),
-              403,
-            ),
-        '/api/v1/students': (_) =>
-            jsonResponse(pageOf([_childJson()]), 200),
+          errorBody(
+            'identity.forbidden',
+            'Permission institution.profile.read is required.',
+          ),
+          403,
+        ),
+        '/api/v1/students': (_) => jsonResponse(pageOf([_childJson()]), 200),
         '/api/v1/admissions/applications': (_) =>
             jsonResponse(_applicationJson(), 200),
       });
@@ -317,15 +315,12 @@ void main() {
   });
 
   group('out-pass request flow', () {
-    testWidgets('child, times, reason, review, real submit',
-        (tester) async {
+    testWidgets('child, times, reason, review, real submit', (tester) async {
       final built = _recordingApi({
-        '/api/v1/students': (_) =>
-            jsonResponse(pageOf([_childJson()]), 200),
+        '/api/v1/students': (_) => jsonResponse(pageOf([_childJson()]), 200),
         '/api/v1/hostel/allocations': (_) =>
             jsonResponse(pageOf([_allocationJson()]), 200),
-        '/api/v1/hostel/out-passes': (_) =>
-            jsonResponse(_outPassJson(), 200),
+        '/api/v1/hostel/out-passes': (_) => jsonResponse(_outPassJson(), 200),
       });
       final api = built.api;
       final client = built.client;
@@ -355,19 +350,18 @@ void main() {
 
       expect(find.text('Family function'), findsWidgets);
       await _tapContinue(tester, 'Submit request');
-      expect(
-        find.text('Out-pass requested for Riya Singh.'),
-        findsOneWidget,
-      );
+      expect(find.text('Out-pass requested for Riya Singh.'), findsOneWidget);
 
       final posts = client.requests
           .where((r) => r.method == 'POST')
           .toList(growable: false);
       expect(posts, hasLength(1));
       expect(posts.first.url.path, '/api/v1/hostel/out-passes');
-      final body = jsonDecode(
-        client.requestBodies[client.requests.indexOf(posts.first)]!,
-      ) as Map<String, dynamic>;
+      final body =
+          jsonDecode(
+                client.requestBodies[client.requests.indexOf(posts.first)]!,
+              )
+              as Map<String, dynamic>;
       expect(body['student_id'], 'child-1');
       expect(body['allocation_id'], 'alloc-1');
       expect(body['reason'], 'Family function');
@@ -375,14 +369,14 @@ void main() {
   });
 
   group('apply leave flow', () {
-    testWidgets('opens a real screen, validates, reviews, names the blocker',
-        (tester) async {
+    testWidgets('opens a real screen, validates, reviews, names the blocker', (
+      tester,
+    ) async {
       _mockClipboard();
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
         httpClient: LenientFakeClient({
-          '/api/v1/students': (_) =>
-              jsonResponse(pageOf([_childJson()]), 200),
+          '/api/v1/students': (_) => jsonResponse(pageOf([_childJson()]), 200),
         }),
         maxAttempts: 1,
       );
@@ -412,33 +406,35 @@ void main() {
       await _tapContinue(tester);
 
       expect(find.text('Family wedding'), findsWidgets);
-      expect(find.textContaining('cannot be filed from the app yet'),
-          findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Copy summary'),
-          findsOneWidget);
+      expect(
+        find.textContaining('cannot be filed from the app yet'),
+        findsOneWidget,
+      );
+      expect(find.widgetWithText(FilledButton, 'Copy summary'), findsOneWidget);
       await _tapContinue(tester, 'Copy summary');
       expect(find.text('Summary copied.'), findsOneWidget);
     });
   });
 
   group('link child flow', () {
-    testWidgets('guardian record, details, review, copy request',
-        (tester) async {
+    testWidgets('guardian record, details, review, copy request', (
+      tester,
+    ) async {
       _mockClipboard();
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
         httpClient: LenientFakeClient({
           '/api/v1/guardians': (_) => jsonResponse(
-                pageOf([
-                  {
-                    'id': 'g-1',
-                    'first_name': 'Riya',
-                    'last_name': 'Singh',
-                    'email': 'riya@example.school',
-                  },
-                ]),
-                200,
-              ),
+            pageOf([
+              {
+                'id': 'g-1',
+                'first_name': 'Riya',
+                'last_name': 'Singh',
+                'email': 'riya@example.school',
+              },
+            ]),
+            200,
+          ),
         }),
         maxAttempts: 1,
       );
@@ -459,16 +455,19 @@ void main() {
       await _tapContinue(tester);
 
       expect(find.text('ADM-42'), findsOneWidget);
-      expect(find.textContaining('cannot link a child themselves yet'),
-          findsOneWidget);
+      expect(
+        find.textContaining('cannot link a child themselves yet'),
+        findsOneWidget,
+      );
       await _tapContinue(tester, 'Copy request');
       expect(find.text('Request copied.'), findsOneWidget);
     });
   });
 
   group('onboarding flow', () {
-    testWidgets('account, school, children, alerts toggle, done',
-        (tester) async {
+    testWidgets('account, school, children, alerts toggle, done', (
+      tester,
+    ) async {
       final built = buildAuth(['parent']);
       final auth = built.auth;
       await auth.login(
@@ -476,8 +475,7 @@ void main() {
         password: 'smoke-test-only',
       );
       final recorded = _recordingApi({
-        '/api/v1/students': (_) =>
-            jsonResponse(pageOf([_childJson()]), 200),
+        '/api/v1/students': (_) => jsonResponse(pageOf([_childJson()]), 200),
         '/api/v1/notifications/preferences': (request) {
           if (request.method == 'PATCH') {
             return jsonResponse(_prefsJson(pushEnabled: true), 200);
@@ -518,9 +516,7 @@ void main() {
       expect(find.text('Riya Singh'), findsWidgets);
       await _tapContinue(tester);
       expect(find.text('Push alerts'), findsOneWidget);
-      final pushSwitch = tester.widget<Switch>(
-        find.byType(Switch),
-      );
+      final pushSwitch = tester.widget<Switch>(find.byType(Switch));
       expect(pushSwitch.value, isFalse);
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
@@ -538,17 +534,20 @@ void main() {
   });
 
   group('post notice sheet', () {
-    testWidgets('opens a real form, validates, names why it cannot send',
-        (tester) async {
+    testWidgets('opens a real form, validates, names why it cannot send', (
+      tester,
+    ) async {
       _tallViewport(tester);
-      await tester.pumpWidget(_wrap(
-        Builder(
-          builder: (context) => FilledButton(
-            onPressed: () => showPostNoticeSheet(context),
-            child: const Text('Open notice'),
+      await tester.pumpWidget(
+        _wrap(
+          Builder(
+            builder: (context) => FilledButton(
+              onPressed: () => showPostNoticeSheet(context),
+              child: const Text('Open notice'),
+            ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('Open notice'));
       await tester.pumpAndSettle();
 
@@ -569,8 +568,7 @@ void main() {
       postButton = find.widgetWithText(FilledButton, 'Post notice');
       expect(postButton, findsOneWidget);
       expect(tester.widget<FilledButton>(postButton).onPressed, isNull);
-      expect(find.textContaining('communication.conversation.manage'),
-          findsOneWidget);
+      expect(find.textContaining('cannot be posted'), findsOneWidget);
     });
   });
 }

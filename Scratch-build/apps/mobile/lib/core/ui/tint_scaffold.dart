@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 
+/// Named field radius (phoneUI §2.2): token `control` + 4. Only
+/// filled input fields use it; every other radius is a token.
+const double kFieldRadius = SchoolRadius.control + SchoolSpacing.xs;
+
 /// Lavender tinted scaffold (CHANGES.md §2, §3.1).
 ///
 /// Canvas is the token tint [SchoolColors.surfaceBg]; content sits
@@ -96,7 +100,7 @@ class TintScaffold extends StatelessWidget {
                   SchoolSpacing.lg,
                   SchoolSpacing.sm,
                   SchoolSpacing.lg,
-                  SchoolSpacing.xl,
+                  SchoolSpacing.md,
                 ),
                 child: Center(heightFactor: 1, child: bottomNav),
               ),

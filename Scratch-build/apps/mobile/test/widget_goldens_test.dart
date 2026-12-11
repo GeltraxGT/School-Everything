@@ -200,10 +200,7 @@ Future<void> _pumpSample(
           body: SafeArea(
             child: Padding(
               padding: EdgeInsets.all(SchoolSpacing.lg),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: child,
-              ),
+              child: Align(alignment: Alignment.topCenter, child: child),
             ),
           ),
         );
@@ -245,9 +242,7 @@ void main() {
           TintScaffold(
             title: 'My Children',
             subtitle: 'Greenwood High',
-            actions: [
-              RoundIconButton(icon: Icons.add, onPressed: () {}),
-            ],
+            actions: [RoundIconButton(icon: Icons.add, onPressed: () {})],
             body: _sampleObjectCard(),
             bottomNav: _samplePillNav(),
           ),
@@ -404,8 +399,9 @@ void main() {
       expect(tapped, 1);
     });
 
-    testWidgets('object card fires onTap and meets the touch target',
-        (tester) async {
+    testWidgets('object card fires onTap and meets the touch target', (
+      tester,
+    ) async {
       var tapped = false;
       await _pumpSample(
         tester,

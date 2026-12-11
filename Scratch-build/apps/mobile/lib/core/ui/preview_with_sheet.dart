@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'motion.dart';
 import 'round_icon_button.dart';
 
 /// Preview plus draggable settings sheet (CHANGES.md §2.2, §3.2,
@@ -9,11 +11,13 @@ import 'round_icon_button.dart';
 ///
 /// The [preview] fills the tinted canvas; a white sheet at the
 /// token sheet radius ([SchoolRadius.sheet]) floats over its lower
-/// part and drags between [minSheetSize] and [maxSheetSize] of the
-/// available height, starting at [initialSheetSize]. The sheet has
-/// a drag handle, an optional title, the [sheetContent], and an
-/// optional full-width primary action ([primaryLabel] and
-/// [onPrimary]) pinned at its foot. A round back button sits
+/// part and snaps between two detents, peek ([initialSheetSize],
+/// 40%) and full ([maxSheetSize], 90%). It enters from the bottom
+/// with [kSheetSpring] (a 0ms jump under reduced motion). The sheet
+/// has a 36x5 grabber (`Semantics('Drag handle')`), an optional
+/// title, the scrolling [sheetContent], and an optional full-width
+/// primary pill ([primaryLabel] and [onPrimary]) pinned at its foot,
+/// disabled in chip colour when [onPrimary] is null. A round back button sits
 /// top-left over the preview and a "Done" pill top-right when
 /// [onBack] or [onDone] is supplied. The sheet is a layout, not a
 /// route: callers that need a modal use the shared
@@ -28,7 +32,7 @@ import 'round_icon_button.dart';
 /// [sheetContent]); empty (an empty [sheetContent] renders the
 /// sheet with title and handle only); error (caller shows an
 /// [ErrorState] as [preview] or inside [sheetContent]).
-class PreviewWithSheet extends StatelessWidget {
+class PreviewWithSheet extends StatefulWidget {
   const PreviewWithSheet({
     super.key,
     required this.preview,
@@ -38,8 +42,8 @@ class PreviewWithSheet extends StatelessWidget {
     this.onPrimary,
     this.onBack,
     this.onDone,
-    this.initialSheetSize = 0.5,
-    this.minSheetSize = 0.3,
+    this.initialSheetSize = 0.4,
+    this.minSheetSize = 0.4,
     this.maxSheetSize = 0.9,
   });
 
@@ -55,103 +59,176 @@ class PreviewWithSheet extends StatelessWidget {
   final double maxSheetSize;
 
   @override
+  State<PreviewWithSheet> createState() => _PreviewWithSheetState();
+}
+
+class _PreviewWithSheetState extends State<PreviewWithSheet>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _enter = AnimationController.unbounded(
+    vsync: this,
+    value: 0,
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (reduceMotion(context)) {
+      _enter.value = 1;
+    } else {
+      _enter.animateWith(SpringSimulation(kSheetSpring, 0, 1, 0));
+    }
+  }
+
+  @override
+  void dispose() {
+    _enter.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final snapSizes = <double>{
+      widget.minSheetSize,
+      widget.initialSheetSize,
+      widget.maxSheetSize,
+    }.toList()..sort();
+    // Floating controls clear the status bar / Dynamic Island.
+    final topInset = MediaQuery.paddingOf(context).top + SchoolSpacing.sm;
     return Stack(
       children: [
-        Positioned.fill(child: preview),
-        if (onBack != null)
+        Positioned.fill(child: widget.preview),
+        if (widget.onBack != null)
           Positioned(
-            top: SchoolSpacing.lg,
+            top: topInset,
             left: SchoolSpacing.lg,
             child: RoundIconButton(
               icon: Icons.arrow_back,
-              onPressed: onBack,
+              onPressed: widget.onBack,
               tooltip: 'Back',
             ),
           ),
-        if (onDone != null)
+        if (widget.onDone != null)
           Positioned(
-            top: SchoolSpacing.lg,
+            top: topInset,
             right: SchoolSpacing.lg,
-            child: _DonePill(onDone: onDone!),
+            child: _DonePill(onDone: widget.onDone!),
           ),
-        DraggableScrollableSheet(
-          initialChildSize: initialSheetSize,
-          minChildSize: minSheetSize,
-          maxChildSize: maxSheetSize,
-          builder: (context, scrollController) {
-            return Container(
-              decoration: BoxDecoration(
-                color: colors.surfaceSurface,
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(SchoolRadius.sheet),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.textTextPrimary.withValues(alpha: 0.12),
-                    offset: Offset(0, -SchoolSpacing.xs),
-                    blurRadius: SchoolSpacing.xl,
+        AnimatedBuilder(
+          animation: _enter,
+          builder: (context, child) => FractionalTranslation(
+            translation: Offset(0, 1 - _enter.value.clamp(0.0, 1.5)),
+            child: child,
+          ),
+          child: DraggableScrollableSheet(
+            initialChildSize: widget.initialSheetSize,
+            minChildSize: widget.minSheetSize,
+            maxChildSize: widget.maxSheetSize,
+            snap: true,
+            snapSizes: snapSizes,
+            snapAnimationDuration: motionDur(context, SchoolMotion.push),
+            builder: (context, scrollController) {
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.surfaceSurface,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(SchoolRadius.sheet),
                   ),
-                ],
-              ),
-              child: SingleChildScrollView(
-                controller: scrollController,
-                child: Padding(
-                  padding: EdgeInsets.all(SchoolSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Center(
-                        child: Container(
-                          width: SchoolSpacing.xxxl,
-                          height: SchoolSpacing.xs,
-                          decoration: BoxDecoration(
-                            color: colors.surfaceBorder,
-                            borderRadius: BorderRadius.circular(
-                              SchoolRadius.control,
+                  boxShadow: [
+                    BoxShadow(
+                      color: colors.textTextPrimary.withValues(alpha: 0.12),
+                      offset: Offset(0, -SchoolSpacing.xs),
+                      blurRadius: SchoolSpacing.xl,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        controller: scrollController,
+                        padding: EdgeInsets.fromLTRB(
+                          SchoolSpacing.lg,
+                          SchoolSpacing.sm,
+                          SchoolSpacing.lg,
+                          SchoolSpacing.lg,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Center(
+                              child: Semantics(
+                                label: 'Drag handle',
+                                child: SizedBox(
+                                  width: SchoolSpacing.xxl + SchoolSpacing.xs,
+                                  height: SchoolSpacing.xs + 1,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: colors.surfaceChip,
+                                      borderRadius: BorderRadius.circular(
+                                        SchoolRadius.pill,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                            if (widget.title != null) ...[
+                              SizedBox(height: SchoolSpacing.md),
+                              Text(
+                                widget.title!,
+                                style: SchoolType.title.copyWith(
+                                  color: colors.textTextPrimary,
+                                ),
+                              ),
+                            ],
+                            SizedBox(height: SchoolSpacing.md),
+                            widget.sheetContent,
+                          ],
                         ),
                       ),
-                      if (title != null) ...[
-                        SizedBox(height: SchoolSpacing.md),
-                        Text(
-                          title!,
-                          style: SchoolType.title.copyWith(
-                            color: colors.textTextPrimary,
-                          ),
+                    ),
+                    if (widget.primaryLabel != null)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          SchoolSpacing.lg,
+                          SchoolSpacing.sm,
+                          SchoolSpacing.lg,
+                          SchoolSpacing.lg + bottomInset,
                         ),
-                      ],
-                      SizedBox(height: SchoolSpacing.md),
-                      sheetContent,
-                      if (primaryLabel != null) ...[
-                        SizedBox(height: SchoolSpacing.lg),
-                        SizedBox(
-                          width: double.infinity,
+                        child: SizedBox(
                           height: SchoolSpacing.xxxl + SchoolSpacing.xs,
                           child: FilledButton(
-                            onPressed: onPrimary,
+                            onPressed: widget.onPrimary,
                             style: FilledButton.styleFrom(
                               backgroundColor: colors.brandPrimary,
                               foregroundColor: colors.brandOnPrimary,
+                              disabledBackgroundColor: colors.surfaceChip,
+                              disabledForegroundColor: colors.textTextMuted,
+                              textStyle: SchoolType.body.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(
                                   SchoolRadius.button,
                                 ),
                               ),
                             ),
-                            child: Text(primaryLabel!),
+                            child: Text(widget.primaryLabel!),
                           ),
                         ),
-                      ],
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ],
     );
@@ -166,24 +243,26 @@ class _DonePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
-    return Material(
-      color: colors.surfaceSurface,
-      borderRadius: BorderRadius.circular(SchoolRadius.pill),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onDone,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: schoolMinTarget(context)),
+    return Pressable(
+      onTap: onDone,
+      semanticsLabel: 'Done',
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: schoolMinTarget(context)),
+        child: DecoratedBox(
+          decoration: ShapeDecoration(
+            color: colors.surfaceChip,
+            shape: const StadiumBorder(),
+          ),
           child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: SchoolSpacing.lg,
-              vertical: SchoolSpacing.sm,
-            ),
-            child: Text(
-              'Done',
-              style: SchoolType.body.copyWith(
-                color: colors.textTextPrimary,
-                fontWeight: FontWeight.w600,
+            padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                'Done',
+                style: SchoolType.body.copyWith(
+                  color: colors.textTextPrimary,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),

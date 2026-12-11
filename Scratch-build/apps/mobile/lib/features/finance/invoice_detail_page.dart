@@ -1,3 +1,4 @@
+import '../../core/format/dates.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -268,9 +269,12 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
       backgroundColor: colors.surfaceBg,
       body: PreviewWithSheet(
         preview: ListView(
+          // Clear the safe area plus the floating back / Done row.
           padding: EdgeInsets.fromLTRB(
             SchoolSpacing.lg,
-            SchoolSpacing.xxxl * 2,
+            MediaQuery.paddingOf(context).top +
+                SchoolSpacing.xxxl +
+                SchoolSpacing.xl,
             SchoolSpacing.lg,
             SchoolSpacing.xxxl * 3,
           ),
@@ -292,6 +296,10 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               onTap: _studentName == null
                   ? null
                   : () => context.push('/students/${_invoice.studentId}'),
+            ),
+            SettingsRow(
+              label: 'Amount',
+              value: formatIndianRupees(_payAmountMinor()),
             ),
             SettingsRow(
               label: 'Instalment',
@@ -405,7 +413,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               label: 'Outstanding',
               value: _invoice.outstanding.display,
             ),
-            DetailRow(label: 'Due date', value: _invoice.dueDate),
+            DetailRow(label: 'Due date', value: formatIsoDate(_invoice.dueDate)),
             if (_invoice.issuedAt != null)
               DetailRow(
                 label: 'Issued',

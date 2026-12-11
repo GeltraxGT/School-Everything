@@ -1,3 +1,4 @@
+import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/auth/biometric_unlock.dart';
@@ -28,11 +29,7 @@ import '../home/screen_states.dart';
 /// decision. A 403 on any queue renders that queue as
 /// permission-denied instead of an empty list.
 class ApprovalsPage extends StatefulWidget {
-  const ApprovalsPage({
-    super.key,
-    required this.apiClient,
-    this.biometric,
-  });
+  const ApprovalsPage({super.key, required this.apiClient, this.biometric});
 
   final ApiClient apiClient;
   final BiometricUnlock? biometric;
@@ -83,8 +80,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     }
     try {
       final all = await _repo.fetchSubstitutions();
-      substitutions =
-          all.where((s) => s.isRequested).toList(growable: false);
+      substitutions = all.where((s) => s.isRequested).toList(growable: false);
     } on ApiError catch (e) {
       substitutionsError = e.message;
       firstError ??= toApiError(e);
@@ -103,8 +99,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     }
     try {
       final all = await _repo.fetchApplications();
-      applications =
-          all.where((a) => a.isDecidable).toList(growable: false);
+      applications = all.where((a) => a.isDecidable).toList(growable: false);
     } on ApiError catch (e) {
       applicationsError = e.message;
       firstError ??= toApiError(e);
@@ -135,24 +130,21 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     );
   }
 
-  Future<void> _decide(
-    String label,
-    Future<void> Function() action,
-  ) async {
+  Future<void> _decide(String label, Future<void> Function() action) async {
     if (!await _stepUp()) return;
     try {
       await action();
       await _load();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('$label decided.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('$label decided.')));
       }
     } on ApiError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
   }
@@ -193,7 +185,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             items: _substitutions,
             error: _substitutionsError,
             emptyText: 'No substitutions awaiting a decision.',
-            label: (s) => 'Slot ${s.slotId} on ${s.date}',
+            label: (s) => 'Slot ${s.slotId} on ${formatIsoDate(s.date)}',
             onDecide: (substitution, decision) => _decide(
               'Substitution',
               () => _repo.decideSubstitution(
@@ -263,9 +255,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
               if (error != null)
                 Text(
                   error,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.error,
-                  ),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
                 )
               else if (items.isEmpty)
                 Text(emptyText)
@@ -278,14 +268,12 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         TextButton(
-                          onPressed: () =>
-                              onDecide(item, decideValues.$1),
+                          onPressed: () => onDecide(item, decideValues.$1),
                           child: Text(decideLabels.$1),
                         ),
                         if (!approveOnly)
                           TextButton(
-                            onPressed: () =>
-                                onDecide(item, decideValues.$2),
+                            onPressed: () => onDecide(item, decideValues.$2),
                             child: Text(decideLabels.$2),
                           ),
                       ],
