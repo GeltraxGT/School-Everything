@@ -42,12 +42,11 @@ export function EditorialTabs({
               cursor: 'pointer',
               padding: 'var(--spacing-md) var(--spacing-xs)',
               fontSize: 'var(--text-label-size)',
-              fontWeight: active ? 700 : 'var(--text-label-weight)',
+              fontWeight: active ? 600 : 'var(--text-label-weight)',
               letterSpacing: '0.1em',
               textTransform: 'uppercase',
-              color: active ? 'var(--color-brandPrimary)' : 'var(--color-textTextSecondary)',
-              borderBottom: active ? 'var(--focus-width) solid var(--color-brandPrimary)' : 'var(--focus-width) solid transparent',
-              marginBottom: 'calc(var(--focus-width) * -1)',
+              color: active ? 'var(--color-textTextPrimary)' : 'var(--color-textTextSecondary)',
+              borderBottom: active ? 'var(--focus-width) solid var(--color-textTextPrimary)' : 'var(--focus-width) solid transparent',
               whiteSpace: 'nowrap',
             }}
           >

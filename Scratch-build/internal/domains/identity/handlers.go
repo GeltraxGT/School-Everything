@@ -338,12 +338,12 @@ func (h *handler) invitationCreate(w http.ResponseWriter, r *http.Request) {
 	if !decodeBody(w, r, &req) {
 		return
 	}
-	inv, _, err := h.svc.CreateInvitation(r.Context(), auth, req, correlationID(r))
+	inv, token, err := h.svc.CreateInvitation(r.Context(), auth, req, correlationID(r))
 	if err != nil {
 		writeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, inv)
+	writeJSON(w, http.StatusCreated, invitationCreated{Invitation: *inv, AcceptToken: token})
 }
 
 func (h *handler) invitationList(w http.ResponseWriter, r *http.Request) {

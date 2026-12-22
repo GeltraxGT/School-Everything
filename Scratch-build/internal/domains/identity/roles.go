@@ -46,6 +46,12 @@ var rolePermissions = map[string][]string{
 		"hostel.allocation.read", "hostel.allocation.manage", "hostel.leave.approve",
 		"hostel.outpass.create", "hostel.outpass.read", "hostel.visitor.read", "hostel.visitor.manage",
 		"hostel.rollcall.read", "hostel.gate.record", "hostel.gate.read",
+		"hostel.ticket.read", "hostel.ticket.manage",
+		// The administrator can open every list they are asked to manage.
+		"students.record.read", "attendance.mark", "attendance.correct", "finance.invoice.read", "finance.concession.read",
+		"transport.route.read", "transport.assignment.read", "transport.vehicle.read",
+		"library.catalogue.read", "library.circulation.read", "library.fine.read",
+		"facilities.read", "facilities.booking.read", "facilities.maintenance.read",
 	},
 	"institution_owner": {
 		"institution.profile.read", "institution.profile.manage",
@@ -100,14 +106,14 @@ var rolePermissions = map[string][]string{
 	"class_teacher":     {"students.record.read", "academics.structure.read", "attendance.mark", "attendance.correct", "assessment.marks.enter", "finance.payment.record", "communication.message.send", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
 	"parent":            {"students.record.read", "admissions.application.create", "finance.invoice.read", "finance.payment.read", "finance.concession.read", "communication.message.send", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
 	"student":           {"students.record.read", "finance.invoice.read", "finance.payment.read", "finance.concession.read", "communication.message.send", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read"},
-	"accountant":        {"students.record.read", "finance.fee.configure", "finance.fee.read", "finance.invoice.read", "finance.invoice.manage", "finance.payment.read", "finance.payment.record", "finance.payment.refund", "finance.ledger.read", "finance.concession.read", "finance.concession.manage", "finance.reminder.manage"},
-	"librarian":         {"students.record.read"},
-	"transport_manager": {"students.record.read"},
+	"accountant":        {"students.record.read", "finance.fee.configure", "finance.fee.read", "finance.invoice.read", "finance.invoice.manage", "finance.payment.read", "finance.payment.record", "finance.payment.refund", "finance.ledger.read", "finance.concession.read", "finance.concession.manage", "finance.reminder.manage", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage"},
+	"librarian":         {"students.record.read", "library.catalogue.read", "library.catalogue.manage", "library.circulation.read", "library.circulation.manage", "library.fine.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage"},
+	"transport_manager": {"students.record.read", "transport.route.read", "transport.route.manage", "transport.vehicle.read", "transport.vehicle.manage", "transport.driver.manage", "transport.assignment.read", "transport.assignment.manage", "transport.trip.manage", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage"},
 	"hostel_warden": {"students.record.read", "attendance.mark", "communication.conversation.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage", "notifications.template.read",
 		// APP.md §5.2: wardens run out-passes and the gate IN/OUT log.
 		"hostel.structure.read", "hostel.application.read", "hostel.allocation.read", "hostel.allocation.manage",
 		"hostel.outpass.create", "hostel.outpass.read", "hostel.leave.approve", "hostel.visitor.read", "hostel.visitor.manage",
-		"hostel.rollcall.read", "hostel.gate.record", "hostel.gate.read"},
+		"hostel.rollcall.read", "hostel.gate.record", "hostel.gate.read", "hostel.ticket.read", "hostel.ticket.manage"},
 	// gate_guard records campus/hostel gate movements and sees out-passes; nothing else.
 	"gate_guard": {"hostel.gate.record", "hostel.gate.read", "hostel.outpass.read", "notifications.inbox.read", "notifications.preferences.manage", "notifications.device.manage"},
 }

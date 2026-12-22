@@ -1296,6 +1296,95 @@
             "description": "Share of present records over all marked records, 0-1.",
             "type": "number"
           },
+          "by_class": {
+            "description": "Records split by class.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "absent": {
+                  "description": "Absent records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "late": {
+                  "description": "Late records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "marked": {
+                  "description": "All marked records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "Class name.",
+                  "type": "string"
+                },
+                "present": {
+                  "description": "Present records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "structure_id": {
+                  "description": "Class.",
+                  "format": "uuid",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "absent",
+                "late",
+                "marked",
+                "name",
+                "present",
+                "structure_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "daily": {
+            "description": "Last 30 marked days, oldest first.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "absent": {
+                  "description": "Absent records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "date": {
+                  "description": "Session date.",
+                  "format": "date",
+                  "type": "string"
+                },
+                "late": {
+                  "description": "Late records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "marked": {
+                  "description": "All marked records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "present": {
+                  "description": "Present records.",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "absent",
+                "date",
+                "late",
+                "marked",
+                "present"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "escalated_absences": {
             "description": "Absences escalated in the period.",
             "minimum": 0,
@@ -1305,6 +1394,42 @@
             "description": "Late records in the period.",
             "minimum": 0,
             "type": "integer"
+          },
+          "most_absent": {
+            "description": "Up to five students with the highest absent share.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "absent": {
+                  "description": "Absent records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "marked": {
+                  "description": "All marked records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "present": {
+                  "description": "Present records.",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "student_id": {
+                  "description": "Student.",
+                  "format": "uuid",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "absent",
+                "marked",
+                "present",
+                "student_id"
+              ],
+              "type": "object"
+            },
+            "type": "array"
           },
           "present": {
             "description": "Present records in the period.",
@@ -4974,6 +5099,28 @@
             "format": "date-time",
             "type": "string"
           },
+          "collected_by_method": {
+            "description": "Total collected split by payment method, largest first.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "amount": {
+                  "description": "Amount collected.",
+                  "type": "number"
+                },
+                "method": {
+                  "description": "Payment method.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "method"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "collection_rate": {
             "description": "Share of invoiced amounts collected, 0-1.",
             "type": "number"
@@ -6414,6 +6561,12 @@
             "maxLength": 256,
             "type": "string"
           },
+          "beds_per_room": {
+            "description": "Set all three to create numbered rooms and beds with the hostel.",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
           "building_type": {
             "description": "Building type.",
             "enum": [
@@ -6429,10 +6582,22 @@
             "format": "uuid",
             "type": "string"
           },
+          "floors": {
+            "description": "Set all three to create numbered rooms and beds with the hostel.",
+            "maximum": 20,
+            "minimum": 1,
+            "type": "integer"
+          },
           "name": {
             "description": "Building name.",
             "maxLength": 128,
             "type": "string"
+          },
+          "rooms_per_floor": {
+            "description": "Set all three to create numbered rooms and beds with the hostel.",
+            "maximum": 99,
+            "minimum": 1,
+            "type": "integer"
           }
         },
         "required": [
@@ -7398,6 +7563,51 @@
         ],
         "type": "object"
       },
+      "HostelResident": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "building_name": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "room_number": {
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "name",
+          "room_number",
+          "building_id",
+          "building_name"
+        ],
+        "type": "object"
+      },
+      "HostelResidentListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/HostelResident"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "type": "object"
+      },
       "HostelRollCall": {
         "additionalProperties": false,
         "description": "One hostel roll-call (attendance) session for a building and date.",
@@ -7832,6 +8042,87 @@
         "required": [
           "data",
           "pagination"
+        ],
+        "type": "object"
+      },
+      "HostelSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "building_type": {
+            "enum": [
+              "boys",
+              "girls",
+              "mixed",
+              "staff"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "occupied_beds": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "open_tickets": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "out_now": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pending_applications": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pending_out_passes": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "inactive",
+              "maintenance"
+            ],
+            "type": "string"
+          },
+          "total_beds": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "building_id",
+          "name",
+          "building_type",
+          "status",
+          "total_beds",
+          "occupied_beds",
+          "out_now",
+          "pending_out_passes",
+          "pending_applications",
+          "open_tickets"
+        ],
+        "type": "object"
+      },
+      "HostelSummaryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/HostelSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data"
         ],
         "type": "object"
       },
@@ -8942,6 +9233,25 @@
           "roles"
         ],
         "type": "object"
+      },
+      "InvitationCreated": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Invitation"
+          },
+          {
+            "properties": {
+              "accept_token": {
+                "description": "Single-use acceptance token. Shown once, only in this response.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "accept_token"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "InvitationListResponse": {
         "additionalProperties": false,
@@ -12720,6 +13030,86 @@
         },
         "type": "object"
       },
+      "StaffListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StaffMember"
+            },
+            "type": "array"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/PaginationMeta"
+          }
+        },
+        "required": [
+          "data",
+          "pagination"
+        ],
+        "type": "object"
+      },
+      "StaffMember": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignment"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "display_name",
+          "roles",
+          "status",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "StaffUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/RoleAssignment"
+            },
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "suspended"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Student": {
         "additionalProperties": false,
         "properties": {
@@ -13751,6 +14141,228 @@
         ],
         "type": "object"
       },
+      "TimetableGenerateRequest": {
+        "additionalProperties": false,
+        "description": "Lessons to place on a day and period grid.",
+        "properties": {
+          "academic_year_id": {
+            "description": "Academic year the plan is for.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "arrangement": {
+            "description": "Pick another arrangement of the same lessons. The same number gives the same week.",
+            "type": "integer"
+          },
+          "days": {
+            "description": "School days.",
+            "items": {
+              "description": "Day of week, 1 is Monday and 7 is Sunday.",
+              "maximum": 7,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "maxItems": 7,
+            "minItems": 1,
+            "type": "array"
+          },
+          "lessons": {
+            "description": "Lessons to place. Each class named here is planned as a whole.",
+            "items": {
+              "$ref": "#/components/schemas/TimetableLesson"
+            },
+            "type": "array"
+          },
+          "periods": {
+            "description": "Lesson times, not overlapping.",
+            "items": {
+              "$ref": "#/components/schemas/TimetablePeriod"
+            },
+            "type": "array"
+          },
+          "save": {
+            "description": "Save the plan. Default false returns a preview.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "academic_year_id",
+          "days",
+          "periods",
+          "lessons"
+        ],
+        "type": "object"
+      },
+      "TimetableGenerateResponse": {
+        "additionalProperties": false,
+        "description": "The planned week.",
+        "properties": {
+          "data": {
+            "description": "Placed lessons.",
+            "items": {
+              "$ref": "#/components/schemas/TimetablePlannedSlot"
+            },
+            "type": "array"
+          },
+          "saved": {
+            "description": "True when the plan was saved.",
+            "type": "boolean"
+          },
+          "unplaced": {
+            "description": "Lessons that did not fit; per_week is the number left over.",
+            "items": {
+              "$ref": "#/components/schemas/TimetableLesson"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "data",
+          "unplaced",
+          "saved"
+        ],
+        "type": "object"
+      },
+      "TimetableLesson": {
+        "additionalProperties": false,
+        "description": "One subject of one class: who teaches it, where, and how many times a week.",
+        "properties": {
+          "per_week": {
+            "description": "Lessons a week. In the setup response, 0 means no slots yet.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "room": {
+            "description": "Room or lab.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "staff_user_id": {
+            "description": "Teacher user id; empty in the setup response when nobody is known to teach it.",
+            "type": "string"
+          },
+          "structure_id": {
+            "description": "Class the lesson is for.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subject_id": {
+            "description": "Subject taught.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "structure_id",
+          "subject_id",
+          "staff_user_id",
+          "per_week"
+        ],
+        "type": "object"
+      },
+      "TimetablePeriod": {
+        "additionalProperties": false,
+        "description": "One lesson time in the school day.",
+        "properties": {
+          "ends_at": {
+            "description": "End time, HH:MM.",
+            "maxLength": 5,
+            "type": "string"
+          },
+          "starts_at": {
+            "description": "Start time, HH:MM.",
+            "maxLength": 5,
+            "type": "string"
+          }
+        },
+        "required": [
+          "starts_at",
+          "ends_at"
+        ],
+        "type": "object"
+      },
+      "TimetablePlannedSlot": {
+        "additionalProperties": false,
+        "description": "One placed lesson.",
+        "properties": {
+          "day_of_week": {
+            "description": "Day of week, 1 is Monday and 7 is Sunday.",
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ends_at": {
+            "description": "End time, HH:MM.",
+            "maxLength": 5,
+            "type": "string"
+          },
+          "room": {
+            "description": "Room or lab.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "staff_user_id": {
+            "description": "Teacher.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "starts_at": {
+            "description": "Start time, HH:MM.",
+            "maxLength": 5,
+            "type": "string"
+          },
+          "structure_id": {
+            "description": "Class.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subject_id": {
+            "description": "Subject.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "structure_id",
+          "subject_id",
+          "staff_user_id",
+          "room",
+          "day_of_week",
+          "starts_at",
+          "ends_at"
+        ],
+        "type": "object"
+      },
+      "TimetableSetupResponse": {
+        "additionalProperties": false,
+        "description": "Starting point for planning a timetable.",
+        "properties": {
+          "academic_year_id": {
+            "description": "Current academic year; empty when none exists.",
+            "type": "string"
+          },
+          "lessons": {
+            "description": "Subjects of each class.",
+            "items": {
+              "$ref": "#/components/schemas/TimetableLesson"
+            },
+            "type": "array"
+          },
+          "teachers": {
+            "description": "People who can teach.",
+            "items": {
+              "$ref": "#/components/schemas/TimetableTeacher"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "academic_year_id",
+          "teachers",
+          "lessons"
+        ],
+        "type": "object"
+      },
       "TimetableSlot": {
         "additionalProperties": false,
         "properties": {
@@ -13973,6 +14585,26 @@
           }
         },
         "required": [],
+        "type": "object"
+      },
+      "TimetableTeacher": {
+        "additionalProperties": false,
+        "description": "One person who can be given lessons.",
+        "properties": {
+          "id": {
+            "description": "User id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Display name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
         "type": "object"
       },
       "Transcript": {
@@ -39800,6 +40432,70 @@
         "x-required-permission": "hostel.leave.approve"
       }
     },
+    "/api/v1/hostel/residents": {
+      "get": {
+        "description": "Name and room of every student living in the hostels the caller may see. Requires permission hostel.gate.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "operationId": "listHostelResidents",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostelResidentListResponse"
+                }
+              }
+            },
+            "description": "Hostel residents."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission hostel.structure.read is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission hostel.structure.read is required."
+          }
+        },
+        "summary": "List hostel residents",
+        "tags": [
+          "Hostel"
+        ],
+        "x-domain": "hostel",
+        "x-phase": 4,
+        "x-required-permission": "hostel.gate.read"
+      }
+    },
     "/api/v1/hostel/roll-calls": {
       "get": {
         "description": "Lists HostelRollCall of the session tenant. Requires permission hostel.rollcall.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
@@ -40639,6 +41335,70 @@
         "x-domain": "hostel",
         "x-phase": 4,
         "x-required-permission": "hostel.inventory.manage"
+      }
+    },
+    "/api/v1/hostel/summary": {
+      "get": {
+        "description": "Beds, students out and open requests for every hostel the caller may see. A warden scoped to a hostel_building sees only that hostel. Requires permission hostel.structure.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "operationId": "getHostelSummary",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostelSummaryResponse"
+                }
+              }
+            },
+            "description": "Hostel figures."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission hostel.structure.read is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission hostel.structure.read is required."
+          }
+        },
+        "summary": "Hostels at a glance",
+        "tags": [
+          "Hostel"
+        ],
+        "x-domain": "hostel",
+        "x-phase": 4,
+        "x-required-permission": "hostel.structure.read"
       }
     },
     "/api/v1/hostel/tickets": {
@@ -43039,7 +43799,7 @@
         "x-required-permission": "identity.user.read"
       },
       "post": {
-        "description": "Invites a user into the session tenant with scoped roles, effective on acceptance. The invitation is emailed out of band by the notifications domain; this endpoint returns the invitation record, never the acceptance token. Requires permission identity.user.invite and, for the assigned roles, identity.role.assign. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "description": "Invites a user into the session tenant with scoped roles, effective on acceptance. The response returns accept_token once, to the inviter, who passes the link on; no list or read returns it. An email that already has active access returns 409 identity.already_member. Requires permission identity.user.invite and, for the assigned roles, identity.role.assign. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
         "parameters": [
           {
             "$ref": "#/components/parameters/CorrelationIdHeader"
@@ -43066,7 +43826,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Invitation"
+                  "$ref": "#/components/schemas/InvitationCreated"
                 }
               }
             },
@@ -43325,6 +44085,205 @@
         "tags": [
           "Identity"
         ]
+      }
+    },
+    "/api/v1/identity/users": {
+      "get": {
+        "description": "Lists the staff accounts of the session tenant by name. Parents and students are not included. Requires permission identity.user.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "operationId": "listStaff",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/PageQuery"
+          },
+          {
+            "$ref": "#/components/parameters/PageSizeQuery"
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "suspended"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffListResponse"
+                }
+              }
+            },
+            "description": "Staff accounts."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Not permitted to read invitations in this tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not permitted to read invitations in this tenant."
+          }
+        },
+        "summary": "List staff accounts",
+        "tags": [
+          "Identity"
+        ],
+        "x-required-permission": "identity.user.read"
+      }
+    },
+    "/api/v1/identity/users/{userId}": {
+      "patch": {
+        "description": "Changes roles, access, or both. Suspending ends every open session in this tenant. The caller cannot change their own account (409 identity.own_account). Requires permission identity.user.manage and, for roles, identity.role.assign. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "operationId": "updateStaff",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "description": "User id of the staff member.",
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffMember"
+                }
+              }
+            },
+            "description": "Staff member updated."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Not permitted to manage users in this tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not permitted to manage users in this tenant."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.invitation_not_found",
+                    "message": "No invitation with this id exists in the session tenant.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No invitation with this id exists in the session tenant."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.invitation_not_pending",
+                    "message": "Only a pending invitation can be cancelled.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Only a pending invitation can be cancelled."
+          }
+        },
+        "summary": "Change a staff member",
+        "tags": [
+          "Identity"
+        ],
+        "x-required-permission": "identity.user.manage"
       }
     },
     "/api/v1/institution/academic-years": {
@@ -49919,6 +50878,182 @@
           }
         },
         "summary": "Check timetable conflicts",
+        "tags": [
+          "Timetable"
+        ],
+        "x-domain": "timetable",
+        "x-phase": 2,
+        "x-required-permission": "academics.timetable.manage"
+      }
+    },
+    "/api/v1/timetable/generate": {
+      "post": {
+        "description": "Places a week of lessons with no class, teacher, or room clash. With save true, replaces the current slots of the planned classes in the academic year, only when every lesson fits. Requires permission academics.timetable.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "$ref": "#/components/parameters/CsrfTokenHeader"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKeyHeader"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TimetableGenerateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimetableGenerateResponse"
+                }
+              }
+            },
+            "description": "The planned week, and any lessons that did not fit."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "timetable.validation_failed",
+                    "message": "Request failed validation.",
+                    "module": "timetable"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Request failed validation."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission academics.timetable.manage is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission academics.timetable.manage is required."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "timetable.conflict",
+                    "message": "Some lessons do not fit; nothing was saved.",
+                    "module": "timetable"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Some lessons do not fit; nothing was saved."
+          }
+        },
+        "summary": "Plan or save a timetable",
+        "tags": [
+          "Timetable"
+        ],
+        "x-domain": "timetable",
+        "x-phase": 2,
+        "x-required-permission": "academics.timetable.manage"
+      }
+    },
+    "/api/v1/timetable/setup": {
+      "get": {
+        "description": "Teachers who can be given lessons, and each class's subjects with their current teacher, room, and lessons a week. Requires permission academics.timetable.manage. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TimetableSetupResponse"
+                }
+              }
+            },
+            "description": "Planner setup."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission academics.timetable.manage is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission academics.timetable.manage is required."
+          }
+        },
+        "summary": "Get the timetable planner setup",
         "tags": [
           "Timetable"
         ],

@@ -1,12 +1,14 @@
+import { Chevron, Select } from './Select';
+import { prettyFilterValue } from './ListChrome';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, activeMembership } from '../lib/auth';
-import { sessionRoleNames } from '../lib/permissions';
-import { visibleNavGroups, type NavItem } from './nav';
+import { hasPermission, sessionRoleNames } from '../lib/permissions';
+import { canOpenPath, visibleNavGroups, type NavItem } from './nav';
 import { useEntitlements } from '../pages/Owner';
 import { useApiQuery } from './ui';
 import { InitialsAvatar, RoundIconButton, SearchScope } from './ui-lavender';
-import type { ListResponse, NotificationItem } from '../lib/types';
+import type { ListResponse, MeResponse, NotificationItem } from '../lib/types';
 
 // Search-first shell (CHANGES §4.1, ref 7). The letter sidebar is
 // gone: logo, SearchScope (scope dropdown + input + ⌘K palette),
@@ -40,36 +42,38 @@ export function useRoleOverride() {
 
 // One-line description per nav item, for the Explore mega menu.
 // The label, destination and visibility still come from nav.ts.
-const ITEM_DESCRIPTIONS: Record<string, string> = {
+export const ITEM_DESCRIPTIONS: Record<string, string> = {
   'nav-dashboard': 'Your day at a glance',
-  'nav-students': 'Enrolled students and profiles',
-  'nav-staff': 'Teachers and school staff',
-  'nav-guardians': 'Parents and guardians',
-  'nav-admissions': 'Applications and enquiries',
-  'nav-classes': 'Classes and sections',
-  'nav-timetable': 'Weekly class timetable',
-  'nav-attendance': 'Sessions and summaries',
-  'nav-assessments': 'Assessments and marks entry',
-  'nav-results': 'Report cards and results',
-  'nav-fee-plans': 'Fee structures and plans',
+  'nav-students': 'Profiles, classes and records',
+  'nav-staff': 'Add people, set roles, remove access',
+  'nav-guardians': 'Contacts for each family',
+  'nav-admissions': 'Applications to review',
+  'nav-classes': 'Class lists and strength',
+  'nav-timetable': 'Create and edit the week',
+  'nav-attendance': 'Daily marks by class',
+  'nav-assessments': 'Tests and marks entry',
+  'nav-results': 'Report cards by term',
+  'nav-fee-plans': 'What each class pays',
   'nav-invoices': 'Bills, due and overdue',
-  'nav-payments': 'Payments received',
-  'nav-concessions': 'Concessions and waivers',
-  'nav-refunds': 'Refund requests',
-  'nav-finance-reports': 'Reconciliation and reports',
-  'nav-hostel': 'Beds, rooms and out-passes',
+  'nav-payments': 'Money received',
+  'nav-concessions': 'Discounts on fees',
+  'nav-refunds': 'Requests to approve',
+  'nav-finance-reports': 'Collected against billed',
+  'nav-hostel': 'Out-passes, visitors, complaints',
+  'nav-hostel-buildings': 'Add hostels, beds and wardens',
+  'nav-hostel-gate': 'Who is in and who is out',
   'nav-transport': 'Routes, vehicles and trips',
   'nav-library': 'Catalogue and loans',
   'nav-facilities': 'Rooms and bookings',
-  'nav-announcements': 'School-wide announcements',
-  'nav-messages': 'Conversations with families',
-  'nav-notification-rules': 'Alert rules and templates',
-  'nav-analytics': 'Dashboards and trends',
-  'nav-exports': 'Report exports',
-  'nav-settings': 'Institution settings',
-  'nav-roles': 'Roles and permissions',
-  'nav-audit': 'Audit trail',
-  'nav-logs': 'System logs',
+  'nav-announcements': 'Notices to the whole school',
+  'nav-messages': 'Chats with families',
+  'nav-notification-rules': 'When alerts are sent',
+  'nav-analytics': 'Fees, attendance and results',
+  'nav-exports': 'Download your data',
+  'nav-settings': 'School name, year and terms',
+  'nav-roles': 'Who can see and do what',
+  'nav-audit': 'Every change, by person',
+  'nav-logs': 'Technical events and errors',
 };
 
 // One outline icon per nav group (1.5px stroke, currentColor).
@@ -141,7 +145,14 @@ function GroupIcon({ group }: { group: string }) {
   }
 }
 
-const SEARCH_SCOPES = ['Everything', 'Students', 'Staff', 'Invoices', 'Messages', 'Audit'] as const;
+const SEARCH_SCOPES = [
+  { name: 'Everything', path: '/students' },
+  { name: 'Students', path: '/students' },
+  { name: 'Staff', path: '/people/staff' },
+  { name: 'Invoices', path: '/finance/invoices' },
+  { name: 'Messages', path: '/messages' },
+  { name: 'Audit', path: '/admin/audit' },
+];
 
 // Where a scope search lands. Students and Staff filter through
 // ListPage's ?q=; the other lists have no query filter, so the
@@ -165,17 +176,25 @@ function destinationForScope(scope: string, query: string): string {
   }
 }
 
-// Context-aware "+ New". Where a create wizard exists, the pill
-// opens it: the fee-plan wizard on fee plans, the admit-student
-// wizard on admissions. Otherwise the pill deep-links to the
-// intake or list page for the current domain: the invoices list
-// for a new invoice, announcements for a new notice.
-function newActionForPath(pathname: string): { label: string; to: string } {
-  if (pathname.startsWith('/finance/fee-plans')) return { label: 'New fee plan', to: '/finance/fee-plans/new' };
-  if (pathname.startsWith('/people/admissions')) return { label: 'New student', to: '/people/admissions/new' };
-  if (pathname.startsWith('/finance')) return { label: 'New invoice', to: '/finance/invoices' };
-  if (pathname.startsWith('/communication') || pathname.startsWith('/messages')) return { label: 'New notice', to: '/communication/announcements' };
-  return { label: 'New student', to: '/people/admissions' };
+// The one ink button in the header: the most useful thing this person
+// can start here. The page's own action wins, then their main job. A
+// job that starts nothing gets no button.
+const NEW_ACTIONS: { label: string; to: string; perm: string; on?: string[] }[] = [
+  { label: 'New fee plan', to: '/finance/fee-plans/new', perm: 'finance.fee.configure', on: ['/finance/fee-plans'] },
+  { label: 'New student', to: '/people/admissions/new', perm: 'admissions.application.review', on: ['/people/admissions'] },
+  { label: 'Add staff', to: '/people/staff?add=1', perm: 'identity.user.invite', on: ['/people/staff', '/admin/roles'] },
+  { label: 'Add hostel', to: '/campus/hostel/buildings?add=1', perm: 'hostel.structure.manage', on: ['/campus/hostel/buildings'] },
+  { label: 'New invoice', to: '/finance/invoices', perm: 'finance.invoice.manage', on: ['/finance'] },
+  { label: 'New notice', to: '/communication/announcements', perm: 'communication.moderate', on: ['/communication', '/messages'] },
+  { label: 'New student', to: '/people/admissions', perm: 'admissions.application.review' },
+  { label: 'Mark attendance', to: '/academics/attendance', perm: 'academics.structure.read' },
+  { label: 'New invoice', to: '/finance/invoices', perm: 'finance.invoice.manage' },
+  { label: 'Gate entry', to: '/campus/hostel/gate', perm: 'hostel.gate.record' },
+];
+
+function newActionFor(me: MeResponse | null, pathname: string) {
+  const mine = NEW_ACTIONS.filter((a) => hasPermission(me, a.perm));
+  return mine.find((a) => a.on?.some((p) => pathname.startsWith(p))) ?? mine.find((a) => !a.on);
 }
 
 const bellIcon = (
@@ -277,7 +296,11 @@ export function Shell() {
   }, [allItems, paletteQuery]);
   const paletteSelection = paletteMatches[Math.min(paletteIndex, Math.max(paletteMatches.length - 1, 0))];
 
-  const newAction = newActionForPath(location.pathname);
+  const currentItem = allItems
+    .filter((i) => location.pathname === i.to || location.pathname.startsWith(`${i.to}/`))
+    .sort((x, y) => y.to.length - x.to.length)[0];
+  const newAction = newActionFor(me, location.pathname);
+  const scopes = SEARCH_SCOPES.filter((s) => canOpenPath(me, s.path)).map((s) => s.name);
   const displayName = me?.user.display_name ?? '';
 
   const explorePanel = (sheet: boolean) => (
@@ -285,14 +308,15 @@ export function Shell() {
       data-testid={sheet ? 'explore-sheet' : 'explore-menu'}
       role="menu"
       aria-label="Explore"
+      className="menu-panel"
       style={
         sheet
           ? { position: 'fixed', inset: 0, zIndex: 50, background: 'var(--color-surfaceBg)', overflowY: 'auto', padding: 'var(--spacing-lg)' }
           : {
               position: 'absolute',
               top: 'calc(100% + var(--spacing-sm))',
-              left: 'var(--spacing-md)',
-              right: 'var(--spacing-md)',
+              left: 'var(--spacing-xl)',
+              right: 'var(--spacing-xl)',
               zIndex: 50,
               background: 'var(--color-surfaceSurface)',
               border: '1px solid var(--color-surfaceBorder)',
@@ -304,61 +328,24 @@ export function Shell() {
             }
       }
     >
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--spacing-md)' }}>
-        <span style={{ fontSize: 'var(--text-label-size)', fontWeight: 600, color: 'var(--color-textSecondary)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-          Explore
-        </span>
-        <button
-          type="button"
-          data-testid={sheet ? 'explore-sheet-close' : 'explore-menu-close'}
-          onClick={() => setExploreOpen(false)}
-          aria-label="Close menu"
-          style={{ background: 'none', border: '1px solid var(--color-surfaceBorder)', borderRadius: 'var(--radius-control)', padding: 'var(--spacing-xs) var(--spacing-sm)', cursor: 'pointer', color: 'inherit' }}
-        >
-          Close
-        </button>
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--spacing-lg)' }}>
+      <button type="button" className="btn menu-close" data-testid={sheet ? 'explore-sheet-close' : 'explore-menu-close'} onClick={() => setExploreOpen(false)} aria-label="Close menu">
+        Close
+      </button>
+      <div className="menu-groups">
         {groups.map((g) => (
-          <div key={g.label}>
-            <div style={{ fontSize: 'var(--text-caption-size)', fontWeight: 600, color: 'var(--color-textMuted)', textTransform: 'uppercase', letterSpacing: '0.1em', marginBottom: 'var(--spacing-sm)' }}>
-              {g.label}
-            </div>
+          <section key={g.label} aria-label={g.label} className="menu-group">
+            <h2><span className="menu-icon"><GroupIcon group={g.label} /></span>{g.label}</h2>
             {g.items.map((item) => {
-              const active = location.pathname === item.to || (item.to !== '/home' && location.pathname.startsWith(item.to));
+              // The longest match wins, so Hostel gate does not also light Hostel.
+              const active = item === currentItem;
               return (
-                <Link
-                  key={item.testId}
-                  to={item.to}
-                  data-testid={item.testId}
-                  role="menuitem"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setExploreOpen(false)}
-                  style={{
-                    display: 'flex',
-                    gap: 'var(--spacing-sm)',
-                    alignItems: 'flex-start',
-                    padding: 'var(--spacing-sm)',
-                    borderRadius: 'var(--radius-control)',
-                    textDecoration: 'none',
-                    color: active ? 'var(--color-brandPrimary)' : 'var(--color-textTextPrimary)',
-                    background: active ? 'var(--color-brandPrimaryContainer)' : 'transparent',
-                    minHeight: 'var(--touch-min-target)',
-                  }}
-                >
-                  <span style={{ flexShrink: 0, marginTop: '2px', color: 'var(--color-textSecondary)' }}>
-                    <GroupIcon group={g.label} />
-                  </span>
-                  <span style={{ minWidth: 0 }}>
-                    <span style={{ display: 'block', fontWeight: active ? 600 : 500 }}>{item.label}</span>
-                    <span style={{ display: 'block', fontSize: 'var(--text-caption-size)', color: 'var(--color-textSecondary)' }}>
-                      {ITEM_DESCRIPTIONS[item.testId] ?? ''}
-                    </span>
-                  </span>
+                <Link key={item.testId} to={item.to} data-testid={item.testId} role="menuitem" aria-current={active ? 'page' : undefined} onClick={() => setExploreOpen(false)} className="menu-item">
+                  <span className="row-title">{item.label}</span>
+                  <span className="row-sub">{ITEM_DESCRIPTIONS[item.testId] ?? ''}</span>
                 </Link>
               );
             })}
-          </div>
+          </section>
         ))}
       </div>
     </div>
@@ -367,6 +354,7 @@ export function Shell() {
   const accountMenu = (
     <div
       data-testid="account-menu"
+      className="menu-panel"
       style={{
         position: 'absolute',
         top: 'calc(100% + var(--spacing-sm))',
@@ -377,69 +365,59 @@ export function Shell() {
         borderRadius: 'var(--radius-card)',
         boxShadow: 'var(--shadow)',
         padding: 'var(--spacing-md)',
-        width: '280px',
+        width: '320px',
       }}
     >
-      <div style={{ padding: 'var(--spacing-xs) var(--spacing-sm) var(--spacing-sm)', fontWeight: 600 }}>{displayName}</div>
-      <label style={{ display: 'flex', gap: 'var(--spacing-xs)', alignItems: 'center', fontSize: 'var(--text-caption-size)', padding: 'var(--spacing-xs) var(--spacing-sm)' }}>
-        Campus
-        <select
-          data-testid="campus-switcher"
+      <div style={{ padding: 'var(--spacing-xs) var(--spacing-sm) var(--spacing-md)' }}>
+        <div style={{ fontWeight: 600 }}>{displayName}</div>
+        <div className="row-sub">{me?.user.email}</div>
+      </div>
+      <div className="field-row">
+        <span>Campus</span>
+        <Select
+          label="Switch campus"
+          testId="campus-switcher"
           value={me?.active_tenant_id ?? ''}
-          onChange={(e) => {
-            const m = me?.memberships.find((x) => x.tenant_id === e.target.value);
+          onChange={(id) => {
+            const m = me?.memberships.find((x) => x.tenant_id === id);
             if (m) void selectTenant(m.id);
           }}
-          aria-label="Switch campus"
-          style={{ padding: 'var(--spacing-xs)', borderRadius: 'var(--radius-control)', background: 'var(--color-surfaceBg)', color: 'inherit', flex: 1, minWidth: 0 }}
-        >
-          {(me?.memberships ?? []).map((m) => (
-            <option key={m.id} value={m.tenant_id}>
-              {m.tenant_name || 'Campus'}
-            </option>
-          ))}
-        </select>
-      </label>
+          options={(me?.memberships ?? []).filter((m) => m.status === 'active').map((m) => ({ value: m.tenant_id, label: m.tenant_name || 'Campus' }))}
+        />
+      </div>
       {roles.length > 1 ? (
-        <label style={{ display: 'flex', gap: 'var(--spacing-xs)', alignItems: 'center', fontSize: 'var(--text-caption-size)', padding: 'var(--spacing-xs) var(--spacing-sm)' }}>
-          Role
-          <select
-            data-testid="role-switcher"
+        <div className="field-row">
+          <span>Role</span>
+          <Select
+            label="Switch role view"
+            testId="role-switcher"
             value={roleOverride ?? ''}
-            onChange={(e) => setRoleOverride(e.target.value || null)}
-            aria-label="Switch role view"
-            style={{ padding: 'var(--spacing-xs)', borderRadius: 'var(--radius-control)', background: 'var(--color-surfaceBg)', color: 'inherit', flex: 1, minWidth: 0 }}
-          >
-            <option value="">All my roles</option>
-            {roles.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </label>
+            onChange={(r) => setRoleOverride(r || null)}
+            options={[{ value: '', label: 'All my roles' }, ...roles.map((r) => ({ value: r, label: prettyFilterValue(r) }))]}
+          />
+        </div>
       ) : null}
-      <label style={{ display: 'flex', gap: 'var(--spacing-xs)', alignItems: 'center', fontSize: 'var(--text-caption-size)', padding: 'var(--spacing-xs) var(--spacing-sm)' }}>
-        Theme
-        <select
-          data-testid="theme-switcher"
+      <div className="field-row">
+        <span>Theme</span>
+        <Select
+          label="Colour theme"
+          testId="theme-switcher"
           value={theme}
-          onChange={(e) => setTheme(e.target.value as ThemeMode)}
-          aria-label="Colour theme"
-          style={{ padding: 'var(--spacing-xs)', borderRadius: 'var(--radius-control)', background: 'var(--color-surfaceBg)', color: 'inherit', flex: 1, minWidth: 0 }}
-        >
-          <option value="lavender">Lavender</option>
-          <option value="lavender-dark">Lavender dark</option>
-          <option value="light">Light</option>
-          <option value="dark">Dark</option>
-          <option value="high-contrast">High contrast</option>
-        </select>
-      </label>
+          onChange={(t) => setTheme(t as ThemeMode)}
+          options={[
+            { value: 'lavender', label: 'Default' },
+            { value: 'lavender-dark', label: 'Lavender dark' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+            { value: 'high-contrast', label: 'High contrast' },
+          ]}
+        />
+      </div>
       <button
         type="button"
         data-testid="sign-out"
         onClick={() => void logout().then(() => navigate('/login'))}
-        style={{ width: '100%', marginTop: 'var(--spacing-sm)', background: 'none', border: '1px solid var(--color-surfaceBorder)', borderRadius: 'var(--radius-control)', padding: 'var(--spacing-xs) var(--spacing-sm)', cursor: 'pointer', color: 'inherit' }}
+        style={{ width: '100%', minHeight: 'var(--touch-min-target)', marginTop: 'var(--spacing-sm)', background: 'none', border: '1px solid var(--color-surfaceBorder)', borderRadius: 'var(--radius-pill)', padding: 'var(--spacing-xs) var(--spacing-sm)', cursor: 'pointer', color: 'inherit' }}
       >
         Sign out
       </button>
@@ -463,9 +441,10 @@ export function Shell() {
             style={{
               maxWidth: '1280px',
               margin: '0 auto',
-              padding: 'var(--spacing-sm) var(--spacing-lg)',
+              padding: 'var(--spacing-sm) var(--spacing-xl)',
               display: 'flex',
-              gap: 'var(--spacing-md)',
+              gap: narrow ? 'var(--spacing-sm)' : 'var(--spacing-md)',
+              flexWrap: narrow ? 'wrap' : 'nowrap',
               alignItems: 'center',
               position: 'relative',
             }}
@@ -473,22 +452,22 @@ export function Shell() {
             <Link
               to="/home"
               data-testid="shell-logo"
-              style={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--text-title-size)', flexShrink: 0 }}
+              style={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--text-title-size)', flexShrink: 0, borderRadius: 'var(--radius-control)' }}
             >
-              <span aria-hidden="true" style={{ color: 'var(--color-brandPrimary)' }}>◉</span> {tenantName || 'School Platform'}
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.75" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="10" cy="10" r="5" fill="currentColor" /></svg> {tenantName || 'School Platform'}
             </Link>
             {narrow ? (
               <RoundIconButton icon={searchIcon} label="Search" testId="search-icon-button" onClick={() => { setPaletteQuery(''); setPaletteIndex(0); setPaletteOpen(true); }} />
-            ) : (
+            ) : scopes.length === 0 ? <div style={{ flex: 1 }} /> : (
               <div style={{ flex: 1, minWidth: 0 }}>
                 <SearchScope
-                  scopes={[...SEARCH_SCOPES]}
-                  scope={scope}
+                  scopes={scopes}
+                  scope={scopes.includes(scope) ? scope : scopes[0]}
                   onScopeChange={setScope}
                   value={search}
                   onChange={setSearch}
-                  placeholder="Search students, invoices, staff…"
-                  onSubmit={() => navigate(destinationForScope(scope, search))}
+                  placeholder={scopes.includes('Staff') ? 'Search students, invoices, staff…' : 'Search…'}
+                  onSubmit={() => navigate(destinationForScope(scopes.includes(scope) ? scope : scopes[0], search))}
                 />
               </div>
             )}
@@ -506,11 +485,15 @@ export function Shell() {
                 cursor: 'pointer',
                 color: 'inherit',
                 fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 'var(--spacing-xs)',
                 minHeight: 'var(--touch-min-target)',
                 flexShrink: 0,
               }}
             >
-              Explore ▾
+              Explore
+              <Chevron open={exploreOpen} />
             </button>
             <span style={{ position: 'relative', flexShrink: 0 }}>
               <RoundIconButton
@@ -551,39 +534,23 @@ export function Shell() {
                 aria-label={`Account: ${displayName}`}
                 aria-expanded={accountOpen}
                 onClick={() => { setAccountOpen((v) => !v); setExploreOpen(false); }}
+                className="avatar-btn"
                 style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', borderRadius: 'var(--radius-pill)' }}
               >
                 <InitialsAvatar name={displayName || '?'} testId="user-avatar" />
               </button>
               {accountOpen ? accountMenu : null}
             </span>
-            <Link
-              to={newAction.to}
-              data-testid="new-action"
-              style={{
-                background: 'var(--color-textTextPrimary)',
-                color: 'var(--color-surfaceSurface)',
-                borderRadius: 'var(--radius-pill)',
-                padding: 'var(--spacing-xs) var(--spacing-md)',
-                textDecoration: 'none',
-                fontWeight: 600,
-                minHeight: 'var(--touch-min-target)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                flexShrink: 0,
-              }}
-            >
-              + {newAction.label}
-            </Link>
+            {newAction ? <Link to={newAction.to} data-testid="new-action" className="btn btn-ink">+ {newAction.label}</Link> : null}
             {!narrow && exploreOpen ? explorePanel(false) : null}
           </div>
         </header>
         {narrow && exploreOpen ? explorePanel(true) : null}
-        <main style={{ flex: 1, width: '100%', maxWidth: '1280px', margin: '0 auto', padding: 'var(--spacing-lg) var(--spacing-xl)' }}>
+        <main style={{ flex: 1, width: '100%', maxWidth: '1280px', margin: '0 auto', padding: 'var(--spacing-xl)' }}>
           <Outlet />
         </main>
         {tenantName ? (
-          <footer style={{ padding: 'var(--spacing-md) var(--spacing-lg)', color: 'var(--color-textMuted)', fontSize: 'var(--text-caption-size)', textAlign: 'center' }}>
+          <footer style={{ padding: 'var(--spacing-md) var(--spacing-lg)', color: 'var(--color-textTextMuted)', fontSize: 'var(--text-caption-size)', textAlign: 'center' }}>
             {tenantName} · School Platform web dashboard
           </footer>
         ) : null}
@@ -615,7 +582,7 @@ export function Shell() {
               />
               <div role="listbox" aria-label="Pages" style={{ marginTop: 'var(--spacing-sm)' }}>
                 {paletteMatches.length === 0 ? (
-                  <p style={{ color: 'var(--color-textSecondary)', padding: 'var(--spacing-sm)' }}>No pages match that search.</p>
+                  <p style={{ color: 'var(--color-textTextSecondary)', padding: 'var(--spacing-sm)' }}>No pages match that search.</p>
                 ) : (
                   paletteMatches.map((item, i) => (
                     <Link
@@ -636,12 +603,12 @@ export function Shell() {
                       }}
                     >
                       <span style={{ fontWeight: 600 }}>{item.label}</span>
-                      <span style={{ color: 'var(--color-textSecondary)', fontSize: 'var(--text-caption-size)' }}> — {ITEM_DESCRIPTIONS[item.testId] ?? ''}</span>
+                      <span style={{ color: 'var(--color-textTextSecondary)', fontSize: 'var(--text-caption-size)' }}> — {ITEM_DESCRIPTIONS[item.testId] ?? ''}</span>
                     </Link>
                   ))
                 )}
               </div>
-              <p style={{ color: 'var(--color-textMuted)', fontSize: 'var(--text-caption-size)', padding: 'var(--spacing-xs) var(--spacing-sm) 0' }}>
+              <p style={{ color: 'var(--color-textTextMuted)', fontSize: 'var(--text-caption-size)', padding: 'var(--spacing-xs) var(--spacing-sm) 0' }}>
                 ⌘K to open · Esc to close · Enter to go to the selected page
               </p>
             </div>

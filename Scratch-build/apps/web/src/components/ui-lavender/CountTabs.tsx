@@ -47,16 +47,15 @@ export function CountTabs({
               cursor: 'pointer',
               padding: 'var(--spacing-md) var(--spacing-xs)',
               fontSize: 'var(--text-body-size)',
-              fontWeight: active ? 700 : 400,
-              color: active ? 'var(--color-brandPrimary)' : 'var(--color-textTextSecondary)',
-              borderBottom: active ? 'var(--focus-width) solid var(--color-brandPrimary)' : 'var(--focus-width) solid transparent',
-              marginBottom: 'calc(var(--focus-width) * -1)',
+              fontWeight: active ? 600 : 400,
+              color: active ? 'var(--color-textTextPrimary)' : 'var(--color-textTextSecondary)',
+              borderBottom: active ? 'var(--focus-width) solid var(--color-textTextPrimary)' : 'var(--focus-width) solid transparent',
               whiteSpace: 'nowrap',
             }}
           >
             {tab.label}{' '}
             {tab.count !== undefined ? (
-              <span className="tnum" style={{ color: active ? 'var(--color-brandPrimary)' : 'var(--color-textTextMuted)', fontWeight: 600 }}>
+              <span className="tnum" style={{ color: active ? 'var(--color-textTextPrimary)' : 'var(--color-textTextSecondary)', fontWeight: 600 }}>
                 {formatCount(tab.count)}
               </span>
             ) : null}

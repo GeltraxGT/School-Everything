@@ -1,12 +1,38 @@
 import { useState } from 'react';
-import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ListPage, DetailQuery } from '../components/ListPage';
-import { GroupCountTabs, MiniBars, StatusChipRail, ViewToggle, useListView } from '../components/ListChrome';
+import { cardStyle, DetailDrawer, GroupCountTabs, MiniBars, prettyFilterValue, StatusChipRail, tableCellStyle, tableHeadStyle, ViewToggle, useListView } from '../components/ListChrome';
 import { MasonryGrid, ObjectCard, illustrationSrc, illustrations, IllustrationImg } from '../components/ui-lavender';
-import { PageHeader, useApiQuery, panelStyle, EmptyState, ErrorState, Skeleton } from '../components/ui';
-import { formatDate, formatMoney } from '../lib/format';
+import { PageHeader, useApiQuery, EmptyState, ErrorState, Skeleton } from '../components/ui';
+import { DataCard, Facts, FolderRow, Person, Quiet, StatusPill, TickBar, statusTone, toneFill, type Segment } from '../components/Data';
+import { useInvoiceNumbers, useStudentNames } from '../components/lookups';
+import { useAuth } from '../lib/auth';
+import { hasAnyPermission, hasPermission } from '../lib/permissions';
+import { Decide } from '../components/Actions';
+import { dueLabel, formatDate, formatMoney } from '../lib/format';
 import type { Concession, FeePlan, Invoice, ListResponse, Payment, Refund, Waiver } from '../lib/types';
+
+interface Reconciliation { total_collected: number; total_invoiced: number; total_outstanding: number; total_overdue: number; currency: string }
+const useReconciliation = (enabled = true) => useApiQuery<Reconciliation>(['finance', 'reconciliation'], '/api/v1/finance/reconciliation', {}, enabled);
+
+const moneyParts = (r: Reconciliation): Segment[] => [
+  { label: 'Collected', value: r.total_collected, tone: 'money', text: formatMoney(r.total_collected, r.currency) },
+  { label: 'Overdue', value: r.total_overdue, tone: 'alert', text: formatMoney(r.total_overdue, r.currency) },
+  { label: 'Not due yet', value: Math.max(r.total_invoiced - r.total_collected - r.total_overdue, 0), tone: 'rest', text: formatMoney(Math.max(r.total_invoiced - r.total_collected - r.total_overdue, 0), r.currency) },
+];
+
+/** School-wide money above a finance list. Families never see it,
+ *  and it stays out of the way if the total cannot be read. */
+function MoneySummary() {
+  const { me } = useAuth();
+  const recon = useReconciliation(hasAnyPermission(me, ['finance.ledger.read', 'analytics.reports.read']));
+  if (!recon.data) return null;
+  return (
+    <DataCard title={`${formatMoney(recon.data.total_invoiced, recon.data.currency)} invoiced`} testId="money-summary">
+      <TickBar segments={moneyParts(recon.data)} />
+    </DataCard>
+  );
+}
 
 // Finance. The invoice list opens a detail drawer (Radix Dialog,
 // token-themed); the same detail is a full page at
@@ -19,33 +45,24 @@ export function InvoiceDetailContent({ invoice }: { invoice: Invoice }) {
   return (
     <div data-testid="invoice-detail">
       <h2 style={{ fontSize: 'var(--text-title-size)', marginTop: 0 }}>{invoice.invoice_number}</h2>
-      <dl>
-        <dt>Status</dt>
-        <dd>{invoice.status}</dd>
-        <dt>Total</dt>
-        <dd className="tnum">{formatMoney(invoice.total_amount, invoice.currency)}</dd>
-        <dt>Paid</dt>
-        <dd className="tnum">{formatMoney(invoice.paid_amount, invoice.currency)}</dd>
-        <dt>Outstanding</dt>
-        <dd className="tnum">{formatMoney(invoice.outstanding_amount, invoice.currency)}</dd>
-        <dt>Due</dt>
-        <dd>{formatDate(invoice.due_date)}</dd>
-      </dl>
-      <p>
-        Student: <Link to={`/students/${invoice.student_id}`}>Open student profile ›</Link>
-      </p>
-      <h3>Lines</h3>
+      <Facts
+        items={[
+          { label: 'Status', value: <StatusPill status={invoice.status} /> },
+          { label: 'Total', value: formatMoney(invoice.total_amount, invoice.currency) },
+          { label: 'Paid', value: formatMoney(invoice.paid_amount, invoice.currency) },
+          { label: 'Still due', value: formatMoney(invoice.outstanding_amount, invoice.currency) },
+          { label: 'Due date', value: invoice.outstanding_amount > 0 ? `${formatDate(invoice.due_date)} (${dueLabel(invoice.due_date).toLowerCase()})` : formatDate(invoice.due_date) },
+        ]}
+      />
+      <h3 style={{ fontWeight: 600, marginTop: 'var(--spacing-xl)' }}>What it is for</h3>
       {invoice.lines.length === 0 ? (
-        <p style={{ color: 'var(--color-textSecondary)' }}>No lines on this invoice.</p>
+        <Quiet>No lines on this invoice.</Quiet>
       ) : (
-        <ul>
-          {invoice.lines.map((l, i) => (
-            <li key={i}>
-              {l.description ?? l.fee_head_id ?? 'Line'} — <span className="tnum">{formatMoney(l.amount, invoice.currency)}</span>
-            </li>
-          ))}
-        </ul>
+        <Facts items={invoice.lines.map((l) => ({ label: l.description ?? 'Fee', value: formatMoney(l.amount, invoice.currency) }))} />
       )}
+      <p style={{ marginTop: 'var(--spacing-lg)' }}>
+        <Link to={`/students/${invoice.student_id}`}>Open student profile ›</Link>
+      </p>
     </div>
   );
 }
@@ -56,7 +73,7 @@ export function InvoiceDetailPage() {
   return (
     <div>
       <PageHeader title="Invoice" breadcrumb="Finance › Invoices › Detail" />
-      <div style={panelStyle}>
+      <div style={cardStyle}>
         <DetailQuery query={query} emptyTitle="Invoice not found" emptyBody="The invoice may have been voided, or the link is stale.">
           {(inv) => <InvoiceDetailContent invoice={inv} />}
         </DetailQuery>
@@ -78,16 +95,18 @@ export function InvoicesPage() {
   );
   const drawerQuery = useApiQuery<Invoice>(['invoice', drawerId ?? undefined], `/api/v1/finance/invoices/${drawerId ?? ''}`, {}, drawerId !== null);
   const invoices = query.data?.data ?? [];
+  const studentLabel = useStudentNames(invoices.map((inv) => inv.student_id));
   return (
     <div>
       <PageHeader title="Invoices" breadcrumb="Finance › Invoices" />
       <GroupCountTabs activeTo="/finance/invoices" />
+      {studentId ? null : <div style={{ marginBottom: 'var(--spacing-xl)' }}><MoneySummary /></div>}
       <StatusChipRail endpoint="/api/v1/finance/invoices" param="status" options={['draft', 'issued', 'partially_paid', 'paid', 'overdue', 'void']} />
       <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-lg)', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-        <p style={{ color: 'var(--color-textSecondary)', margin: 0 }}>
+        <p style={{ color: 'var(--color-textTextSecondary)', margin: 0 }}>
           {status ? <>Filtered: status = {status}. </> : null}
           {studentId ? <>Filtered: one student. </> : null}
-          <Link to="/finance/invoices?status=overdue">Overdue only ›</Link>
+          {status || studentId ? <Link to="/finance/invoices">Show all ›</Link> : null}
         </p>
         <ViewToggle view={view} onChange={setView} />
       </div>
@@ -101,14 +120,14 @@ export function InvoicesPage() {
             <ObjectCard
               key={inv.id}
               title={inv.invoice_number}
-              linkSubtitle={`${formatMoney(inv.outstanding_amount, inv.currency)} outstanding · Due ${formatDate(inv.due_date)} · ${inv.status}`}
+              linkSubtitle={`${studentLabel(inv.student_id)}, ${inv.outstanding_amount > 0 ? `${formatMoney(inv.outstanding_amount, inv.currency)} due, ${dueLabel(inv.due_date).toLowerCase()}` : 'nothing to pay'}`}
               status={
                 <MiniBars
                   bars={[
                     {
                       label: 'Paid',
                       value: inv.total_amount > 0 ? inv.paid_amount / inv.total_amount : null,
-                      color: inv.status === 'overdue' ? 'var(--color-statusDanger)' : 'var(--color-subjectsScience)',
+                      color: toneFill(statusTone(inv.status)),
                     },
                   ]}
                 />
@@ -120,19 +139,25 @@ export function InvoicesPage() {
           ))}
         </div>
       ) : (
-        <div className="table-scroll" style={panelStyle}>
+        <div className="table-scroll" style={{ ...cardStyle, maxHeight: '70vh', overflowY: 'auto', padding: 0 }}>
           <table data-testid="invoices-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
             <thead>
               <tr>
-                {['Invoice', 'Student', 'Total', 'Paid', 'Outstanding', 'Due', 'Status'].map((h) => (
-                  <th key={h} style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)', fontSize: 'var(--text-label-size)', color: 'var(--color-textSecondary)' }}>{h}</th>
+                {['Invoice', 'Student', 'Total', 'Still due', 'Due', 'Status'].map((h) => (
+                  <th
+                    key={h}
+                    scope="col"
+                    style={{ ...tableHeadStyle, position: 'sticky', top: 0, zIndex: 1, textAlign: h === 'Total' || h === 'Still due' ? 'right' : 'left', background: 'var(--color-surfaceSurface)' }}
+                  >
+                    {h}
+                  </th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {invoices.map((inv) => (
-                <tr key={inv.id} data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>
+                <tr key={inv.id} data-testid="table-row">
+                  <td style={tableCellStyle}>
                     <button
                       type="button"
                       data-testid="row-link"
@@ -142,43 +167,29 @@ export function InvoicesPage() {
                       {inv.invoice_number}
                     </button>
                   </td>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>
-                    <Link to={`/students/${inv.student_id}`}>{inv.student_id.slice(0, 8)}…</Link>
+                  <td style={tableCellStyle} data-testid="invoice-student-name">
+                    <Link to={`/students/${inv.student_id}`} style={{ color: 'inherit', textDecoration: 'none' }}><Person name={studentLabel(inv.student_id)} /></Link>
                   </td>
-                  <td className="tnum" style={{ padding: 'var(--spacing-sm)' }}>{formatMoney(inv.total_amount, inv.currency)}</td>
-                  <td className="tnum" style={{ padding: 'var(--spacing-sm)' }}>{formatMoney(inv.paid_amount, inv.currency)}</td>
-                  <td className="tnum" style={{ padding: 'var(--spacing-sm)' }}>{formatMoney(inv.outstanding_amount, inv.currency)}</td>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>{formatDate(inv.due_date)}</td>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>{inv.status}</td>
+                  <td className="tnum" style={{ ...tableCellStyle, textAlign: 'right' }}>{formatMoney(inv.total_amount, inv.currency)}</td>
+                  <td className="tnum" style={{ ...tableCellStyle, textAlign: 'right' }}>{formatMoney(inv.outstanding_amount, inv.currency)}</td>
+                  <td style={{ ...tableCellStyle, whiteSpace: 'nowrap' }}>
+                    {formatDate(inv.due_date)}
+                    {inv.outstanding_amount > 0 ? <span className="row-sub">{dueLabel(inv.due_date)}</span> : null}
+                  </td>
+                  <td style={tableCellStyle}><StatusPill status={inv.status} testId="invoice-status-chip" /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <Dialog.Root open={drawerId !== null} onOpenChange={(open) => { if (!open) setDrawerId(null); }}>
-        <Dialog.Portal>
-          <Dialog.Overlay style={{ position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--color-textTextPrimary) 40%, transparent)' }} />
-          <Dialog.Content
-            data-testid="invoice-drawer"
-            aria-label="Invoice detail"
-            style={{ position: 'fixed', top: 0, right: 0, bottom: 0, width: 'min(480px, 100vw)', background: 'var(--color-surfaceSurface)', borderLeft: '1px solid var(--color-surfaceBorder)', padding: 'var(--spacing-lg)', overflowY: 'auto', boxShadow: 'var(--shadow)' }}
-          >
-            <Dialog.Title style={{ fontSize: 'var(--text-headline-size)' }}>Invoice detail</Dialog.Title>
-            {drawerId ? (
-              <DetailQuery query={drawerQuery} emptyTitle="Invoice not found" emptyBody="The invoice may have been voided.">
-                {(inv) => <InvoiceDetailContent invoice={inv} />}
-              </DetailQuery>
-            ) : null}
-            <p>
-              <Link to={drawerId ? `/finance/invoices/${drawerId}` : '/finance/invoices'}>Open as a full page ›</Link>
-            </p>
-            <Dialog.Close asChild>
-              <button type="button" data-testid="drawer-close" style={{ marginTop: 'var(--spacing-md)' }}>Close</button>
-            </Dialog.Close>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <DetailDrawer testId="invoice-drawer" open={drawerId !== null} onClose={() => setDrawerId(null)} title="Invoice detail" fullPageHref={`/finance/invoices/${drawerId ?? ''}`}>
+        {drawerId ? (
+          <DetailQuery query={drawerQuery} emptyTitle="Invoice not found" emptyBody="The invoice may have been voided.">
+            {(inv) => <InvoiceDetailContent invoice={inv} />}
+          </DetailQuery>
+        ) : null}
+      </DetailDrawer>
     </div>
   );
 }
@@ -188,127 +199,148 @@ export function FeePlansPage() {
     <ListPage<FeePlan>
       title="Fee plans" breadcrumb="Finance › Fee plans" endpoint="/api/v1/finance/fee-plans" queryKey={['fee-plans']}
       detailBase={null} emptyTitle="No fee plans" emptyBody="Create a fee plan from a fee head and schedule; plans appear here once saved." testId="fee-plans-table"
-      gridCard={(p) => ({ title: p.name, subtitle: `${formatMoney(p.amount, p.currency)} · ${p.instalment_count} instalments · ${p.is_active ? 'Active' : 'Inactive'}` })}
+      gridCard={(p) => ({ title: p.name, subtitle: `${formatMoney(p.amount, p.currency)} in ${p.instalment_count} ${p.instalment_count === 1 ? 'payment' : 'instalments'}`, status: <StatusPill status={p.is_active ? 'active' : 'inactive'} /> })}
       columns={[
         { header: 'Plan', render: (p) => p.name },
         { header: 'Amount', render: (p) => <span className="tnum">{formatMoney(p.amount, p.currency)}</span> },
         { header: 'Instalments', render: (p) => String(p.instalment_count) },
-        { header: 'Active', render: (p) => (p.is_active ? 'Yes' : 'No') },
+        { header: 'Status', render: (p) => <StatusPill status={p.is_active ? 'active' : 'inactive'} /> },
       ]}
     />
   );
+}
+
+const METHODS: Record<string, string> = { upi: 'UPI' };
+const methodName = (m: string) => METHODS[m] ?? prettyFilterValue(m);
+
+function StudentLink({ id }: { id: string }) {
+  const name = useStudentNames([id]);
+  return <Link to={`/students/${id}`} style={{ color: 'inherit', textDecoration: 'none' }}><Person name={name(id)} /></Link>;
 }
 
 export function PaymentsPage() {
+  const invoiceNumber = useInvoiceNumbers();
   return (
     <ListPage<Payment>
       title="Payments" breadcrumb="Finance › Payments" endpoint="/api/v1/finance/payments" queryKey={['payments']}
-      detailBase={null} statusOptions={['recorded', 'reconciled', 'reversed']}
+      detailBase={null} statusOptions={['recorded', 'reconciled', 'reversed']} summary={<MoneySummary />}
       emptyTitle="No payments" emptyBody="Payments recorded against invoices appear here." testId="payments-table"
-      gridCard={(p) => ({ title: `Payment ${p.id.slice(0, 8)}`, subtitle: `${formatMoney(p.amount, p.currency)} · ${p.method} · ${p.status}` })}
+      gridCard={(p) => ({ title: formatMoney(p.amount, p.currency), subtitle: `${invoiceNumber(p.invoice_id)}, ${methodName(p.method)}, ${formatDate(p.paid_at)}`, status: <StatusPill status={p.status} /> })}
       columns={[
-        { header: 'Payment', render: (p) => p.id.slice(0, 8) },
-        { header: 'Invoice', render: (p) => <Link to={`/finance/invoices/${p.invoice_id}`}>{p.invoice_id.slice(0, 8)}…</Link> },
-        { header: 'Amount', render: (p) => <span className="tnum">{formatMoney(p.amount, p.currency)}</span> },
-        { header: 'Method', render: (p) => p.method },
-        { header: 'Status', render: (p) => p.status },
-        { header: 'Paid at', render: (p) => formatDate(p.paid_at) },
+        { header: 'Student', render: (p) => <StudentLink id={p.student_id} /> },
+        { header: 'Amount', render: (p) => <span className="tabular" style={{ fontWeight: 500 }}>{formatMoney(p.amount, p.currency)}</span> },
+        { header: 'Invoice', render: (p) => <Link to={`/finance/invoices/${p.invoice_id}`}>{invoiceNumber(p.invoice_id)}</Link> },
+        { header: 'Method', render: (p) => methodName(p.method) },
+        { header: 'Paid on', render: (p) => formatDate(p.paid_at) },
+        { header: 'Status', render: (p) => <StatusPill status={p.status} /> },
       ]}
     />
   );
 }
 
+const concessionValue = (c: Concession) => (c.value_type.includes('percent') ? `${c.value}%` : formatMoney(c.value));
+
 export function ConcessionsPage() {
   return (
-    <div>
-      <ListPage<Concession>
-        title="Concessions & Waivers" breadcrumb="Finance › Concessions & Waivers" endpoint="/api/v1/finance/concessions" queryKey={['concessions']}
-        detailBase={null} emptyTitle="No concessions" emptyBody="Approved concessions and waivers appear here." testId="concessions-table"
-        gridCard={(c) => ({ title: `Student ${c.student_id.slice(0, 8)}`, subtitle: `${c.type} · ${c.value} (${c.value_type}) · ${c.status}` })}
-        columns={[
-          { header: 'Student', render: (c) => <Link to={`/students/${c.student_id}`}>{c.student_id.slice(0, 8)}…</Link> },
-          { header: 'Type', render: (c) => c.type },
-          { header: 'Value', render: (c) => `${c.value} (${c.value_type})` },
-          { header: 'Status', render: (c) => c.status },
-        ]}
-      />
-      <p style={{ color: 'var(--color-textSecondary)' }}>
-        Waivers live at <Link to="/finance/waivers">/finance/waivers</Link> (same list family, separate endpoint).
-      </p>
-    </div>
+    <ListPage<Concession>
+      title="Concessions & Waivers" breadcrumb="Finance › Concessions & Waivers" endpoint="/api/v1/finance/concessions" queryKey={['concessions']}
+      detailBase={null} emptyTitle="No concessions" emptyBody="Approved concessions and waivers appear here." testId="concessions-table"
+      gridCard={(c) => ({ title: `${prettyFilterValue(c.type)}, ${concessionValue(c)}`, subtitle: c.reason, status: <StatusPill status={c.status} /> })}
+      columns={[
+        { header: 'Student', render: (c) => <StudentLink id={c.student_id} /> },
+        { header: 'Type', render: (c) => prettyFilterValue(c.type) },
+        { header: 'Value', render: (c) => <span className="tabular">{concessionValue(c)}</span> },
+        { header: 'Status', render: (c) => <StatusPill status={c.status} /> },
+      ]}
+    />
   );
 }
 
 export function WaiversPage() {
+  const invoiceNumber = useInvoiceNumbers();
+  const may = hasPermission(useAuth().me, 'finance.payment.refund');
   return (
     <ListPage<Waiver>
       title="Waivers" breadcrumb="Finance › Concessions & Waivers › Waivers" endpoint="/api/v1/finance/waivers" queryKey={['waivers']}
       detailBase={null} emptyTitle="No waivers" emptyBody="Waivers requested against invoices appear here." testId="waivers-table"
-      gridCard={(w) => ({ title: `Invoice ${w.invoice_id.slice(0, 8)}`, subtitle: `${formatMoney(w.amount, w.currency)} · ${w.reason} · ${w.status}` })}
+      gridCard={(w) => ({ title: formatMoney(w.amount, w.currency), subtitle: `${invoiceNumber(w.invoice_id)}, ${w.reason}`, status: <StatusPill status={w.status} /> })}
       columns={[
-        { header: 'Invoice', render: (w) => <Link to={`/finance/invoices/${w.invoice_id}`}>{w.invoice_id.slice(0, 8)}…</Link> },
-        { header: 'Amount', render: (w) => <span className="tnum">{formatMoney(w.amount, w.currency)}</span> },
+        { header: 'Invoice', render: (w) => <Link to={`/finance/invoices/${w.invoice_id}`}>{invoiceNumber(w.invoice_id)}</Link> },
+        { header: 'Amount', render: (w) => <span className="tabular">{formatMoney(w.amount, w.currency)}</span> },
         { header: 'Reason', render: (w) => w.reason },
-        { header: 'Status', render: (w) => w.status },
+        { header: 'Status', render: (w) => <StatusPill status={w.status} /> },
+        ...(may ? [{ header: 'Decision', render: (w: Waiver) => <Decide queue="waiver" row={w} /> }] : []),
       ]}
     />
   );
 }
 
 export function RefundsPage() {
+  const invoiceNumber = useInvoiceNumbers();
+  const may = hasPermission(useAuth().me, 'finance.payment.refund');
   return (
     <ListPage<Refund>
       title="Refunds" breadcrumb="Finance › Refunds" endpoint="/api/v1/finance/refunds" queryKey={['refunds']}
       detailBase={null} statusOptions={['requested', 'approved', 'rejected']}
       emptyTitle="No refunds" emptyBody="Refund requests appear here; requesting one does not move money until it is approved." testId="refunds-table"
-      gridCard={(r) => ({ title: `Invoice ${r.invoice_id.slice(0, 8)}`, subtitle: `${formatMoney(r.amount, r.currency)} · ${r.reason} · ${r.status}` })}
+      gridCard={(r) => ({ title: formatMoney(r.amount, r.currency), subtitle: `${invoiceNumber(r.invoice_id)}, ${r.reason}`, status: <StatusPill status={r.status} /> })}
       columns={[
-        { header: 'Invoice', render: (r) => <Link to={`/finance/invoices/${r.invoice_id}`}>{r.invoice_id.slice(0, 8)}…</Link> },
-        { header: 'Amount', render: (r) => <span className="tnum">{formatMoney(r.amount, r.currency)}</span> },
+        { header: 'Invoice', render: (r) => <Link to={`/finance/invoices/${r.invoice_id}`}>{invoiceNumber(r.invoice_id)}</Link> },
+        { header: 'Amount', render: (r) => <span className="tabular">{formatMoney(r.amount, r.currency)}</span> },
         { header: 'Reason', render: (r) => r.reason },
-        { header: 'Status', render: (r) => r.status },
+        { header: 'Status', render: (r) => <StatusPill status={r.status} /> },
+        ...(may ? [{ header: 'Decision', render: (r: Refund) => <Decide queue="refund" row={r} /> }] : []),
       ]}
     />
   );
 }
 
 export function FinanceReportsPage() {
-  const recon = useApiQuery<{ total_collected: number; total_invoiced: number; total_outstanding: number; currency: string }>(
-    ['finance', 'reconciliation'],
-    '/api/v1/finance/reconciliation',
-  );
-  const reports = useApiQuery<ListResponse<{ id: string; name: string; status: string }>>(['analytics', 'reports'], '/api/v1/analytics/reports', { page_size: '10' });
+  const mayReport = hasPermission(useAuth().me, 'analytics.reports.read');
+  const recon = useReconciliation();
+  const reports = useApiQuery<ListResponse<{ id: string; name: string; scope: string }>>(['analytics', 'reports'], '/api/v1/analytics/reports', { page_size: '10' }, mayReport);
   return (
     <div>
       <PageHeader title="Finance reports" breadcrumb="Finance › Reports" />
       <GroupCountTabs activeTo="/finance/reports" />
-      <section data-testid="reconciliation" style={panelStyle}>
-        <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Reconciliation</h2>
-        {recon.isPending ? <Skeleton lines={3} /> : recon.isError ? <ErrorState error={recon.error} onRetry={() => recon.refetch()} /> : recon.data ? (
-          <p>
-            Collected <span className="tnum">{formatMoney(recon.data.total_collected, recon.data.currency)}</span> of{' '}
-            <span className="tnum">{formatMoney(recon.data.total_invoiced, recon.data.currency)}</span> invoiced;{' '}
-            <span className="tnum">{formatMoney(recon.data.total_outstanding, recon.data.currency)}</span> outstanding.
-          </p>
-        ) : null}
-      </section>
-      <section style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Saved reports</h2>
-        {reports.isPending ? <Skeleton lines={2} /> : reports.isError ? (
-          <ErrorState error={reports.error} onRetry={() => reports.refetch()} />
-        ) : (
-          <MasonryGrid
-            columns={3}
-            testId="reports-grid"
-            emptyTitle="No saved reports yet."
-            emptyBody="Saved reports appear here once a report run finishes."
-          >
-            {(reports.data?.data ?? []).map((r) => (
-              <ObjectCard key={r.id} title={r.name} linkSubtitle={r.status} testId="report-card" />
-            ))}
-          </MasonryGrid>
-        )}
-      </section>
+      {recon.data ? (
+        <FolderRow
+          testId="finance-folders"
+          folders={moneyParts(recon.data).map((p, i) => ({
+            label: p.label,
+            value: p.text ?? '',
+            sub: ['Open payments', 'Open overdue invoices', 'Open issued invoices'][i],
+            tone: p.tone,
+            to: ['/finance/payments', '/finance/invoices?status=overdue', '/finance/invoices?status=issued'][i],
+          }))}
+        />
+      ) : null}
+      <div className="bento">
+        <DataCard testId="reconciliation" title="Reconciliation" area="bento-full">
+          {recon.isPending ? <Skeleton lines={3} /> : recon.isError ? <ErrorState error={recon.error} onRetry={() => recon.refetch()} /> : (
+            <>
+              <p style={{ marginBottom: 'var(--spacing-lg)' }}>
+                Collected <strong className="tabular">{formatMoney(recon.data.total_collected, recon.data.currency)}</strong> of{' '}
+                <span className="tabular">{formatMoney(recon.data.total_invoiced, recon.data.currency)}</span> invoiced
+              </p>
+              <TickBar segments={moneyParts(recon.data)} legend={false} />
+            </>
+          )}
+        </DataCard>
+        {mayReport ? <DataCard title="Saved reports" area="bento-full">
+          {reports.isPending ? <Skeleton lines={2} /> : reports.isError ? (
+            <ErrorState error={reports.error} onRetry={() => reports.refetch()} />
+          ) : reports.data.data.length === 0 ? (
+            <div data-testid="reports-grid"><Quiet>No saved reports yet.</Quiet></div>
+          ) : (
+            <MasonryGrid columns={3} testId="reports-grid">
+              {reports.data.data.map((r) => (
+                <ObjectCard key={r.id} title={r.name} linkSubtitle={prettyFilterValue(r.scope)} testId="report-card" />
+              ))}
+            </MasonryGrid>
+          )}
+        </DataCard> : null}
+      </div>
     </div>
   );
 }

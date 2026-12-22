@@ -101,12 +101,12 @@ func (s *Service) ListMessMenus(ctx context.Context, auth *identity.AuthContext,
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
-		`SELECT count(*) FROM hostel_mess_menus WHERE tenant_id = $1`, tenant).Scan(&total); err != nil {
+		`SELECT count(*) FROM hostel_mess_menus WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID), tenant).Scan(&total); err != nil {
 		return HostelMessMenuListResponse{}, fmt.Errorf("hostel: count mess menus: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT `+messMenuColumns+`
-		 FROM hostel_mess_menus WHERE tenant_id = $1
+		 FROM hostel_mess_menus WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID)+`
 		 ORDER BY menu_date DESC, id DESC LIMIT $2 OFFSET $3`,
 		tenant, pageSize, (page-1)*pageSize)
 	if err != nil {
@@ -224,12 +224,12 @@ func (s *Service) ListMealAttendance(ctx context.Context, auth *identity.AuthCon
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
-		`SELECT count(*) FROM hostel_meal_attendance WHERE tenant_id = $1`, tenant).Scan(&total); err != nil {
+		`SELECT count(*) FROM hostel_meal_attendance WHERE tenant_id = $1`+scopeSQL(auth, byMenu), tenant).Scan(&total); err != nil {
 		return HostelMealAttendanceListResponse{}, fmt.Errorf("hostel: count meal attendance: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT `+mealAttendanceColumns+`
-		 FROM hostel_meal_attendance WHERE tenant_id = $1
+		 FROM hostel_meal_attendance WHERE tenant_id = $1`+scopeSQL(auth, byMenu)+`
 		 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
 		tenant, pageSize, (page-1)*pageSize)
 	if err != nil {

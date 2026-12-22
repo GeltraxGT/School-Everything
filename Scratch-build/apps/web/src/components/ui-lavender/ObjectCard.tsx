@@ -10,7 +10,7 @@
 import type { ReactNode } from 'react';
 import { Skeleton } from '../ui';
 
-const cardPadding = 'calc(var(--spacing-lg) + var(--spacing-xs))';
+const cardPadding = 'var(--spacing-xl)';
 
 export function ObjectCard({
   title,
@@ -106,6 +106,8 @@ export function ObjectCard({
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--color-surfaceSurface)',
+  border: '1px solid var(--color-surfaceBorder)',
+  boxShadow: 'var(--shadow)',
   borderRadius: 'var(--radius-card)',
   padding: cardPadding,
 };

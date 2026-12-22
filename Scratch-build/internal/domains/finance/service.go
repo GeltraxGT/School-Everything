@@ -770,8 +770,12 @@ func (s *Service) ListInvoices(ctx context.Context, auth *identity.AuthContext, 
 		where += fmt.Sprintf(" AND student_id = $%d", len(args))
 	}
 	if status != "" {
-		args = append(args, status)
-		where += fmt.Sprintf(" AND status = $%d", len(args))
+		// Filter on the derived status so "overdue" matches past-due
+		// issued and partially paid invoices, as the list displays them.
+		today := time.Now().UTC().Format("2006-01-02")
+		args = append(args, status, today)
+		where += fmt.Sprintf(" AND (CASE WHEN status IN ('issued','partially_paid') AND outstanding_amount_minor > 0"+
+			" AND due_date < $%d::date THEN 'overdue' ELSE status END) = $%d", len(args), len(args)-1)
 	}
 	if academicYearID != "" {
 		args = append(args, academicYearID)

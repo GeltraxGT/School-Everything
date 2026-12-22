@@ -249,7 +249,8 @@ func structureByIDTx(ctx context.Context, tx pgx.Tx, tenant, id string) (Academi
 // ListStructures lists structures of the session tenant, filtered
 // by kind, academic year, and parent when given.
 func (s *Service) ListStructures(ctx context.Context, auth *identity.AuthContext, kind, academicYearID, parentID string, page, pageSize int) (AcademicStructureListResponse, error) {
-	tenant, err := requirePermission(auth, permStructureRead, permStructureManage)
+	// Whoever may read a student may read the name of their class.
+	tenant, err := requirePermission(auth, permStructureRead, permStructureManage, "students.record.read")
 	if err != nil {
 		return AcademicStructureListResponse{}, err
 	}

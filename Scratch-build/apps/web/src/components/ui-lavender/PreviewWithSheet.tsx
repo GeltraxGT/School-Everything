@@ -89,7 +89,7 @@ export function PreviewWithSheet({
             background: 'var(--color-surfaceSurface)',
             borderRadius: 'var(--radius-sheet) var(--radius-sheet) 0 0',
             boxShadow: 'var(--shadow)',
-            padding: 'var(--spacing-md) calc(var(--spacing-lg) + var(--spacing-xs)) var(--spacing-lg)',
+            padding: 'var(--spacing-md) var(--spacing-xl) var(--spacing-lg)',
             marginTop: 'var(--spacing-lg)',
             transform: dragY ? `translateY(${dragY}px)` : undefined,
             transition: dragY ? 'none' : `transform var(--motion-push) var(--motion-easing)`,

@@ -1,8 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, PageHeader, QueryState, Skeleton, useApiQuery } from './ui';
-import { panelStyle } from './ui';
-import { DetailDrawer, GroupCountTabs, StatusChipRail, ViewToggle, useListView, type ListView } from './ListChrome';
+import { DetailDrawer, GroupCountTabs, StatusChipRail, ViewToggle, cardStyle, controlStyle, tableCellStyle, tableHeadStyle, useListView, type ListView } from './ListChrome';
 import { MasonryGrid, ObjectCard, InitialsAvatar, avatarSrcForId, IllustrationImg } from './ui-lavender';
 import type { ListResponse } from '../lib/types';
 
@@ -39,6 +38,7 @@ export function ListPage<T extends { id?: string }>({
   detailBase,
   statusOptions,
   statusParam = 'status',
+  statusLabels,
   emptyTitle,
   emptyBody,
   emptyIllustrationSrc,
@@ -50,6 +50,8 @@ export function ListPage<T extends { id?: string }>({
   detailTitle,
   masonry,
   countTabs = true,
+  summary,
+  filter,
 }: {
   title: string;
   breadcrumb: string;
@@ -61,6 +63,8 @@ export function ListPage<T extends { id?: string }>({
   /** URL param name for the status filter; students use
    *  `enrollment_status`, everyone else uses `status`. */
   statusParam?: string;
+  /** Words for the filter chips when the raw value reads badly. */
+  statusLabels?: Record<string, string>;
   emptyTitle: string;
   emptyBody: string;
   /** §6.2 line illustration for the empty state, e.g. empty messages. */
@@ -77,6 +81,10 @@ export function ListPage<T extends { id?: string }>({
   /** Grid view renders a MasonryGrid instead of a plain grid. */
   masonry?: boolean;
   countTabs?: boolean;
+  /** Figures above the rows: the answer before the list. */
+  summary?: ReactNode;
+  /** Fixed query params, e.g. only announcements. */
+  filter?: Record<string, string>;
 }) {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
@@ -89,6 +97,7 @@ export function ListPage<T extends { id?: string }>({
   const query = useApiQuery<ListResponse<T>>([...queryKey, status, page], endpoint, {
     page: String(page),
     page_size: '20',
+    ...filter,
     ...(status ? { [statusParam]: status } : {}),
   });
   const rows = useMemo(() => {
@@ -149,12 +158,12 @@ export function ListPage<T extends { id?: string }>({
   const table = (view: ListView) => {
     if (view !== 'table') return null;
     return (
-      <div className="table-scroll" style={panelStyle}>
+      <div className="table-scroll" style={{ ...cardStyle, padding: 0, overflow: 'auto' }}>
         <table data-testid={testId} style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c.header} style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)', fontSize: 'var(--text-label-size)', color: 'var(--color-textSecondary)' }}>
+                <th key={c.header} style={tableHeadStyle}>
                   {c.header}
                 </th>
               ))}
@@ -162,16 +171,16 @@ export function ListPage<T extends { id?: string }>({
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={rowKey ? rowKey(row) : (row as { id: string }).id} data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
+              <tr key={rowKey ? rowKey(row) : (row as { id: string }).id} data-testid="table-row">
                 {columns.map((c, i) => (
-                  <td key={c.header} style={{ padding: 'var(--spacing-sm)', verticalAlign: 'top' }}>
+                  <td key={c.header} style={tableCellStyle}>
                     {i === 0 && detailBase ? (
                       renderDetail ? (
                         <button
                           type="button"
                           data-testid="row-link"
                           onClick={() => openRow(row)}
-                          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--color-brandPrimary)', fontWeight: 600, font: 'inherit', textAlign: 'left' }}
+                          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--color-brandPrimary)', font: 'inherit', fontWeight: 600, textAlign: 'left' }}
                         >
                           {c.render(row)}
                         </button>
@@ -193,22 +202,24 @@ export function ListPage<T extends { id?: string }>({
     );
   };
 
+  const meta = query.data?.pagination;
+  const total = meta?.total_items ?? rows.length;
+  // One page of rows needs a count, not a pager.
   const pagination = (
-    <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginTop: 'var(--spacing-md)', alignItems: 'center', fontSize: 'var(--text-caption-size)', color: 'var(--color-textSecondary)' }}>
-      <span>
-        Page {query.data?.pagination.page ?? page} of {query.data?.pagination.total_pages ?? 1} ·{' '}
-        {query.data?.pagination.total_items ?? rows.length} items
+    <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginTop: 'var(--spacing-lg)', alignItems: 'center', fontSize: 'var(--text-caption-size)', color: 'var(--color-textTextSecondary)' }}>
+      <span className="tabular">
+        {(meta?.total_pages ?? 1) > 1 ? `Page ${meta!.page} of ${meta!.total_pages}, ` : ''}{total} {total === 1 ? 'item' : 'items'}
       </span>
-      <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
-        Previous
-      </button>
-      <button
-        type="button"
-        disabled={query.data ? page >= query.data.pagination.total_pages : true}
-        onClick={() => setPage((p) => p + 1)}
-      >
-        Next
-      </button>
+      {(meta?.total_pages ?? 1) > 1 ? (
+        <>
+          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} style={{ ...controlStyle, opacity: page <= 1 ? 0.45 : 1 }}>
+            Previous
+          </button>
+          <button type="button" disabled={page >= meta!.total_pages} onClick={() => setPage((p) => p + 1)} style={{ ...controlStyle, opacity: page >= meta!.total_pages ? 0.45 : 1 }}>
+            Next
+          </button>
+        </>
+      ) : null}
     </div>
   );
 
@@ -216,43 +227,20 @@ export function ListPage<T extends { id?: string }>({
     <div>
       <PageHeader title={title} breadcrumb={breadcrumb} action={primaryAction} />
       {countTabs ? <GroupCountTabs activeTo={location.pathname} /> : null}
+      {summary ? <div style={{ marginBottom: 'var(--spacing-xl)' }}>{summary}</div> : null}
       {statusOptions ? (
-        <StatusChipRail endpoint={endpoint} param={statusParam} options={statusOptions} onFilterChange={() => setPage(1)} />
+        <StatusChipRail endpoint={endpoint} param={statusParam} options={statusOptions} labels={statusLabels} onFilterChange={() => setPage(1)} />
       ) : null}
-      <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-lg)', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 'var(--spacing-md)', flexWrap: 'wrap', alignItems: 'center' }}>
-          {statusOptions ? (
-            <label style={{ fontSize: 'var(--text-label-size)' }}>
-              Status{' '}
-              <select
-                data-testid="status-filter"
-                value={status}
-                onChange={(e) => {
-                  const next = new URLSearchParams(params);
-                  if (e.target.value) next.set(statusParam, e.target.value);
-                  else next.delete(statusParam);
-                  setParams(next);
-                  setPage(1);
-                }}
-                style={{ padding: 'var(--spacing-xs)', borderRadius: 'var(--radius-control)', background: 'var(--color-surfaceSurface)', color: 'inherit' }}
-              >
-                <option value="">All</option>
-                {statusOptions.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
+      {q || gridCard ? (
+        <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-lg)', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
           {q ? (
-            <span data-testid="search-filter" style={{ fontSize: 'var(--text-label-size)', color: 'var(--color-textSecondary)' }}>
-              Filtered by “{q}” <button type="button" onClick={() => { const n = new URLSearchParams(params); n.delete('q'); setParams(n); }}>Clear</button>
+            <span data-testid="search-filter" style={{ fontSize: 'var(--text-label-size)', color: 'var(--color-textTextSecondary)' }}>
+              Filtered by “{q}” <button type="button" style={controlStyle} onClick={() => { const n = new URLSearchParams(params); n.delete('q'); setParams(n); }}>Clear</button>
             </span>
-          ) : null}
+          ) : <span />}
+          {gridCard && rows.length > 0 ? <ViewToggle view={view} onChange={setView} /> : null}
         </div>
-        {gridCard ? <ViewToggle view={view} onChange={setView} /> : null}
-      </div>
+      ) : null}
       {query.isPending ? (
         <Skeleton testId="loading-skeleton" lines={6} />
       ) : query.isError ? (

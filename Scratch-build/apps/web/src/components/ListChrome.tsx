@@ -14,13 +14,61 @@ import { useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueries } from '@tanstack/react-query';
+import { hasAnyPermission } from '../lib/permissions';
 import { CountTabs, ChipRail } from './ui-lavender';
-import { useApiQuery } from './ui';
+import { panelStyle, useApiQuery } from './ui';
+import { statusTone, toneFill } from './Data';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
-import { hasAnyPermission } from '../lib/permissions';
-import { NAV_GROUPS, permsForPath } from './nav';
+import { NAV_GROUPS, canOpenPath } from './nav';
 import type { AttendanceSummary, Invoice, ListResponse } from '../lib/types';
+
+// ---------------------------------------------------------------------------
+// Shared surfaces for every list, form and detail screen: one card,
+// one table cell rule, one control and one field look. Pages import
+// these instead of restating the values.
+// ---------------------------------------------------------------------------
+
+export const cardStyle = panelStyle;
+
+export const tableHeadStyle: React.CSSProperties = {
+  textAlign: 'left',
+  padding: 'var(--spacing-md) var(--spacing-lg)',
+  borderBottom: '1px solid var(--color-surfaceDivider)',
+  fontSize: 'var(--text-caption-size)',
+  fontWeight: 600,
+  color: 'var(--color-textTextSecondary)',
+};
+
+export const tableCellStyle: React.CSSProperties = {
+  textAlign: 'left',
+  padding: 'var(--spacing-md) var(--spacing-lg)',
+  borderBottom: '1px solid var(--color-surfaceDivider)',
+  verticalAlign: 'middle',
+};
+
+/** Native buttons (Previous, Next, Close, Clear) in the shared pill. */
+export const controlStyle: React.CSSProperties = {
+  border: '1px solid var(--color-surfaceBorder)',
+  background: 'var(--color-surfaceSurface)',
+  color: 'inherit',
+  font: 'inherit',
+  borderRadius: 'var(--radius-pill)',
+  minHeight: 'var(--touch-min-target)',
+  padding: 'var(--spacing-sm) var(--spacing-lg)',
+  cursor: 'pointer',
+};
+
+/** Native selects and text inputs in the shared control radius. */
+export const fieldStyle: React.CSSProperties = {
+  border: '1px solid var(--color-surfaceBorder)',
+  background: 'var(--color-surfaceSurface)',
+  color: 'inherit',
+  font: 'inherit',
+  borderRadius: 'var(--radius-control)',
+  minHeight: 'var(--touch-min-target)',
+  padding: 'var(--spacing-sm) var(--spacing-lg)',
+};
 
 // ---------------------------------------------------------------------------
 // Grid/table toggle, remembered per page (brief §5.2: localStorage,
@@ -30,12 +78,13 @@ import type { AttendanceSummary, Invoice, ListResponse } from '../lib/types';
 
 export type ListView = 'grid' | 'table';
 
-export function useListView(pageKey: string): [ListView, (view: ListView) => void] {
+export function useListView(pageKey: string, fallback: ListView = 'table'): [ListView, (view: ListView) => void] {
   const [view, setViewState] = useState<ListView>(() => {
     try {
-      return window.localStorage.getItem(`school-list-view:${pageKey}`) === 'grid' ? 'grid' : 'table';
+      const saved = window.localStorage.getItem(`school-list-view:${pageKey}`);
+      return saved === 'grid' || saved === 'table' ? saved : fallback;
     } catch {
-      return 'table';
+      return fallback;
     }
   });
   const setView = (next: ListView) => {
@@ -59,12 +108,13 @@ export function ViewToggle({ view, onChange }: { view: ListView; onChange: (view
       aria-pressed={view === id}
       onClick={() => onChange(id)}
       style={{
-        border: 'none',
+        // Selected is the black pill; the 1px border keeps both sizes equal.
+        border: `1px solid ${view === id ? 'var(--color-textTextPrimary)' : 'transparent'}`,
         cursor: 'pointer',
         padding: 'var(--spacing-sm) var(--spacing-lg)',
         borderRadius: 'var(--radius-pill)',
-        background: view === id ? 'var(--color-brandPrimaryContainer)' : 'transparent',
-        color: view === id ? 'var(--color-brandPrimary)' : 'var(--color-textTextSecondary)',
+        background: view === id ? 'var(--color-textTextPrimary)' : 'transparent',
+        color: view === id ? 'var(--color-surfaceSurface)' : 'var(--color-textTextSecondary)',
         fontSize: 'var(--text-body-size)',
         fontWeight: view === id ? 600 : 400,
         minHeight: 'var(--touch-min-target)',
@@ -78,7 +128,7 @@ export function ViewToggle({ view, onChange }: { view: ListView; onChange: (view
       data-testid="view-toggle"
       role="group"
       aria-label="Layout"
-      style={{ display: 'inline-flex', gap: 'var(--spacing-xs)', background: 'var(--color-surfaceChip)', borderRadius: 'var(--radius-pill)', padding: 'var(--spacing-xs)' }}
+      style={{ display: 'inline-flex', gap: 'var(--spacing-xs)', background: 'var(--color-surfaceSurface)', border: '1px solid var(--color-surfaceBorder)', borderRadius: 'var(--radius-pill)', padding: 'var(--spacing-xs)' }}
     >
       {button('grid', 'Grid')}
       {button('table', 'Table')}
@@ -107,7 +157,7 @@ interface TabDef {
 
 const COUNT_ENDPOINTS: Record<string, string> = {
   '/students': '/api/v1/students',
-  '/people/staff': '/api/v1/hr/staff',
+  '/people/staff': '/api/v1/identity/users',
   '/people/guardians': '/api/v1/guardians',
   '/people/admissions': '/api/v1/admissions/applications',
   '/people/admissions/enquiries': '/api/v1/admissions/enquiries',
@@ -121,14 +171,13 @@ const COUNT_ENDPOINTS: Record<string, string> = {
   '/finance/concessions': '/api/v1/finance/concessions',
   '/finance/waivers': '/api/v1/finance/waivers',
   '/finance/refunds': '/api/v1/finance/refunds',
-  '/finance/reports': '/api/v1/analytics/reports',
   '/campus/hostel/buildings': '/api/v1/hostel/buildings',
   '/campus/transport': '/api/v1/transport/routes',
   '/campus/library': '/api/v1/library/catalogue',
   '/campus/library/loans': '/api/v1/library/loans',
   '/campus/library/overdue': '/api/v1/library/overdue',
   '/campus/facilities': '/api/v1/facilities',
-  '/communication/announcements': '/api/v1/communication/conversations',
+  '/communication/announcements': '/api/v1/communication/conversations?type=announcement',
   '/messages': '/api/v1/communication/conversations',
   '/messages/alerts': '/api/v1/notifications/inbox',
   '/communication/notification-rules': '/api/v1/notifications/templates',
@@ -143,7 +192,6 @@ const COUNT_ENDPOINTS: Record<string, string> = {
 const EXTRA_TABS: Record<string, TabDef[]> = {
   '/people/admissions': [{ slug: 'enquiries', label: 'Enquiries', to: '/people/admissions/enquiries' }],
   '/finance/concessions': [{ slug: 'waivers', label: 'Waivers', to: '/finance/waivers' }],
-  '/campus/hostel': [{ slug: 'hostel-buildings', label: 'Buildings', to: '/campus/hostel/buildings' }],
   '/campus/library': [
     { slug: 'library-loans', label: 'Loans', to: '/campus/library/loans' },
     { slug: 'library-overdue', label: 'Overdue', to: '/campus/library/overdue' },
@@ -166,16 +214,15 @@ export function GroupCountTabs({ activeTo }: { activeTo: string }) {
       }
     }
   }
-  const visible = tabs.filter(
-    (t) => permsForPath(t.to).length === 0 || hasAnyPermission(me, permsForPath(t.to)),
-  );
+  const visible = tabs.filter((t) => canOpenPath(me, t.to));
   const counts = useQueries({
     queries: visible.map((t) => {
-      const endpoint = COUNT_ENDPOINTS[t.to];
+      const endpoint = t.to === '/academics/attendance' && !hasAnyPermission(me, ['attendance.mark']) ? undefined : COUNT_ENDPOINTS[t.to];
+      const [path, search] = (endpoint ?? '').split('?');
       return {
         queryKey: ['count', endpoint],
         queryFn: async () =>
-          (await api.get<ListResponse<unknown>>(endpoint, { page_size: '1' })).data.pagination.total_items,
+          (await api.get<ListResponse<unknown>>(path, { ...Object.fromEntries(new URLSearchParams(search)), page_size: '1' })).data.pagination.total_items,
         enabled: Boolean(endpoint),
         staleTime: 30_000,
       };
@@ -209,32 +256,6 @@ export function GroupCountTabs({ activeTo }: { activeTo: string }) {
 // thumb is the status tone for values that have one.
 // ---------------------------------------------------------------------------
 
-const STATUS_TONE: Record<string, string> = {
-  paid: 'var(--color-statusSuccess)',
-  enrolled: 'var(--color-statusSuccess)',
-  issued: 'var(--color-statusWarning)',
-  partially_paid: 'var(--color-statusWarning)',
-  overdue: 'var(--color-statusDanger)',
-  withdrawn: 'var(--color-statusDanger)',
-  rejected: 'var(--color-statusDanger)',
-  failed: 'var(--color-statusDanger)',
-  approved: 'var(--color-statusSuccess)',
-  accepted: 'var(--color-statusSuccess)',
-  converted: 'var(--color-statusSuccess)',
-  reconciled: 'var(--color-statusSuccess)',
-  published: 'var(--color-statusSuccess)',
-  succeeded: 'var(--color-statusSuccess)',
-  active: 'var(--color-statusSuccess)',
-  open: 'var(--color-statusInfo)',
-  under_review: 'var(--color-statusInfo)',
-  running: 'var(--color-statusInfo)',
-  queued: 'var(--color-statusInfo)',
-  closed: 'var(--color-textTextMuted)',
-  archived: 'var(--color-textTextMuted)',
-  draft: 'var(--color-textTextMuted)',
-  void: 'var(--color-textTextMuted)',
-};
-
 export function prettyFilterValue(value: string): string {
   return value
     .split('_')
@@ -267,6 +288,8 @@ export function StatusChipRail({
       staleTime: 30_000,
     })),
   });
+  // Nothing in any status: there is nothing to filter.
+  if (current === '' && counts.every((c) => c.data === 0)) return null;
   const select = (id: string) => {
     const next = new URLSearchParams(params);
     if (id === 'all') next.delete(param);
@@ -283,12 +306,7 @@ export function StatusChipRail({
             id: option,
             label: labels?.[option] ?? prettyFilterValue(option),
             count: counts[i]?.data,
-            thumb: STATUS_TONE[option] ? (
-              <span
-                aria-hidden="true"
-                style={{ width: 'var(--spacing-sm)', height: 'var(--spacing-sm)', borderRadius: 'var(--radius-pill)', background: STATUS_TONE[option], flexShrink: 0 }}
-              />
-            ) : undefined,
+            thumb: labels ? undefined : <span aria-hidden="true" className="dot" style={{ background: toneFill(statusTone(option)) }} />,
           })),
         ]}
         selectedId={current === '' ? 'all' : current}
@@ -365,11 +383,11 @@ export function StudentHealthBars({ studentId }: { studentId: string }) {
         {
           label: 'Attendance',
           value: attendance.data ? (attendance.data.attendance_percentage ?? null) / 100 : null,
-          color: 'var(--color-subjectsScience)',
+          color: toneFill('good'),
         },
-        { label: 'Homework', value: null, color: 'var(--color-subjectsMaths)' },
-        { label: 'Results', value: null, color: 'var(--color-subjectsEnglish)' },
-        { label: 'Fees', value: feeValue, color: 'var(--color-subjectsArt)' },
+        { label: 'Homework', value: null, color: toneFill('money') },
+        { label: 'Results', value: null, color: toneFill('money') },
+        { label: 'Fees', value: feeValue, color: toneFill('money') },
       ]}
     />
   );
@@ -386,12 +404,14 @@ export function DetailDrawer({
   onClose,
   title,
   fullPageHref,
+  testId = 'detail-drawer',
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   fullPageHref?: string;
+  testId?: string;
   children: ReactNode;
 }) {
   return (
@@ -403,10 +423,12 @@ export function DetailDrawer({
     >
       <Dialog.Portal>
         <Dialog.Overlay
+          className="drawer-overlay"
           style={{ position: 'fixed', inset: 0, background: 'color-mix(in srgb, var(--color-textTextPrimary) 40%, transparent)' }}
         />
         <Dialog.Content
-          data-testid="detail-drawer"
+          data-testid={testId}
+          className="drawer"
           aria-label={title}
           style={{
             position: 'fixed',
@@ -416,20 +438,20 @@ export function DetailDrawer({
             width: 'min(480px, 100vw)',
             background: 'var(--color-surfaceSurface)',
             borderLeft: '1px solid var(--color-surfaceBorder)',
-            padding: 'var(--spacing-lg)',
+            padding: 'var(--spacing-xl)',
             overflowY: 'auto',
             boxShadow: 'var(--shadow)',
           }}
         >
-          <Dialog.Title style={{ fontSize: 'var(--text-headline-size)' }}>{title}</Dialog.Title>
+          <Dialog.Title style={{ fontSize: 'var(--text-headline-size)', marginBottom: 'var(--spacing-lg)' }}>{title}</Dialog.Title>
           {children}
           {fullPageHref ? (
-            <p>
+            <p style={{ marginTop: 'var(--spacing-lg)' }}>
               <Link to={fullPageHref}>Open as a full page ›</Link>
             </p>
           ) : null}
           <Dialog.Close asChild>
-            <button type="button" data-testid="drawer-close" style={{ marginTop: 'var(--spacing-md)' }}>
+            <button type="button" data-testid="drawer-close" style={{ ...controlStyle, marginTop: 'var(--spacing-md)' }}>
               Close
             </button>
           </Dialog.Close>

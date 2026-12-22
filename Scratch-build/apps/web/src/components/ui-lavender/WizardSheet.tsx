@@ -58,7 +58,7 @@ export function WizardSheet({
         alignItems: 'center',
         justifyContent: 'center',
         padding: 'var(--spacing-lg)',
-        background: 'rgba(23, 23, 28, 0.45)',
+        background: 'color-mix(in srgb, var(--color-textTextPrimary) 40%, transparent)',
       }}
     >
       <div
@@ -79,7 +79,7 @@ export function WizardSheet({
             alignItems: 'flex-start',
             justifyContent: 'space-between',
             gap: 'var(--spacing-md)',
-            padding: 'var(--spacing-lg)',
+            padding: 'var(--spacing-xl)',
             borderBottom: '1px solid var(--color-surfaceDivider)',
           }}
         >
@@ -114,8 +114,8 @@ export function WizardSheet({
             onClick={onClose}
             className="lv-interactive"
             style={{
-              border: 'none',
-              background: 'var(--color-surfaceChip)',
+              border: '1px solid var(--color-surfaceBorder)',
+              background: 'var(--color-surfaceSurface)',
               color: 'var(--color-textTextPrimary)',
               borderRadius: 'var(--radius-pill)',
               width: 'var(--touch-min-target)',
@@ -132,14 +132,14 @@ export function WizardSheet({
           style={{
             display: 'flex',
             gap: 'var(--spacing-xl)',
-            padding: 'var(--spacing-lg)',
+            padding: 'var(--spacing-xl)',
             overflowY: 'auto',
             flex: 1,
           }}
         >
           <div style={{ flexShrink: 0, width: '240px' }} data-testid="wizard-stepper">
             {illustrationSrc ? (
-              <img src={illustrationSrc} alt="" style={{ height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
+              <img src={illustrationSrc} alt="" style={{ filter: 'grayscale(1)', mixBlendMode: 'multiply', height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
             ) : null}
             <VerticalStepper steps={steps} testId="wizard-vertical-stepper" />
           </div>
@@ -152,7 +152,7 @@ export function WizardSheet({
             display: 'flex',
             justifyContent: 'space-between',
             gap: 'var(--spacing-md)',
-            padding: 'var(--spacing-lg)',
+            padding: 'var(--spacing-xl)',
             borderTop: '1px solid var(--color-surfaceDivider)',
           }}
         >

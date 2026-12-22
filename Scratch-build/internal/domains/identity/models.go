@@ -99,8 +99,8 @@ type SessionListResponse struct {
 }
 
 // Invitation is one invitation record. The acceptance token is
-// never returned: it is delivered out of band and travels only in
-// the accept path.
+// returned once, to the inviter who created it (invitationCreated),
+// and travels otherwise only in the accept path.
 type Invitation struct {
 	ID              string           `json:"id"`
 	TenantID        string           `json:"tenant_id"`

@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError, api } from '../lib/api';
-import { ErrorState, PageHeader, QueryState, buttonStyle, panelStyle, useApiQuery } from '../components/ui';
+import { ErrorState, PageHeader, QueryState, Skeleton, buttonStyle, useApiQuery } from '../components/ui';
+import { cardStyle, controlStyle, fieldStyle } from '../components/ListChrome';
+import { Select } from '../components/Select';
+import { DataCard, RowList, StatusChip, StatusPill } from '../components/Data';
+import { formatDateTime } from '../lib/format';
 
 // Hostel gate IN/OUT (APP.md §5.2). Every scan carries a client id, so a
 // scan that fails on flaky Wi-Fi is queued here and replayed through the
 // batch endpoint later; the server de-duplicates replays.
 
-type Student = { id: string; first_name: string; last_name: string; admission_number: string; residency?: string };
+type Resident = { student_id: string; name: string; room_number: string; building_name: string };
 type Movement = { id: string; student_id: string; direction: 'in' | 'out'; recorded_at: string; late: boolean; out_pass_id?: string };
 type Presence = { student_id: string; since: string; expected_return_at?: string; overdue: boolean };
 type Scan = { student_id: string; direction: 'in' | 'out'; client_movement_id: string; client_recorded_at: string; override_reason?: string };
@@ -15,16 +19,14 @@ type Scan = { student_id: string; direction: 'in' | 'out'; client_movement_id: s
 const QUEUE_KEY = 'gate.queue.v1';
 const readQueue = (): Scan[] => { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) ?? '[]'); } catch { return []; } };
 const writeQueue = (q: Scan[]) => localStorage.setItem(QUEUE_KEY, JSON.stringify(q));
-const cell: React.CSSProperties = { padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceBorder)', textAlign: 'left' };
 
 export default function HostelGatePage() {
   const qc = useQueryClient();
-  // ponytail: one page of 100 students for names; a search endpoint is the upgrade for big campuses.
-  const students = useApiQuery<{ data: Student[] }>(['students', 'gate'], '/api/v1/students', { page_size: '100' });
+  const residents = useApiQuery<{ data: Resident[] }>(['hostel', 'residents'], '/api/v1/hostel/residents');
   const presence = useApiQuery<{ out: Presence[] }>(['hostel', 'presence'], '/api/v1/hostel/presence');
   const recent = useApiQuery<{ data: Movement[] }>(['hostel', 'gate'], '/api/v1/hostel/gate-movements', { page_size: '20' });
-  const byId = useMemo(() => new Map((students.data?.data ?? []).map((s) => [s.id, s])), [students.data]);
-  const name = (id: string) => { const s = byId.get(id); return s ? `${s.first_name} ${s.last_name}` : id.slice(0, 8); };
+  const byId = useMemo(() => new Map((residents.data?.data ?? []).map((s) => [s.student_id, s.name])), [residents.data]);
+  const name = (id: string) => byId.get(id) ?? (residents.isPending ? '…' : 'Former resident');
 
   const [studentId, setStudentId] = useState('');
   const [override, setOverride] = useState('');
@@ -51,7 +53,7 @@ export default function HostelGatePage() {
     return () => window.removeEventListener('online', flush);
   }, [flush]);
 
-  async function record(direction: 'in' | 'out') {
+  async function record(direction: 'in' | 'out', studentId: string) {
     if (!studentId) return;
     const scan: Scan = { student_id: studentId, direction, client_movement_id: crypto.randomUUID(), client_recorded_at: new Date().toISOString() };
     if (override.trim()) scan.override_reason = override.trim();
@@ -78,61 +80,59 @@ export default function HostelGatePage() {
     <div>
       <PageHeader title="Hostel gate" breadcrumb="Campus › Hostel › Gate" />
       {queued > 0 && (
-        <p role="status" data-testid="gate-queue" style={{ ...panelStyle, marginBottom: 'var(--spacing-md)' }}>
+        <p role="status" data-testid="gate-queue" style={{ ...cardStyle, marginBottom: 'var(--spacing-md)' }}>
           {queued} scan{queued === 1 ? '' : 's'} waiting to sync. <button style={buttonStyle} onClick={() => void flush()}>Sync now</button>
         </p>
       )}
-      <section style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)', display: 'grid', gap: 'var(--spacing-sm)' }}>
-        <label>
-          Student{' '}
-          <select value={studentId} onChange={(e) => setStudentId(e.target.value)} data-testid="gate-student">
-            <option value="">Choose…</option>
-            {(students.data?.data ?? []).map((s) => (
-              <option key={s.id} value={s.id}>{s.first_name} {s.last_name} · {s.admission_number} · {s.residency === 'hosteller' ? 'hosteller' : 'day scholar'}</option>
-            ))}
-          </select>
+      <div className="bento">
+      <DataCard title="Record a movement" area="bento-side">
+        <div style={{ display: 'grid', gap: 'var(--spacing-lg)' }}>
+        <div style={labelStyle}>
+          <span>Student</span>
+          <Select
+            label="Student"
+            testId="gate-student"
+            value={studentId}
+            onChange={setStudentId}
+            options={(residents.data?.data ?? []).map((s) => ({ value: s.student_id, label: `${s.name}, ${s.building_name} ${s.room_number}` }))}
+          />
+        </div>
+        <label style={labelStyle}>
+          Override reason
+          <input style={{ ...fieldStyle, width: '100%', borderRadius: 'var(--radius-tile)' }} value={override} onChange={(e) => setOverride(e.target.value)} maxLength={500} placeholder="Only to bypass the rules" />
         </label>
-        <label>Override reason (only when policy must be bypassed) <input value={override} onChange={(e) => setOverride(e.target.value)} maxLength={500} /></label>
-        <div style={{ display: 'flex', gap: 'var(--spacing-sm)' }}>
-          <button style={buttonStyle} disabled={!studentId || busy} onClick={() => void record('out')} data-testid="gate-out">Mark OUT</button>
-          <button style={buttonStyle} disabled={!studentId || busy} onClick={() => void record('in')} data-testid="gate-in">Mark IN</button>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--spacing-sm)' }}>
+          <button style={{ ...buttonStyle, opacity: !studentId || busy ? 0.45 : 1 }} disabled={!studentId || busy} onClick={() => void record('out', studentId)} data-testid="gate-out">Mark OUT</button>
+          <button style={{ ...controlStyle, fontWeight: 600, opacity: !studentId || busy ? 0.45 : 1 }} disabled={!studentId || busy} onClick={() => void record('in', studentId)} data-testid="gate-in">Mark IN</button>
         </div>
         {message && <p role="status" style={{ color: message.ok ? 'inherit' : 'var(--color-statusDanger, crimson)' }}>{message.text}</p>}
-      </section>
+        </div>
+      </DataCard>
 
-      <section style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Currently out</h2>
+      <DataCard title="Currently out" area="bento-wide">
         <QueryState query={presence} emptyTitle="Everyone is in" emptyBody="">
-          {(d) => d.out.length === 0 ? <p>Everyone is in.</p> : (
-            <table style={{ width: '100%', borderCollapse: 'collapse' }} data-testid="gate-presence">
-              <thead><tr><th style={cell}>Student</th><th style={cell}>Out since</th><th style={cell}>Due back</th></tr></thead>
-              <tbody>{d.out.map((p) => (
-                <tr key={p.student_id}>
-                  <td style={cell}>{name(p.student_id)}</td>
-                  <td style={cell}>{new Date(p.since).toLocaleString()}</td>
-                  <td style={cell}>{p.expected_return_at ? new Date(p.expected_return_at).toLocaleString() : '—'}{p.overdue && <strong> · OVERDUE</strong>}</td>
-                </tr>
-              ))}</tbody>
-            </table>
+          {(d) => (
+            <div data-testid="gate-presence">
+              <RowList
+                empty="Everyone is in."
+                rows={d.out.map((p) => ({ id: p.student_id, title: name(p.student_id), sub: `Out since ${formatDateTime(p.since)}${p.expected_return_at ? `, due back ${formatDateTime(p.expected_return_at)}` : ''}`, trailing: <span className="actions">{p.overdue ? <StatusPill status="overdue" /> : null}<button type="button" className="btn" disabled={busy} onClick={() => void record('in', p.student_id)} aria-label={`Mark ${name(p.student_id)} in`}>Mark in</button></span> }))}
+              />
+            </div>
           )}
         </QueryState>
-      </section>
+      </DataCard>
 
-      <section style={panelStyle}>
-        <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Recent movements</h2>
-        {recent.isError ? <ErrorState error={recent.error} onRetry={() => recent.refetch()} /> : (
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <tbody>{(recent.data?.data ?? []).map((m) => (
-              <tr key={m.id}>
-                <td style={cell}>{new Date(m.recorded_at).toLocaleString()}</td>
-                <td style={cell}>{name(m.student_id)}</td>
-                <td style={cell}>{m.direction.toUpperCase()}{m.late && ' · late'}</td>
-                <td style={cell}>{m.out_pass_id ? 'on out-pass' : ''}</td>
-              </tr>
-            ))}</tbody>
-          </table>
+      <DataCard title="Recent movements" area="bento-full">
+        {recent.isPending ? <Skeleton lines={2} /> : recent.isError ? <ErrorState error={recent.error} onRetry={() => recent.refetch()} /> : (
+          <RowList
+            empty="No movements recorded yet."
+            rows={recent.data.data.map((m) => ({ id: m.id, title: name(m.student_id), sub: `${formatDateTime(m.recorded_at)}${m.out_pass_id ? ', on out-pass' : ''}`, trailing: m.late ? <StatusChip tone="wait">{`${m.direction.toUpperCase()}, late`}</StatusChip> : m.direction.toUpperCase() }))}
+          />
         )}
-      </section>
+      </DataCard>
+      </div>
     </div>
   );
 }
+
+const labelStyle: React.CSSProperties = { display: 'grid', gap: 'var(--spacing-xs)', fontSize: 'var(--text-label-size)', fontWeight: 500 };

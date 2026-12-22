@@ -30,6 +30,10 @@ type HostelBuildingCreateRequest struct {
 	Name         string `json:"name"`
 	BuildingType string `json:"building_type"`
 	Address      string `json:"address,omitempty"`
+	// Optional: create numbered rooms and beds with the hostel.
+	Floors        int `json:"floors,omitempty"`
+	RoomsPerFloor int `json:"rooms_per_floor,omitempty"`
+	BedsPerRoom   int `json:"beds_per_room,omitempty"`
 }
 
 // HostelBuildingUpdateRequest is the PATCH /hostel/buildings/{id} body.

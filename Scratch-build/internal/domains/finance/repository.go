@@ -394,12 +394,29 @@ func loadInvoiceLines(ctx context.Context, q querier, tenant, invoiceID string) 
 	return lines, rows.Err()
 }
 
+// effectiveInvoiceStatus derives overdue at read time. A stored
+// issued or partially_paid invoice with money outstanding and a due
+// date before today reads as overdue. This is the same rule the
+// dashboard reconciliation and the overdue list use (due_date <
+// today, outstanding > 0, not void or paid), so the list and the
+// dashboard agree even when the stored status is stale. dates are
+// YYYY-MM-DD, so string order is date order. ListInvoices filters
+// with the SQL form of this same rule.
+func effectiveInvoiceStatus(status string, outstandingMinor int64, dueDate, today string) string {
+	if (status == "issued" || status == "partially_paid") && outstandingMinor > 0 && dueDate < today {
+		return "overdue"
+	}
+	return status
+}
+
 func invoiceToContract(r invoiceRow, lines []InvoiceLine) Invoice {
+	today := time.Now().UTC().Format("2006-01-02")
 	return Invoice{
 		ID: r.ID, TenantID: r.TenantID, StudentID: r.StudentID,
 		AcademicYearID: r.AcademicYearID, FeePlanID: r.FeePlanID,
-		InvoiceNumber: r.InvoiceNumber, Status: r.Status,
-		TotalAmount: MinorToMajor(r.TotalMinor), PaidAmount: MinorToMajor(r.PaidMinor),
+		InvoiceNumber: r.InvoiceNumber,
+		Status:        effectiveInvoiceStatus(r.Status, r.OutstandingMinor, r.DueDate, today),
+		TotalAmount:   MinorToMajor(r.TotalMinor), PaidAmount: MinorToMajor(r.PaidMinor),
 		OutstandingAmount: MinorToMajor(r.OutstandingMinor), Currency: r.Currency,
 		DueDate: r.DueDate, IssuedAt: r.IssuedAt, Lines: lines,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,

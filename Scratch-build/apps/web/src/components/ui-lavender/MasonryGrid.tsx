@@ -42,7 +42,7 @@ export function MasonryGrid({
   return (
     <div
       data-testid={testId ?? 'masonry-grid'}
-      style={{ columnCount: columns, columnGap: 'var(--spacing-lg)' }}
+      style={{ columnCount: columns, columnWidth: 200, columnGap: 'var(--spacing-lg)' }}
     >
       {items.map((child, i) => (
         <div key={i} data-testid="masonry-grid-item" style={{ breakInside: 'avoid', marginBottom: 'var(--spacing-lg)' }}>

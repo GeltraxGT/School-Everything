@@ -1,41 +1,41 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { canSeeSchoolWide, dashboardKind } from '../lib/permissions';
-import { formatCount, formatMoney, formatPercent, todayIso } from '../lib/format';
-import { useApiQuery, PageHeader, ErrorState, Skeleton, EmptyState, panelStyle, buttonStyle } from '../components/ui';
+import { canSeeSchoolWide, dashboardForRoles, dashboardKind, onlyHasRoles } from '../lib/permissions';
+import { eventName, dueLabel, formatCount, formatDate, formatDateTime, formatMoney, formatPercent, todayIso } from '../lib/format';
+import { useApiQuery, PageHeader, ErrorState, Skeleton, EmptyState, buttonStyle } from '../components/ui';
 import { KpiRow, type Kpi } from '../components/KpiCard';
-import { FeedCard, HeroPromoCard, illustrationSrc, illustrations, IllustrationImg } from '../components/ui-lavender';
-import { TotalsBarChart } from '../components/Charts';
-import { useRoleOverride } from '../components/Shell';
+import { AttendanceTrend, ClassBars, CollectionGauge, ShareBarsCard, StepDownChart } from '../components/Charts';
+import { DataCard, Quiet, RowList, StatusPill, TickBar, attendanceParts } from '../components/Data';
+import { useClassNames, useStudentNames, useSubjectNames } from '../components/lookups';
+import { ITEM_DESCRIPTIONS, useRoleOverride } from '../components/Shell';
+import { visibleNavGroups } from '../components/nav';
+import { WaitingCard, useWaiting } from '../components/Actions';
+import { WardenHome } from './Hostel';
 import { ApiError } from '../lib/api';
+import { prettyFilterValue, tableCellStyle, tableHeadStyle } from '../components/ListChrome';
 import type { UseQueryResult } from '@tanstack/react-query';
 import type {
   AttendanceDashboard,
   AuditEvent,
   FinanceDashboard,
-  HostelDashboard,
-  AcademicDashboard,
+  Invoice,
   ListResponse,
   NotificationItem,
+  Payment,
   Refund,
-  HostelOutPass,
   TimetableSlot,
   AttendanceSummary,
   Student,
 } from '../lib/types';
 
+// One stack per role: the parent spaces the sections, never the
+// children. minmax(0, 1fr) stops wide tables stretching the page.
+const stackStyle: React.CSSProperties = { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 'var(--spacing-lg)' };
+
 // Role dashboards (brief section 5.3). Every KPI is a link to its
 // filtered destination. School-wide totals appear only when
 // canSeeSchoolWide() holds; family dashboards are scoped to the
 // signed-in parent's own children, never to a class or the school.
-
-function useDashboardQueries() {
-  const finance = useApiQuery<FinanceDashboard>(['dashboard', 'finance'], '/api/v1/analytics/dashboard/finance');
-  const attendance = useApiQuery<AttendanceDashboard>(['dashboard', 'attendance'], '/api/v1/analytics/dashboard/attendance');
-  const hostel = useApiQuery<HostelDashboard>(['dashboard', 'hostel'], '/api/v1/analytics/dashboard/hostel');
-  const academic = useApiQuery<AcademicDashboard>(['dashboard', 'academic'], '/api/v1/analytics/dashboard/academic');
-  return { finance, attendance, hostel, academic };
-}
 
 function DashboardError({ errors, onRetry }: { errors: unknown[]; onRetry?: () => void }) {
   const first = errors.find((e) => e);
@@ -49,17 +49,7 @@ function DashboardError({ errors, onRetry }: { errors: unknown[]; onRetry?: () =
 export function DashboardPage() {
   const { me } = useAuth();
   const { role } = useRoleOverride();
-  const kind = role
-    ? role.includes('principal') || role.includes('admin')
-      ? 'principal'
-      : role.includes('accountant')
-        ? 'accountant'
-        : role.includes('warden')
-          ? 'warden'
-          : role.includes('teacher') || role.includes('faculty')
-            ? 'teacher'
-            : 'family'
-    : dashboardKind(me);
+  const kind = role ? dashboardForRoles([role]) : dashboardKind(me);
   const name = me?.user.display_name ?? '';
   return (
     <div>
@@ -67,23 +57,40 @@ export function DashboardPage() {
       {kind === 'principal' ? <PrincipalDashboard /> : null}
       {kind === 'accountant' ? <AccountantDashboard /> : null}
       {kind === 'teacher' ? <TeacherDashboard /> : null}
-      {kind === 'warden' ? <WardenDashboard /> : null}
+      {kind === 'warden' ? <WardenHome /> : null}
+      {kind === 'staff' ? (onlyHasRoles(me, ['gate_guard']) ? <Navigate to="/campus/hostel/gate" replace /> : <StaffHome />) : null}
       {kind === 'family' ? <FamilyDashboard /> : null}
     </div>
   );
 }
 
+const METHOD_LABELS: Record<string, string> = { upi: 'UPI' };
+
+function feeSteps(f: { total_invoiced: number; total_collected: number; total_outstanding: number; total_overdue: number }) {
+  return [
+    { name: 'Invoiced', value: f.total_invoiced, to: '/finance/invoices' },
+    { name: 'Still due', value: f.total_outstanding, to: '/finance/invoices' },
+    { name: 'Collected', value: f.total_collected, to: '/finance/payments' },
+    { name: 'Overdue', value: f.total_overdue, to: '/finance/invoices?status=overdue', alert: true },
+  ];
+}
+
 function PrincipalDashboard() {
   const { me } = useAuth();
-  const navigate = useNavigate();
-  const { finance, attendance } = useDashboardQueries();
+  const finance = useApiQuery<FinanceDashboard>(['dashboard', 'finance'], '/api/v1/analytics/dashboard/finance');
+  const attendance = useApiQuery<AttendanceDashboard>(['dashboard', 'attendance'], '/api/v1/analytics/dashboard/attendance');
+  const overdue = useOverdueInvoices();
   const alerts = useApiQuery<ListResponse<NotificationItem>>(['inbox', 'unread'], '/api/v1/notifications/inbox', { unread_only: 'true', page_size: '5' });
   const audit = useApiQuery<ListResponse<AuditEvent>>(['audit', 'recent'], '/api/v1/audit/events', { page_size: '5' });
-  // Open approvals: admissions applications plus refunds awaiting a
-  // decision. Both lists are real endpoints; the count is their
-  // server-reported totals, not a fabricated number.
-  const applications = useApiQuery<ListResponse<unknown>>(['admissions', 'applications'], '/api/v1/admissions/applications', { page_size: '1' });
-  const refundsPending = useApiQuery<ListResponse<Refund>>(['refunds', 'pending'], '/api/v1/finance/refunds', { status: 'requested', page_size: '1' });
+  // Requests this person can decide: the same list the card shows.
+  const waiting = useWaiting();
+  // Sessions the registers have closed: the "marked" count behind the
+  // attendance KPI sub-line (the dashboard endpoint only returns totals).
+  const sessionsMarked = useApiQuery<ListResponse<unknown>>(
+    ['attendance', 'sessions', 'marked'],
+    '/api/v1/attendance/sessions',
+    { status: 'closed', page_size: '1' },
+  );
   const schoolWide = canSeeSchoolWide(me);
   if (finance.isPending || attendance.isPending) return <Skeleton testId="loading-skeleton" lines={4} />;
   if (finance.isError || attendance.isError)
@@ -98,111 +105,107 @@ function PrincipalDashboard() {
     );
   const f = finance.data!;
   const a = attendance.data!;
-  // CHANGES §4.3 item 4: with zero sessions there is no rate to
-  // show, so the KPI names the state instead of reading 0.0%.
-  const attendanceValue = a.sessions === 0 ? 'No sessions marked yet' : formatPercent(a.attendance_rate);
-  const approvalsCount = (applications.data?.pagination.total_items ?? 0) + (refundsPending.data?.pagination.total_items ?? 0);
+  // CHANGES §4.3 item 4 and CHANGES-ui-polish §2 (Unit R): with no
+  // marked records there is no rate, so the KPI says so instead of
+  // reading 0.0%. The figure is the latest marked day, named when it
+  // is not today, never the all-time average under a "today" label.
+  const daily = a.daily ?? [];
+  const latest = daily[daily.length - 1];
+  const markedSessions = sessionsMarked.data?.pagination.total_items ?? 0;
+  const approvalsCount = waiting.total;
   const alertsCount = alerts.data?.pagination.total_items ?? 0;
+  const overdueCount = overdue.data?.pagination.total_items;
   const kpis: Kpi[] = [
-    { testId: 'kpi-attendance-today', label: 'Attendance today', value: attendanceValue, sub: `${formatCount(a.present)} present · ${formatCount(a.absent)} absent`, to: '/academics/attendance' },
-    { testId: 'kpi-fee-collected', label: 'Fee collected vs due', value: formatMoney(f.total_collected, f.currency), sub: `${formatMoney(f.total_outstanding, f.currency)} still due`, to: '/finance/invoices' },
-    { testId: 'kpi-open-approvals', label: 'Open approvals', value: formatCount(approvalsCount), sub: 'Admissions applications + refunds awaiting a decision', to: '/people/admissions' },
-    { testId: 'kpi-active-alerts', label: 'Active alerts', value: formatCount(alertsCount), sub: 'Unread notifications', to: '/messages/alerts' },
+    {
+      testId: 'kpi-attendance-today',
+      label: !latest || latest.date === todayIso() ? 'Attendance today' : `Attendance, ${formatDate(latest.date)}`,
+      value: latest && latest.marked > 0 ? formatPercent(latest.present / latest.marked) : 'Not marked yet',
+      chip: latest ? (latest.absent > 0 ? { text: `${formatCount(latest.absent)} absent`, tone: 'alert' } : { text: 'None absent', tone: 'good' }) : undefined,
+      sub: `${formatCount(latest ? markedSessions : 0)} of ${formatCount(a.sessions)} sessions marked`,
+      to: '/academics/attendance',
+    },
+    { testId: 'kpi-fee-collected', label: 'Fees still due', value: formatMoney(f.total_outstanding, f.currency), chip: f.total_overdue > 0 ? { text: `${formatMoney(f.total_overdue, f.currency)} overdue`, tone: 'alert' } : undefined, sub: `${formatMoney(f.total_collected, f.currency)} collected`, to: '/finance/invoices' },
+    { testId: 'kpi-open-approvals', label: 'Open approvals', value: formatCount(approvalsCount), chip: approvalsCount > 0 ? { text: 'Needs a decision', tone: 'wait' } : { text: 'All clear', tone: 'good' }, sub: 'Admissions, fees and hostel', to: '/people/admissions' },
+    { testId: 'kpi-active-alerts', label: 'Unread alerts', value: formatCount(alertsCount), chip: alertsCount > 0 ? { text: 'To read', tone: 'wait' } : { text: 'All clear', tone: 'good' }, sub: 'Notifications to you', to: '/messages/alerts' },
   ];
-  // The hero names the single most urgent item, from data already
-  // fetched for the KPIs: overdue money first, then decisions
-  // waiting, then unread alerts. Nothing renders when nothing is
-  // urgent.
-  const hero =
-    f.total_overdue > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Most urgent · Finance"
-          title={`${formatMoney(f.total_overdue, f.currency)} overdue`}
-          ctaLabel="Review overdue invoices"
-          illustration={<IllustrationImg src={illustrationSrc(illustrations.heroFeeReminder)} alt="Fee reminder illustration" height={96} />}
-          onCtaClick={() => navigate('/finance/invoices?status=overdue')}
-        />
-      </div>
-    ) : approvalsCount > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Needs a decision"
-          title={`${formatCount(approvalsCount)} items awaiting a decision`}
-          ctaLabel="Review approvals"
-          onCtaClick={() => navigate('/people/admissions')}
-        />
-      </div>
-    ) : alertsCount > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Alerts"
-          title={`${formatCount(alertsCount)} unread alerts`}
-          ctaLabel="Open alerts"
-          onCtaClick={() => navigate('/messages/alerts')}
-        />
-      </div>
-    ) : null;
   return (
-    <div>
-      {!schoolWide ? <p style={{ color: 'var(--color-textSecondary)' }}>School-wide totals are hidden for your role.</p> : null}
-      {hero}
+    <div style={stackStyle}>
+      {!schoolWide ? <Quiet>School-wide totals are hidden for your role.</Quiet> : null}
       <KpiRow kpis={kpis} />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--spacing-lg)' }}>
-        <TotalsBarChart
-          testId="chart-attendance"
-          title="Attendance today (current period totals)"
-          data={[
-            { name: 'Present', value: a.present },
-            { name: 'Absent', value: a.absent },
-            { name: 'Late', value: a.late },
-          ]}
-        />
-        <TotalsBarChart
-          testId="chart-collection"
-          title="Fee collection (current totals)"
-          data={[
-            { name: 'Collected', value: f.total_collected },
-            { name: 'Outstanding', value: f.total_outstanding },
-            { name: 'Overdue', value: f.total_overdue },
-          ]}
+      <div className="bento"><WaitingCard /></div>
+      <div className="bento">
+        <StepDownChart testId="chart-collection" area="bento-wide" title="Fee collection" total={f.total_invoiced} currency={f.currency} steps={feeSteps(f)} />
+        <CollectionGauge collected={f.total_collected} overdue={f.total_overdue} invoiced={f.total_invoiced} currency={f.currency} overdueCount={overdueCount} />
+      </div>
+      <div className="bento">
+        <AttendanceTrend testId="chart-attendance" area="bento-wide" title="Attendance" days={daily} />
+        <ClassBars testId="chart-classes" area="bento-side" classes={a.by_class ?? []} />
+      </div>
+      <div className="bento">
+        <OverdueCard query={overdue} area="bento-side" />
+        <MostAbsentCard rows={a.most_absent ?? []} area="bento-side" />
+        <ShareBarsCard
+          testId="chart-methods"
+          area="bento-side"
+          title="Collected by method"
+          total={f.total_collected}
+          chip={`${Math.round(f.collection_rate * 100)}% of invoiced`}
+          currency={f.currency}
+          to="/finance/payments"
+          linkLabel="Open payments"
+          parts={(f.collected_by_method ?? []).map((m) => ({ label: METHOD_LABELS[m.method] ?? prettyFilterValue(m.method), value: m.amount }))}
+          emptyText="No payments recorded yet."
         />
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--spacing-lg)' }}>
-        <section data-testid="alert-queue" style={panelStyle}>
-          <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Alert queue</h2>
-          {alerts.isPending ? <Skeleton lines={2} /> : alerts.isError ? <ErrorState error={alerts.error} onRetry={() => alerts.refetch()} /> : (alerts.data?.data.length ?? 0) === 0 ? (
-            <p style={{ color: 'var(--color-textSecondary)' }}>No unread alerts. When something needs attention it appears here, newest first.</p>
-          ) : (
-            <div style={{ display: 'grid', gap: 'var(--spacing-md)' }}>
-              {alerts.data!.data.map((n) => (
-                <FeedCard key={n.id} title={n.title} subtitle={n.category} linkLabel="Open alerts" onClick={() => navigate('/messages/alerts')} />
-              ))}
-            </div>
+      <div className="bento">
+        <DataCard testId="alert-queue" area="bento-half" title="Alerts" to="/messages/alerts" linkLabel="Open alerts">
+          {alerts.isPending ? <Skeleton lines={2} /> : alerts.isError ? <ErrorState error={alerts.error} onRetry={() => alerts.refetch()} /> : (
+            <RowList empty="No unread alerts." rows={alerts.data.data.map((n) => ({ id: n.id, title: n.title, sub: prettyFilterValue(n.category), to: '/messages/alerts', trailing: formatDate(n.created_at) }))} />
           )}
-        </section>
-        <section data-testid="recent-audit" style={panelStyle}>
-          <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Recent audit events</h2>
-          {audit.isPending ? <Skeleton lines={2} /> : audit.isError ? <ErrorState error={audit.error} onRetry={() => audit.refetch()} /> : (audit.data?.data.length ?? 0) === 0 ? (
-            <p style={{ color: 'var(--color-textSecondary)' }}>No audit events yet.</p>
-          ) : (
-            <div style={{ display: 'grid', gap: 'var(--spacing-md)' }}>
-              {audit.data!.data.map((ev) => (
-                <FeedCard key={ev.id} title={ev.action} subtitle={`${ev.domain} · ${ev.occurred_at}`} linkLabel="Open audit log" onClick={() => navigate('/admin/audit')} />
-              ))}
-            </div>
+        </DataCard>
+        <DataCard testId="recent-audit" area="bento-half" title="Recent activity" to="/admin/audit" linkLabel="Open the audit log">
+          {audit.isPending ? <Skeleton lines={2} /> : audit.isError ? <ErrorState error={audit.error} onRetry={() => audit.refetch()} /> : (
+            <RowList empty="No activity recorded yet." rows={audit.data.data.map((ev) => ({ id: ev.id, title: eventName(ev.action), sub: prettyFilterValue(ev.domain), to: '/admin/audit', trailing: formatDateTime(ev.occurred_at) }))} />
           )}
-          <p>
-            <Link to="/admin/audit">Open the full audit log ›</Link>
-          </p>
-        </section>
+        </DataCard>
       </div>
     </div>
   );
 }
 
+const useOverdueInvoices = () =>
+  useApiQuery<ListResponse<Invoice>>(['invoices', 'overdue', 'top'], '/api/v1/finance/invoices', { status: 'overdue', page_size: '4' });
+
+/** Overdue invoices by name: the follow-up list behind the total. */
+function OverdueCard({ query, area }: { query: ReturnType<typeof useOverdueInvoices>; area: string }) {
+  const rows = query.data?.data ?? [];
+  const name = useStudentNames(rows.map((r) => r.student_id));
+  return (
+    <DataCard testId="overdue-list" area={area} title="Overdue fees" to="/finance/invoices?status=overdue" linkLabel="Open overdue invoices">
+      {query.isPending ? <Skeleton lines={4} /> : query.isError ? <ErrorState error={query.error} onRetry={() => query.refetch()} /> : (
+        <RowList
+          empty="Nothing is overdue."
+          rows={rows.map((r) => ({ id: r.id, title: name(r.student_id), sub: dueLabel(r.due_date), to: `/finance/invoices/${r.id}`, trailing: formatMoney(r.outstanding_amount, r.currency) }))}
+        />
+      )}
+    </DataCard>
+  );
+}
+
+function MostAbsentCard({ rows, area }: { rows: NonNullable<AttendanceDashboard['most_absent']>; area: string }) {
+  const top = rows.slice(0, 4);
+  const name = useStudentNames(top.map((r) => r.student_id));
+  return (
+    <DataCard testId="most-absent" area={area} title="Most absent" to="/students" linkLabel="Open students">
+      <RowList
+        empty="No absences recorded."
+        rows={top.map((r) => ({ id: r.student_id, title: name(r.student_id), sub: `Absent ${r.absent} of ${r.marked} days`, to: `/students/${r.student_id}`, trailing: `${Math.round((r.absent / r.marked) * 100)}%` }))}
+      />
+    </DataCard>
+  );
+}
+
 function AccountantDashboard() {
-  const navigate = useNavigate();
   // The accountant preset holds no analytics.dashboard.read, so the
   // analytics finance dashboard 403s for accountants (verified
   // live). The reconciliation summary and the overdue list are the
@@ -216,7 +219,9 @@ function AccountantDashboard() {
     currency: string;
   }>(['finance', 'reconciliation'], '/api/v1/finance/reconciliation');
   const refunds = useApiQuery<ListResponse<Refund>>(['refunds', 'pending'], '/api/v1/finance/refunds', { status: 'requested', page_size: '5' });
-  const overdue = useApiQuery<ListResponse<unknown>>(['invoices', 'overdue'], '/api/v1/finance/overdue', { page_size: '1' });
+  const overdue = useOverdueInvoices();
+  const payments = useApiQuery<ListResponse<Payment>>(['payments', 'recent'], '/api/v1/finance/payments', { page_size: '4' });
+  const payer = useStudentNames((payments.data?.data ?? []).map((p) => p.student_id));
   if (recon.isPending) return <Skeleton testId="loading-skeleton" lines={4} />;
   if (recon.isError) return <DashboardError errors={[recon.error]} onRetry={() => void recon.refetch()} />;
   const f = recon.data!;
@@ -224,56 +229,36 @@ function AccountantDashboard() {
   const pendingRefunds = refunds.data?.pagination.total_items ?? 0;
   const overdueCount = overdue.data?.pagination.total_items ?? 0;
   const kpis: Kpi[] = [
-    { testId: 'kpi-collected', label: 'Collected (to date)', value: formatMoney(f.total_collected, f.currency), sub: `${formatPercent(collectionRate)} of invoiced`, to: '/finance/payments', tone: 'success' },
-    { testId: 'kpi-outstanding', label: 'Outstanding', value: formatMoney(f.total_outstanding, f.currency), sub: 'Across all invoices', to: '/finance/invoices' },
-    { testId: 'kpi-overdue-accounts', label: 'Overdue accounts', value: formatMoney(f.total_overdue, f.currency), sub: `${formatCount(overdueCount)} overdue invoices`, to: '/finance/invoices?status=overdue', tone: 'danger' },
-    { testId: 'kpi-pending-refunds', label: 'Pending refunds', value: formatCount(pendingRefunds), sub: 'Awaiting a decision', to: '/finance/refunds?status=requested', tone: 'warning' },
+    { testId: 'kpi-collected', label: 'Collected to date', value: formatMoney(f.total_collected, f.currency), sub: `${formatPercent(collectionRate)} of invoiced`, to: '/finance/payments' },
+    { testId: 'kpi-outstanding', label: 'Still due', value: formatMoney(f.total_outstanding, f.currency), sub: 'Across all invoices', to: '/finance/invoices' },
+    { testId: 'kpi-overdue-accounts', label: 'Overdue', value: formatMoney(f.total_overdue, f.currency), chip: overdueCount > 0 ? { text: `${formatCount(overdueCount)} ${overdueCount === 1 ? 'invoice' : 'invoices'}`, tone: 'alert' } : undefined, sub: 'Past the due date', to: '/finance/invoices?status=overdue' },
+    { testId: 'kpi-pending-refunds', label: 'Pending refunds', value: formatCount(pendingRefunds), chip: pendingRefunds > 0 ? { text: 'Needs a decision', tone: 'wait' } : { text: 'All clear', tone: 'good' }, sub: 'Awaiting a decision', to: '/finance/refunds?status=requested' },
   ];
-  const hero =
-    f.total_overdue > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Most urgent · Finance"
-          title={`${formatMoney(f.total_overdue, f.currency)} overdue across ${formatCount(overdueCount)} invoices`}
-          ctaLabel="Review overdue invoices"
-          illustration={<IllustrationImg src={illustrationSrc(illustrations.heroFeeReminder)} alt="Fee reminder illustration" height={96} />}
-          onCtaClick={() => navigate('/finance/invoices?status=overdue')}
-        />
-      </div>
-    ) : pendingRefunds > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Needs a decision"
-          title={`${formatCount(pendingRefunds)} refunds awaiting a decision`}
-          ctaLabel="Review refunds"
-          onCtaClick={() => navigate('/finance/refunds?status=requested')}
-        />
-      </div>
-    ) : null;
   return (
-    <div>
-      {hero}
+    <div style={stackStyle}>
       <KpiRow kpis={kpis} />
-      <TotalsBarChart
-        testId="chart-aging"
-        title="Aging (current totals; bucket breakdown needs a new endpoint)"
-        data={[
-          { name: 'Collected', value: f.total_collected },
-          { name: 'Outstanding', value: f.total_outstanding },
-          { name: 'Overdue', value: f.total_overdue },
-        ]}
-      />
-      <p style={{ color: 'var(--color-textSecondary)' }}>
-        Overdue table and reconciliation queue live on the <Link to="/finance/invoices?status=overdue">overdue invoices list</Link> and the{' '}
-        <Link to="/finance/reports">finance reports</Link> page.
-      </p>
+      <div className="bento"><WaitingCard /></div>
+      <div className="bento">
+        <StepDownChart testId="chart-aging" area="bento-wide" title="Fee collection" total={f.total_invoiced} currency={f.currency} steps={feeSteps(f)} />
+        <CollectionGauge collected={f.total_collected} overdue={f.total_overdue} invoiced={f.total_invoiced} currency={f.currency} overdueCount={overdueCount} />
+        <OverdueCard query={overdue} area="bento-half" />
+        <DataCard testId="recent-payments" area="bento-half" title="Recent payments" to="/finance/payments" linkLabel="Open payments">
+          {payments.isPending ? <Skeleton lines={4} /> : payments.isError ? <ErrorState error={payments.error} onRetry={() => payments.refetch()} /> : (
+            <RowList
+              empty="No payments recorded yet."
+              rows={payments.data.data.map((p) => ({ id: p.id, title: payer(p.student_id), sub: `${METHOD_LABELS[p.method] ?? prettyFilterValue(p.method)}, ${formatDate(p.paid_at)}`, to: `/finance/invoices/${p.invoice_id}`, trailing: formatMoney(p.amount, p.currency) }))}
+            />
+          )}
+        </DataCard>
+      </div>
     </div>
   );
 }
 
 function TeacherDashboard() {
   const { me } = useAuth();
-  const navigate = useNavigate();
+  const className = useClassNames();
+  const subjectName = useSubjectNames();
   const today = new Date().getDay(); // JS 0=Sunday; contract 1=Monday..7=Sunday
   const dayOfWeek = today === 0 ? 7 : today;
   const todayStr = todayIso();
@@ -334,67 +319,38 @@ function TeacherDashboard() {
   const unmarked = (sessionsToday.data?.data ?? []).filter((s) => s.status !== 'closed').length;
   const marksDueCount = marksDue.data?.pagination.total_items ?? 0;
   const kpis: Kpi[] = [
-    { testId: 'kpi-my-classes-today', label: 'My classes today', value: classCount === null || classCount === undefined ? '—' : formatCount(classCount), sub: classes.isError ? 'Timetable read failed; the read accepts academics.structure.read' : 'Timetable for today', to: '/academics/timetable' },
-    { testId: 'kpi-attendance-unmarked', label: 'Attendance unmarked', value: formatCount(unmarked), sub: 'Sessions today not yet closed', to: '/academics/attendance' },
-    { testId: 'kpi-marks-due', label: 'Marks due', value: formatCount(marksDueCount), sub: 'Assessments awaiting marks', to: '/academics/assessments?status=marks_open', tone: marksDueCount > 0 ? 'warning' : 'default' },
+    { testId: 'kpi-my-classes-today', label: 'My classes today', value: classCount === null || classCount === undefined ? '—' : formatCount(classCount), sub: classes.isError ? 'The timetable could not be loaded' : 'On your timetable', to: '/academics/timetable' },
+    { testId: 'kpi-attendance-unmarked', label: 'Attendance to mark', value: formatCount(unmarked), chip: unmarked > 0 ? { text: 'Mark today', tone: 'wait' } : { text: 'All clear', tone: 'good' }, sub: 'Sessions still open today', to: '/academics/attendance' },
+    { testId: 'kpi-marks-due', label: 'Marks to enter', value: formatCount(marksDueCount), chip: marksDueCount > 0 ? { text: 'Waiting', tone: 'wait' } : { text: 'All clear', tone: 'good' }, sub: 'Assessments open for marks', to: '/academics/assessments?status=marks_open' },
     { testId: 'kpi-messages', label: 'Messages', value: formatCount(unread.data?.pagination.total_items ?? 0), sub: 'Unread notifications', to: '/messages' },
   ];
-  const hero =
-    unmarked > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Most urgent · Attendance"
-          title={`${formatCount(unmarked)} attendance sessions unmarked today`}
-          ctaLabel="Mark attendance"
-          onCtaClick={() => navigate('/academics/attendance')}
-        />
-      </div>
-    ) : marksDueCount > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Needs attention · Assessments"
-          title={`${formatCount(marksDueCount)} assessments awaiting marks`}
-          ctaLabel="Enter marks"
-          illustration={<IllustrationImg src={illustrationSrc(illustrations.heroExamWeek)} alt="Exam week illustration" height={96} />}
-          onCtaClick={() => navigate('/academics/assessments?status=marks_open')}
-        />
-      </div>
-    ) : null;
   return (
-    <div>
-      {hero}
+    <div style={stackStyle}>
       <KpiRow kpis={kpis} />
-      <section data-testid="today-timetable" style={panelStyle}>
-        <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Today&apos;s timetable</h2>
+      <DataCard testId="today-timetable" title="Today's timetable" to="/academics/timetable" linkLabel="Open the timetable">
         {classes.isPending ? (
           <Skeleton lines={2} />
         ) : classes.isError ? (
           <div>
-            <p style={{ color: 'var(--color-textSecondary)' }}>
-              The timetable could not be loaded. The timetable read accepts academics.structure.read, so this is a load failure, not a missing permission. Try again, or ask an administrator if it keeps failing.
-            </p>
+            <Quiet>The timetable could not be loaded. Try again, or ask an administrator if it keeps failing.</Quiet>
             {classes.error instanceof ApiError && classes.error.correlationId ? (
-              <p style={{ color: 'var(--color-textMuted)', fontSize: 'var(--text-caption-size)' }}>
-                Reference: <span className="tnum">{classes.error.correlationId}</span>
+              <p style={{ color: 'var(--color-textTextMuted)', fontSize: 'var(--text-caption-size)' }}>
+                Reference: <span className="tabular">{classes.error.correlationId}</span>
               </p>
             ) : null}
-            <button type="button" data-testid="timetable-retry" onClick={() => classes.refetch()} style={buttonStyle}>
+            <button type="button" data-testid="timetable-retry" onClick={() => classes.refetch()} style={{ ...buttonStyle, marginTop: 'var(--spacing-md)' }}>
               Try again
             </button>
           </div>
-        ) : (classes.data?.data.length ?? 0) === 0 ? (
-          <p style={{ color: 'var(--color-textSecondary)' }}>No classes scheduled for today.</p>
         ) : (
-          <ul>
-            {classes.data!.data.map((s) => (
-              <li key={s.id}>
-                {s.starts_at}–{s.ends_at} · Room {s.room || '—'} ·{' '}
-                <Link to={`/academics/attendance`}>Mark attendance ›</Link>
-              </li>
-            ))}
-          </ul>
+          <RowList
+            empty="No classes scheduled for today."
+            rows={[...classes.data.data]
+              .sort((x, y) => x.starts_at.localeCompare(y.starts_at))
+              .map((s) => ({ id: s.id, title: subjectName(s.subject_id), sub: `${className(s.structure_id)}, ${s.room || 'no room set'}`, to: '/academics/attendance', trailing: `${s.starts_at} to ${s.ends_at}` }))}
+          />
         )}
-      </section>
+      </DataCard>
       <AttendanceHeatmap structures={structures} sessions={sessionsRecent} />
     </div>
   );
@@ -419,17 +375,18 @@ function AttendanceHeatmap({
     d.setDate(d.getDate() - i);
     days.push({ iso: d.toISOString().slice(0, 10), label: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) });
   }
+  // A grade that holds sections is marked section by section, never itself.
+  const rows = structures.data?.data ?? [];
+  const classes = rows.filter((c) => !rows.some((x) => x.parent_id === c.id));
   const byClassDay = new Map<string, string>();
   for (const s of sessions.data?.data ?? []) byClassDay.set(`${s.structure_id}|${s.date}`, s.status);
-  const cell = (structureId: string, date: string): string => {
+  const cell = (structureId: string, date: string) => {
     const status = byClassDay.get(`${structureId}|${date}`);
-    if (!status) return '—';
-    if (status === 'closed') return 'Marked';
-    return 'Not marked';
+    if (!status) return <span style={{ color: 'var(--color-textTextMuted)' }}>—</span>;
+    return <StatusPill status={status === 'closed' ? 'Marked' : 'Not marked'} />;
   };
   return (
-    <section data-testid="attendance-heatmap" style={{ ...panelStyle, marginTop: 'var(--spacing-lg)' }}>
-      <h2 style={{ fontSize: 'var(--text-headline-size)', marginTop: 0 }}>Class attendance heatmap</h2>
+    <DataCard testId="attendance-heatmap" title="Class attendance heatmap" to="/academics/attendance" linkLabel="Open attendance">
       {structures.isPending || sessions.isPending ? (
         <Skeleton lines={3} />
       ) : structures.isError || sessions.isError ? (
@@ -453,35 +410,25 @@ function AttendanceHeatmap({
           action={<Link to="/academics/attendance">Mark attendance ›</Link>}
         />
       ) : (
-        <div>
-          <div className="table-scroll">
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-              <thead>
-                <tr>
-                  <th style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)' }}>Class</th>
-                  {days.map((d) => (
-                    <th key={d.iso} style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)' }}>{d.label}</th>
-                  ))}
+        <div className="table-scroll">
+          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <thead>
+              <tr>
+                {['Class', ...days.map((d) => d.label)].map((h) => <th key={h} scope="col" style={tableHeadStyle}>{h}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {classes.map((c) => (
+                <tr key={c.id} data-testid="table-row">
+                  <td style={tableCellStyle}>{c.name}</td>
+                  {days.map((d) => <td key={d.iso} style={tableCellStyle}>{cell(c.id, d.iso)}</td>)}
                 </tr>
-              </thead>
-              <tbody>
-                {structures.data!.data.map((c) => (
-                  <tr key={c.id} data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
-                    <td style={{ padding: 'var(--spacing-sm)' }}>{c.name}</td>
-                    {days.map((d) => (
-                      <td key={d.iso} className="tnum" style={{ padding: 'var(--spacing-sm)' }}>{cell(c.id, d.iso)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p style={{ color: 'var(--color-textSecondary)' }}>
-            Sessions appear here once classes are marked. Open <Link to="/academics/attendance">attendance ›</Link> to mark a session.
-          </p>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
-    </section>
+    </DataCard>
   );
 }
 
@@ -497,60 +444,26 @@ interface AcademicStructureLite {
   name: string;
   code?: string;
   level?: string;
+  parent_id?: string | null;
 }
 
-function WardenDashboard() {
-  const navigate = useNavigate();
-  const { hostel } = useDashboardQueries();
-  const outpasses = useApiQuery<ListResponse<HostelOutPass>>(['outpasses', 'pending'], '/api/v1/hostel/out-passes', { page_size: '5' });
-  const rollcalls = useApiQuery<ListResponse<{ id: string; absent_count: number; created_at: string }>>(['rollcalls'], '/api/v1/hostel/roll-calls', { page_size: '1' });
-  // No preset grants any hostel.* permission (verified live: the
-  // warden preset gets 403 on the hostel dashboard), so the warden
-  // dashboard degrades to dashes with the reason named instead of
-  // failing the whole page. Backend gap, not a UI bug.
-  if (hostel.isPending) return <Skeleton testId="loading-skeleton" lines={4} />;
-  const h = hostel.data;
-  const latestRoll = rollcalls.data?.data[0];
-  const kpis: Kpi[] = [
-    { testId: 'kpi-occupancy', label: 'Occupancy', value: h ? formatPercent(h.occupancy_rate) : '—', sub: h ? `${formatCount(h.occupied_beds)} of ${formatCount(h.total_beds)} beds` : 'No hostel permission on your role (hostel.*)', to: '/campus/hostel' },
-    { testId: 'kpi-outpass-pending', label: 'Out-passes active', value: h ? formatCount(h.active_outpasses) : '—', sub: 'Currently out', to: '/campus/hostel' },
-    { testId: 'kpi-night-roll', label: 'Night roll: absent', value: formatCount(latestRoll?.absent_count ?? 0), sub: latestRoll ? `Latest roll call ${latestRoll.created_at}` : 'No roll call recorded yet', to: '/campus/hostel' },
-    { testId: 'kpi-complaints', label: 'Open complaints', value: h ? formatCount(h.open_tickets) : '—', sub: 'Hostel tickets open', to: '/campus/hostel', tone: 'warning' },
-  ];
-  const hero =
-    h && h.open_tickets > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Most urgent · Hostel"
-          title={`${formatCount(h.open_tickets)} open hostel complaints`}
-          ctaLabel="Open hostel"
-          onCtaClick={() => navigate('/campus/hostel')}
-        />
-      </div>
-    ) : h && h.active_outpasses > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Hostel"
-          title={`${formatCount(h.active_outpasses)} out-passes active`}
-          ctaLabel="Open hostel"
-          onCtaClick={() => navigate('/campus/hostel')}
-        />
-      </div>
-    ) : null;
+/** For jobs with one or two screens: those screens, one tap away. */
+function StaffHome() {
+  const { me } = useAuth();
+  const groups = visibleNavGroups(me).filter((g) => g.label !== 'Overview');
+  if (groups.length === 0) return <Quiet>Your role has no screens yet. Ask an administrator if you expected some.</Quiet>;
   return (
-    <div>
-      {hero}
-      <KpiRow kpis={kpis} />
-      <p style={{ color: 'var(--color-textSecondary)' }}>
-        Block and room grid, out-pass queue and visitor log live on the <Link to="/campus/hostel">hostel page</Link>. Out-pass
-        approvals: {formatCount(outpasses.data?.pagination.total_items ?? 0)} records returned by the list endpoint.
-      </p>
+    <div className="bento" data-testid="staff-home">
+      {groups.map((g) => (
+        <DataCard key={g.label} title={g.label} area="bento-half">
+          <RowList empty="" rows={g.items.map((i) => ({ id: i.testId, title: i.label, sub: ITEM_DESCRIPTIONS[i.testId] ?? '', to: i.to }))} />
+        </DataCard>
+      ))}
     </div>
   );
 }
 
 function FamilyDashboard() {
-  const navigate = useNavigate();
   // Scoped to the parent's own children only: the students list the
   // server returns for this session is already family-scoped.
   const students = useApiQuery<ListResponse<Student>>(['students', 'mine'], '/api/v1/students', { page_size: '5' });
@@ -561,46 +474,50 @@ function FamilyDashboard() {
     { student_id: childId, from: `${todayIso().slice(0, 8)}01`, to: todayIso() },
     childId !== undefined,
   );
+  const invoices = useApiQuery<ListResponse<Invoice>>(['student', childId, 'invoices'], '/api/v1/finance/invoices', { student_id: childId, page_size: '50' }, childId !== undefined);
   const unread = useApiQuery<ListResponse<NotificationItem>>(['inbox', 'unread'], '/api/v1/notifications/inbox', { unread_only: 'true', page_size: '1' });
   if (students.isPending) return <Skeleton testId="loading-skeleton" lines={4} />;
   if (students.isError) return <DashboardError errors={[students.error]} onRetry={() => void students.refetch()} />;
   const child = students.data!.data[0];
   if (!child) {
     return (
-      <p style={{ color: 'var(--color-textSecondary)' }}>
+      <p style={{ color: 'var(--color-textTextSecondary)' }}>
         No student is linked to your account yet. Ask the school office to link your child to your login.
       </p>
     );
   }
   const att = attendance.data;
   const unreadCount = unread.data?.pagination.total_items ?? 0;
+  const bills = invoices.data?.data ?? [];
+  const due = bills.reduce((n, i) => n + i.outstanding_amount, 0);
+  const overdueBills = bills.filter((i) => i.status === 'overdue').length;
   const kpis: Kpi[] = [
     // CHANGES §4.3 item 4, same rule as the principal KPI: with
     // zero sessions there is no rate to show.
-    { testId: 'kpi-my-attendance', label: 'Attendance this month', value: att ? (att.total_sessions === 0 ? 'No sessions marked yet' : formatPercent(att.attendance_percentage / 100)) : '—', sub: child.first_name, to: `/academics/attendance?student_id=${child.id}` },
-    { testId: 'kpi-my-fees', label: 'Fees', value: 'See invoices', sub: 'Open invoices for your child', to: `/finance/invoices?student_id=${child.id}` },
+    { testId: 'kpi-my-attendance', label: 'Attendance this month', value: att ? (att.total_sessions === 0 ? 'No sessions marked yet' : formatPercent(att.attendance_percentage / 100)) : '—', chip: att && att.absent > 0 ? { text: `${att.absent} absent`, tone: 'alert' } : undefined, sub: child.first_name, to: `/academics/attendance?student_id=${child.id}` },
+    { testId: 'kpi-my-fees', label: 'Fees to pay', value: invoices.data ? formatMoney(due, bills[0]?.currency) : '—', chip: overdueBills > 0 ? { text: `${overdueBills} overdue`, tone: 'alert' } : undefined, sub: 'Your child’s invoices', to: `/finance/invoices?student_id=${child.id}` },
     { testId: 'kpi-my-timetable', label: 'Timetable', value: 'Today', sub: 'Your child’s classes', to: '/academics/timetable' },
-    { testId: 'kpi-my-messages', label: 'Messages', value: formatCount(unreadCount), sub: 'Unread', to: '/messages' },
+    { testId: 'kpi-my-messages', label: 'Messages', value: formatCount(unreadCount), chip: unreadCount > 0 ? { text: 'To read', tone: 'wait' } : undefined, sub: 'Unread', to: '/messages' },
   ];
-  const hero =
-    unreadCount > 0 ? (
-      <div data-testid="dashboard-hero" style={{ marginBottom: 'var(--spacing-lg)' }}>
-        <HeroPromoCard
-          eyebrow="Messages"
-          title={`${formatCount(unreadCount)} unread messages`}
-          ctaLabel="Open messages"
-          onCtaClick={() => navigate('/messages')}
-        />
-      </div>
-    ) : null;
   return (
-    <div>
-      {hero}
+    <div style={stackStyle}>
       <KpiRow kpis={kpis} />
-      <p style={{ color: 'var(--color-textSecondary)' }}>
+      <div className="bento">
+        <DataCard title={`${child.first_name}’s attendance`} area="bento-half" to={`/academics/attendance?student_id=${child.id}`} linkLabel="Open attendance">
+          {attendance.isPending ? <Skeleton lines={2} /> : attendance.isError ? <ErrorState error={attendance.error} onRetry={() => attendance.refetch()} /> : attendance.data.total_sessions === 0 ? <Quiet>No sessions marked this month.</Quiet> : (
+            <TickBar segments={attendanceParts(attendance.data)} total={attendance.data.total_sessions} />
+          )}
+        </DataCard>
+        <DataCard title="Fees" area="bento-half" to={`/finance/invoices?student_id=${child.id}`} linkLabel="Open invoices">
+          {invoices.isPending ? <Skeleton lines={2} /> : invoices.isError ? <ErrorState error={invoices.error} onRetry={() => invoices.refetch()} /> : (
+            <RowList empty="No invoices yet." rows={bills.slice(0, 4).map((i) => ({ id: i.id, title: i.invoice_number, sub: i.outstanding_amount > 0 ? dueLabel(i.due_date) : 'Nothing to pay', to: `/finance/invoices/${i.id}`, trailing: <StatusPill status={i.status} /> }))} />
+          )}
+        </DataCard>
+      </div>
+      <Quiet>
         Viewing <Link to={`/students/${child.id}`}>{child.first_name} {child.last_name}</Link> (admission {child.admission_number}).
         {students.data!.pagination.total_items > 1 ? ` ${students.data!.pagination.total_items} children linked.` : ''}
-      </p>
+      </Quiet>
     </div>
   );
 }

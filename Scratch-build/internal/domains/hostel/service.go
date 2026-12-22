@@ -469,6 +469,10 @@ func (s *Service) CreateBuilding(ctx context.Context, auth *identity.AuthContext
 	default:
 		return nil, errValidation("building_type is invalid")
 	}
+	withRooms := req.Floors != 0 || req.RoomsPerFloor != 0 || req.BedsPerRoom != 0
+	if withRooms && (req.Floors < 1 || req.Floors > 20 || req.RoomsPerFloor < 1 || req.RoomsPerFloor > 99 || req.BedsPerRoom < 1 || req.BedsPerRoom > 20) {
+		return nil, errValidation("floors must be 1-20, rooms_per_floor 1-99 and beds_per_room 1-20")
+	}
 	var campus any
 	if strings.TrimSpace(req.CampusID) != "" {
 		if !validUUID(req.CampusID) {
@@ -498,6 +502,9 @@ func (s *Service) CreateBuilding(ctx context.Context, auth *identity.AuthContext
 			return fmt.Errorf("hostel: create building: %w", err)
 		}
 		created = row
+		if withRooms {
+			return addRooms(ctx, tx, tenant, created.ID, req.Floors, req.RoomsPerFloor, req.BedsPerRoom)
+		}
 		return nil
 	})
 	if err != nil {
@@ -514,12 +521,12 @@ func (s *Service) ListBuildings(ctx context.Context, auth *identity.AuthContext,
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
-		`SELECT count(*) FROM hostel_buildings WHERE tenant_id = $1`, tenant).Scan(&total); err != nil {
+		`SELECT count(*) FROM hostel_buildings WHERE tenant_id = $1`+scopeSQL(auth, byOwnID), tenant).Scan(&total); err != nil {
 		return HostelBuildingListResponse{}, fmt.Errorf("hostel: count buildings: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT `+buildingColumns+`
-		 FROM hostel_buildings WHERE tenant_id = $1
+		 FROM hostel_buildings WHERE tenant_id = $1`+scopeSQL(auth, byOwnID)+`
 		 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
 		tenant, pageSize, (page-1)*pageSize)
 	if err != nil {
@@ -615,6 +622,17 @@ func (s *Service) UpdateBuilding(ctx context.Context, auth *identity.AuthContext
 		status := b.Status
 		if req.Status != nil {
 			status = *req.Status
+		}
+		if status == buildingInactive && b.Status != buildingInactive {
+			var living int
+			if err := tx.QueryRow(ctx,
+				`SELECT count(*) FROM hostel_allocations WHERE tenant_id = $1 AND building_id = $2 AND status = 'active'`,
+				tenant, id).Scan(&living); err != nil {
+				return fmt.Errorf("hostel: count residents: %w", err)
+			}
+			if living > 0 {
+				return errConflict("hostel.building_occupied", fmt.Sprintf("%d students still live here. Move them out before closing this hostel.", living))
+			}
 		}
 		row, err := scanBuilding(tx.QueryRow(ctx,
 			`UPDATE hostel_buildings

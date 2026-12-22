@@ -1,9 +1,10 @@
 // Invitations: invite a user into the session tenant, list and
 // cancel invitations, and accept an invitation to create an
-// account. The acceptance token is stored only as a hash and is
-// never returned by any endpoint; the inviter's client receives the
-// invitation record, and the token travels out of band to the
-// invitee (notifications domain). Accepting creates the user, the
+// account. The acceptance token is stored only as a hash. The
+// create response returns it once to the inviter, who passes the link
+// on; no list or read returns it. Someone who already has an account
+// must give its current password, so holding a link is never enough
+// to enter an existing account. Accepting creates the user, the
 // membership, and a session in one transaction, and appends
 // identity.user.created to the outbox in that same transaction.
 package identity
@@ -24,8 +25,7 @@ import (
 // CreateInvitation invites a user into the active tenant. It needs
 // identity.user.invite and, for the assigned roles,
 // identity.role.assign, both resolved from the caller's membership.
-// The raw acceptance token is returned to the service caller (the
-// test/seed path) only; the HTTP handler never returns it.
+// The raw acceptance token is returned once, to the inviter.
 func (s *Service) CreateInvitation(ctx context.Context, auth *AuthContext, req InvitationCreateRequest, correlationID string) (*Invitation, string, error) {
 	_ = correlationID
 	tenant := auth.ActiveTenantID()
@@ -42,15 +42,16 @@ func (s *Service) CreateInvitation(ctx context.Context, auth *AuthContext, req I
 	if !validEmail(email) {
 		return nil, "", errIdentity("identity.validation_failed", 400, "email is invalid")
 	}
-	// Platform roles span every tenant; a tenant admin must never mint one.
-	// They are granted only out-of-band (seed / ops), never by invitation.
-	for _, r := range req.Roles {
-		if strings.HasPrefix(strings.ToLower(strings.TrimSpace(r.Role)), "platform_") {
-			return nil, "", errIdentity("identity.forbidden", 403, "platform roles cannot be assigned by invitation")
-		}
+	if err := noPlatformRoles(req.Roles); err != nil {
+		return nil, "", err
 	}
 	if err := validateRoles(req.Roles); err != nil {
 		return nil, "", err
+	}
+	if member, err := s.alreadyMember(ctx, tenant, email); err != nil {
+		return nil, "", fmt.Errorf("identity: check member: %w", err)
+	} else if member {
+		return nil, "", errIdentity("identity.already_member", 409, "This email already has access. Change their role in the staff list instead.")
 	}
 	days := req.ExpiresInDays
 	if days == 0 {
@@ -252,7 +253,10 @@ func (s *Service) AcceptInvitation(ctx context.Context, rawToken string, req Inv
 		if user.Status == "deactivated" {
 			return nil, errIdentity("identity.invitation_invalid", 401, "invitation token is invalid, expired, or already used")
 		}
-		_ = userHash
+		if user.Status != "active" || s.loginRateLimited(normalizeEmail(inv.Email)) || !VerifyPassword(req.Password, userHash) {
+			s.recordLoginFailure(normalizeEmail(inv.Email))
+			return nil, errIdentity("identity.invalid_credentials", 401, "This email already has an account. Enter its current password.")
+		}
 		if displayName != "" && user.DisplayName == "" {
 			_, _ = tx.Exec(ctx, `UPDATE users SET display_name = $1, updated_at = now() WHERE id = $2`, displayName, user.ID)
 			user.DisplayName = displayName

@@ -237,6 +237,39 @@ func (h *handler) checkConflicts(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
+func (h *handler) setup(w http.ResponseWriter, r *http.Request) {
+	auth := h.requireAuth(w, r)
+	if auth == nil {
+		return
+	}
+	res, err := h.svc.Setup(r.Context(), auth)
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (h *handler) generate(w http.ResponseWriter, r *http.Request) {
+	auth := h.requireAuth(w, r)
+	if auth == nil {
+		return
+	}
+	if !h.requireCSRF(w, r, auth) {
+		return
+	}
+	var req TimetableGenerateRequest
+	if !decodeBody(w, r, &req) {
+		return
+	}
+	res, err := h.svc.Generate(r.Context(), auth, req, correlationID(r))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
 func (h *handler) listSubstitutions(w http.ResponseWriter, r *http.Request) {
 	auth := h.requireAuth(w, r)
 	if auth == nil {

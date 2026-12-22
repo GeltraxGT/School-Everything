@@ -62,15 +62,17 @@ export function ChipRail({
             data-testid={`chip-rail-${chip.id}`}
             className={`lv-interactive lv-hoverable${selected ? ' lv-selected' : ''}`}
             style={{
-              border: 'none',
+              // Selected is the black pill; the border is the same black
+              // so selected and unselected chips keep the same size.
+              border: `1px solid ${selected ? 'var(--color-textTextPrimary)' : 'var(--color-surfaceBorder)'}`,
               cursor: 'pointer',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 'var(--spacing-sm)',
               padding: 'var(--spacing-sm) var(--spacing-lg)',
               borderRadius: 'var(--radius-pill)',
-              background: selected ? 'var(--color-brandPrimaryContainer)' : 'var(--color-surfaceChip)',
-              color: selected ? 'var(--color-brandPrimary)' : 'var(--color-textTextPrimary)',
+              background: selected ? 'var(--color-textTextPrimary)' : 'var(--color-surfaceSurface)',
+              color: selected ? 'var(--color-surfaceSurface)' : 'var(--color-textTextPrimary)',
               fontSize: 'var(--text-body-size)',
               fontWeight: selected ? 600 : 400,
               whiteSpace: 'nowrap',
@@ -81,7 +83,7 @@ export function ChipRail({
             {chip.thumb}
             {chip.label}
             {chip.count !== undefined ? (
-              <span className="tnum" style={{ color: 'var(--color-textTextMuted)', fontSize: 'var(--text-caption-size)' }}>
+              <span className="tnum" style={{ color: selected ? 'var(--color-surfaceSurface)' : 'var(--color-textTextMuted)', fontSize: 'var(--text-caption-size)' }}>
                 {formatCount(chip.count)}
               </span>
             ) : null}

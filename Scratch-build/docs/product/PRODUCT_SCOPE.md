@@ -238,6 +238,17 @@ WebSocket event. Frontend route hiding is not authorization.
 | `support.ticket.manage` | Manage helpdesk tickets | Institution administrator, IT / operations administrator |
 | `support.access.grant` | Grant time-limited support access | Platform owner |
 
+Presets as shipped in `internal/domains/identity/roles.go`:
+
+- An Institution administrator can also read students, invoices,
+  concessions, transport, library and facilities, and mark attendance.
+- A Librarian holds the library permissions and a Transport manager
+  the transport permissions.
+- A Hostel warden is assigned to one or more hostels (scope
+  `hostel_building`) and reads and changes only those. A warden with
+  tenant scope sees every hostel. Creating hostels stays with the
+  Institution administrator.
+
 Ownership rules narrow every permission above. A parent with
 `students.record.read` reads only linked children. A teacher with
 `attendance.mark` marks only assigned sessions. A student with

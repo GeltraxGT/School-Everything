@@ -1389,7 +1389,7 @@ func TestPhase5TenantIsolationAllNewDomains(t *testing.T) {
 }
 
 // TestPhase5ContractSpotCheck is gate criterion (6): the contract
-// version is 0.5.0-phase5, the counts are 275 paths / 401
+// version is 0.5.0-phase5, the counts are 281 paths / 407
 // operations / 88 Phase 5 operations / 383 schemas, every Phase 5
 // operation exists live (unauthenticated gets 401, never 404),
 // the 10 Phase 5 event schemas declare the full envelope, and
@@ -1444,11 +1444,11 @@ func TestPhase5ContractSpotCheck(t *testing.T) {
 	}
 	components, _ := doc["components"].(map[string]any)
 	schemas, _ := components["schemas"].(map[string]any)
-	if len(paths) != 275 {
-		t.Fatalf("openapi paths = %d, want 275", len(paths))
+	if len(paths) != 281 {
+		t.Fatalf("openapi paths = %d, want 281", len(paths))
 	}
-	if len(schemas) != 383 {
-		t.Fatalf("openapi schemas = %d, want 383", len(schemas))
+	if len(schemas) != 398 {
+		t.Fatalf("openapi schemas = %d, want 398", len(schemas))
 	}
 	ops := 0
 	phase5 := 0
@@ -1471,8 +1471,8 @@ func TestPhase5ContractSpotCheck(t *testing.T) {
 			}
 		}
 	}
-	if ops != 401 {
-		t.Fatalf("openapi operations = %d, want 401", ops)
+	if ops != 407 {
+		t.Fatalf("openapi operations = %d, want 407", ops)
 	}
 	if phase5 != 88 {
 		t.Fatalf("Phase 5 operations = %d, want 88", phase5)

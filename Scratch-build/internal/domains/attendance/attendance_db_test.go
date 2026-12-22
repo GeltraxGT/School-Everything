@@ -182,6 +182,14 @@ func newTestEnv(t *testing.T) *testEnv {
 	return env
 }
 
+// accountant logs in a tenant A user whose role has no attendance.mark.
+func (env *testEnv) accountant(t *testing.T) *client {
+	t.Helper()
+	email := "accountant-at-" + ids.New()[:8] + "@example.test"
+	seedUser(t, env.identitySvc, email, env.tenantA, []identity.RoleAssignment{{Role: "accountant", ScopeType: "tenant", ScopeID: env.tenantA}})
+	return env.login(t, email)
+}
+
 type client struct {
 	session *http.Cookie
 	csrf    string
@@ -404,7 +412,7 @@ func TestMarkClosedSessionRequiresCorrection(t *testing.T) {
 func TestCloseSession(t *testing.T) {
 	env := newTestEnv(t)
 	teacher := env.login(t, env.teacherAEmail)
-	admin := env.login(t, env.adminAEmail)
+	accountant := env.accountant(t)
 	teacherB := env.login(t, env.teacherBEmail)
 	structure := newUUID()
 	student := newUUID()
@@ -448,12 +456,11 @@ func TestCloseSession(t *testing.T) {
 	if closed.Status != "closed" {
 		t.Fatalf("closed open session status = %q, want closed", closed.Status)
 	}
-	// No attendance.mark means no close: the plain admin role is
-	// forbidden.
+	// No attendance.mark means no close.
 	sess3 := env.createSession(t, teacher, structure, "2026-12-09", "09:00", nil)
-	res = close(admin, sess3.ID, true)
+	res = close(accountant, sess3.ID, true)
 	if res.Code != http.StatusForbidden || decodeError(t, res) != "identity.forbidden" {
-		t.Fatalf("admin close = %d %s, want 403 identity.forbidden", res.Code, res.Body.String())
+		t.Fatalf("accountant close = %d %s, want 403 identity.forbidden", res.Code, res.Body.String())
 	}
 	// Cross-tenant close is 404, and the session is untouched.
 	res = close(teacherB, sess3.ID, true)
@@ -659,11 +666,15 @@ func TestAttendanceAuth(t *testing.T) {
 	if res.Code != http.StatusUnauthorized || decodeError(t, res) != "identity.unauthenticated" {
 		t.Fatalf("sessions without session = %d %s, want 401 identity.unauthenticated", res.Code, res.Body.String())
 	}
-	// The administrator preset holds no attendance.mark, so
-	// listing sessions is forbidden for the plain admin role.
+	// The administrator may list sessions; a role without
+	// attendance.mark may not.
 	res = env.do(t, http.MethodGet, "/api/v1/attendance/sessions", nil, admin, false)
+	if res.Code != http.StatusOK {
+		t.Fatalf("admin listing sessions = %d %s, want 200", res.Code, res.Body.String())
+	}
+	res = env.do(t, http.MethodGet, "/api/v1/attendance/sessions", nil, env.accountant(t), false)
 	if res.Code != http.StatusForbidden || decodeError(t, res) != "identity.forbidden" {
-		t.Fatalf("admin listing sessions = %d %s, want 403 identity.forbidden", res.Code, res.Body.String())
+		t.Fatalf("accountant listing sessions = %d %s, want 403 identity.forbidden", res.Code, res.Body.String())
 	}
 	res = env.do(t, http.MethodPost, "/api/v1/attendance/sessions",
 		map[string]any{"structure_id": newUUID(), "date": "2026-12-07", "starts_at": "09:00"}, teacher, false)
@@ -795,5 +806,40 @@ func TestParentAttendanceSummaryNarrowing(t *testing.T) {
 	_ = json.Unmarshal(res.Body.Bytes(), &s)
 	if s.TotalSessions != 1 || s.Absent != 1 {
 		t.Fatalf("teacher summary for child2 = %+v, want total 1, absent 1", s)
+	}
+}
+
+// A teacher holding attendance.mark but not academics.timetable.manage
+// may open a session only for their own slot, on its weekday and time.
+func TestMarkOnlyTeacherOpensOwnSlotSession(t *testing.T) {
+	env := newTestEnv(t)
+	manager := env.login(t, env.teacherAEmail)
+	email := "mark-only-" + newUUID()[:8] + "@example.test"
+	markOnly := seedUser(t, env.identitySvc, email, env.tenantA, []identity.RoleAssignment{{
+		Role: "teacher", ScopeType: "class", ScopeID: "class-1",
+		Permissions: []string{"attendance.mark", "academics.structure.read"},
+	}})
+	c := env.login(t, email)
+	structure := newUUID()
+	own := env.createSlot(t, manager, structure, markOnly.ID, 1, "09:00", "10:00") // Monday
+	other := env.createSlot(t, manager, structure, env.teacherA.ID, 1, "11:00", "12:00")
+	post := func(date, starts string, slot *string) int {
+		body := map[string]any{"structure_id": structure, "date": date, "starts_at": starts}
+		if slot != nil {
+			body["timetable_slot_id"] = *slot
+		}
+		return env.do(t, http.MethodPost, "/api/v1/attendance/sessions", body, c, true).Code
+	}
+	if code := post("2026-12-08", "09:00", &own.ID); code != http.StatusForbidden { // Tuesday
+		t.Fatalf("own slot on wrong weekday = %d, want 403", code)
+	}
+	if code := post("2026-12-07", "11:00", &other.ID); code != http.StatusForbidden {
+		t.Fatalf("someone else's slot = %d, want 403", code)
+	}
+	if code := post("2026-12-07", "09:00", nil); code != http.StatusForbidden {
+		t.Fatalf("no slot = %d, want 403", code)
+	}
+	if code := post("2026-12-07", "09:00", &own.ID); code != http.StatusCreated {
+		t.Fatalf("own slot on its weekday = %d, want 201", code)
 	}
 }

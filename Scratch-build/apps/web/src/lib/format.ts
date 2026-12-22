@@ -28,3 +28,31 @@ export function formatDate(iso: string | null | undefined): string {
 export function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
+
+/** Whole days from an ISO date to today; negative when it is ahead. */
+export function daysSince(iso: string): number {
+  return Math.floor((Date.parse(todayIso()) - Date.parse(iso.slice(0, 10))) / 86_400_000);
+}
+
+/** "42 days late", "Due today", "Due in 3 days": the reading people act on. */
+export function dueLabel(iso: string): string {
+  const late = daysSince(iso);
+  const days = (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`;
+  if (Number.isNaN(late)) return '—';
+  if (late > 0) return `${days(late)} late`;
+  return late === 0 ? 'Due today' : `Due in ${days(-late)}`;
+}
+
+/** "finance.payment.recorded" reads "Payment recorded". */
+export function eventName(action: string): string {
+  const parts = action.split('.');
+  const words = (parts.length > 2 ? parts.slice(1) : parts).join(' ').replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}

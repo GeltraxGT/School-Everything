@@ -66,6 +66,24 @@ export interface FinanceDashboard {
   total_invoiced: number;
   total_outstanding: number;
   total_overdue: number;
+  collected_by_method?: { method: string; amount: number }[];
+}
+
+export interface AttendanceDay {
+  date: string;
+  present: number;
+  absent: number;
+  late: number;
+  marked: number;
+}
+
+export interface AttendanceClass {
+  structure_id: string;
+  name: string;
+  present: number;
+  absent: number;
+  late: number;
+  marked: number;
 }
 
 export interface AttendanceDashboard {
@@ -76,6 +94,9 @@ export interface AttendanceDashboard {
   late: number;
   sessions: number;
   escalated_absences: number;
+  daily?: AttendanceDay[];
+  by_class?: AttendanceClass[];
+  most_absent?: { student_id: string; present: number; absent: number; marked: number }[];
   tenant_id: string;
 }
 
@@ -271,9 +292,32 @@ export interface Conversation {
   last_message_at: string | null;
 }
 
+export interface HostelSummary {
+  building_id: string;
+  name: string;
+  building_type: string;
+  status: string;
+  total_beds: number;
+  occupied_beds: number;
+  out_now: number;
+  pending_out_passes: number;
+  pending_applications: number;
+  open_tickets: number;
+}
+
+export interface HostelTicket { id: string; student_id: string; building_id: string; title: string; priority: string; status: string; created_at: string }
+
+export interface StaffMember { id: string; email: string; display_name: string; roles: RoleAssignment[]; status: string; created_at: string }
+
+export interface Invitation { id: string; email: string; display_name?: string; roles: RoleAssignment[]; status: string; created_at: string; expires_at: string }
+
 export interface HostelOutPass {
   id: string;
   allocation_id: string;
+  student_id: string;
+  reason: string;
+  leave_at: string;
+  expected_return_at: string;
   status: string;
   created_at: string;
 }
@@ -281,12 +325,19 @@ export interface HostelOutPass {
 export interface HostelRollCall {
   id: string;
   building_id: string;
+  roll_call_date: string;
+  session: string;
+  present_count: number;
   absent_count: number;
   created_at: string;
 }
 
 export interface HostelVisitor {
   id: string;
+  student_id: string;
+  relation?: string | null;
+  visit_date: string;
+  status: string;
   name?: string;
   visitor_name?: string;
   purpose: string;

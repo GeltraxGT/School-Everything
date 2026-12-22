@@ -28,17 +28,11 @@ import type { MeResponse } from './types';
 // renders as a plain error with a retry; nothing is ever granted
 // by the mirror. Unknown roles grant nothing (fail closed).
 //
-// Known backend gap: no role preset in identity/roles.go grants
-// any hostel.*, library.*, transport.* or facilities.* permission,
-// so the Campus group hides for every preset role until the backend
-// grants campus permissions (see README, "Known backend gaps").
-// The admin preset also lacks students.record.read,
-// finance.invoice.read and attendance.mark, so a preset
-// institution_administrator gets 403 on the students list, the
-// invoice list and the attendance-session list even though the
-// dashboards need them.
+// A permission can be wider than a job: a warden may read a student
+// record, but report cards are not a warden's screen. nav.ts names
+// those cases (notFor).
 
-function normalizeRole(role: string): string {
+export function normalizeRole(role: string): string {
   return role.toLowerCase().trim().replaceAll(' ', '_').replaceAll('-', '_');
 }
 
@@ -71,7 +65,11 @@ const PRESET_PERMISSIONS: Record<string, string[]> = {
     'hostel.structure.read', 'hostel.structure.manage', 'hostel.application.create', 'hostel.application.read',
     'hostel.allocation.read', 'hostel.allocation.manage', 'hostel.leave.approve',
     'hostel.outpass.create', 'hostel.outpass.read', 'hostel.visitor.read', 'hostel.visitor.manage',
-    'hostel.rollcall.read', 'hostel.gate.record', 'hostel.gate.read',
+    'hostel.rollcall.read', 'hostel.gate.record', 'hostel.gate.read', 'hostel.ticket.read', 'hostel.ticket.manage',
+    'students.record.read', 'attendance.mark', 'attendance.correct', 'finance.invoice.read', 'finance.concession.read',
+    'transport.route.read', 'transport.assignment.read', 'transport.vehicle.read',
+    'library.catalogue.read', 'library.circulation.read', 'library.fine.read',
+    'facilities.read', 'facilities.booking.read', 'facilities.maintenance.read',
   ],
   institution_owner: [
     'institution.profile.read', 'institution.profile.manage',
@@ -146,22 +144,44 @@ const PRESET_PERMISSIONS: Record<string, string[]> = {
     'students.record.read', 'finance.fee.configure', 'finance.fee.read', 'finance.invoice.read',
     'finance.invoice.manage', 'finance.payment.read', 'finance.payment.record', 'finance.payment.refund',
     'finance.ledger.read', 'finance.concession.read', 'finance.concession.manage', 'finance.reminder.manage',
+    'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
   ],
-  librarian: ['students.record.read'],
-  transport_manager: ['students.record.read'],
+  librarian: [
+    'students.record.read', 'library.catalogue.read', 'library.catalogue.manage',
+    'library.circulation.read', 'library.circulation.manage', 'library.fine.read',
+    'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
+  ],
+  transport_manager: [
+    'students.record.read', 'transport.route.read', 'transport.route.manage', 'transport.vehicle.read', 'transport.vehicle.manage',
+    'transport.driver.manage', 'transport.assignment.read', 'transport.assignment.manage', 'transport.trip.manage',
+    'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
+  ],
   hostel_warden: [
     'students.record.read', 'attendance.mark', 'communication.conversation.read',
     'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
     'notifications.template.read',
     'hostel.structure.read', 'hostel.application.read', 'hostel.allocation.read', 'hostel.allocation.manage',
     'hostel.outpass.create', 'hostel.outpass.read', 'hostel.leave.approve', 'hostel.visitor.read', 'hostel.visitor.manage',
-    'hostel.rollcall.read', 'hostel.gate.record', 'hostel.gate.read',
+    'hostel.rollcall.read', 'hostel.gate.record', 'hostel.gate.read', 'hostel.ticket.read', 'hostel.ticket.manage',
   ],
   gate_guard: [
     'hostel.gate.record', 'hostel.gate.read', 'hostel.outpass.read',
     'notifications.inbox.read', 'notifications.preferences.manage', 'notifications.device.manage',
   ],
 };
+
+/** The jobs an administrator can give. Not listed: parents and
+ *  students (linked through their records) and platform roles. */
+export const STAFF_ROLES = [
+  { value: 'institution_administrator', label: 'Administrator', does: 'Runs the school: staff, students, fees, hostels and settings.' },
+  { value: 'academic_coordinator', label: 'Academic coordinator', does: 'Classes, timetable, admissions and results.' },
+  { value: 'teacher', label: 'Teacher', does: 'Attendance, marks and messages for classes.' },
+  { value: 'accountant', label: 'Accountant', does: 'Fee plans, invoices, payments, refunds and waivers.' },
+  { value: 'hostel_warden', label: 'Hostel warden', does: 'Out-passes, visitors, complaints and the gate of chosen hostels.' },
+  { value: 'gate_guard', label: 'Gate guard', does: 'Marks hostel students in and out.' },
+  { value: 'librarian', label: 'Librarian', does: 'Books, loans and fines.' },
+  { value: 'transport_manager', label: 'Transport manager', does: 'Routes, vehicles and drivers.' },
+];
 
 export function sessionPermissions(me: MeResponse | null): Set<string> {
   if (!me) return new Set();
@@ -204,16 +224,27 @@ export function isStaff(me: MeResponse | null): boolean {
   );
 }
 
-export type DashboardKind = 'principal' | 'accountant' | 'teacher' | 'warden' | 'family';
+/** True when every role this person holds is in the list. */
+export function onlyHasRoles(me: MeResponse | null, roles: string[]): boolean {
+  const held = (me?.roles_in_active_tenant ?? []).map((r) => normalizeRole(r.role));
+  return held.length > 0 && held.every((r) => roles.includes(r));
+}
+
+/** 'staff' is anyone whose job has no dashboard of its own yet
+ *  (librarian, transport, gate): they get their screens as cards. */
+export type DashboardKind = 'principal' | 'accountant' | 'teacher' | 'warden' | 'family' | 'staff';
 
 export function dashboardKind(me: MeResponse | null): DashboardKind {
-  const names = sessionRoleNames(me);
+  return dashboardForRoles(sessionRoleNames(me));
+}
+
+export function dashboardForRoles(names: string[]): DashboardKind {
   const has = (k: string) => names.some((n) => n.includes(k));
   if (has('principal') || has('admin')) return 'principal';
   if (has('accountant')) return 'accountant';
   if (has('warden')) return 'warden';
-  if (has('teacher') || has('faculty') || has('hod') || has('dean') || has('coordinator') || has('librarian')) return 'teacher';
-  return 'family';
+  if (has('teacher') || has('faculty') || has('hod') || has('dean') || has('coordinator')) return 'teacher';
+  return has('parent') || has('student') || names.length === 0 ? 'family' : 'staff';
 }
 
 /** School-wide totals and alert queues appear only to staff roles

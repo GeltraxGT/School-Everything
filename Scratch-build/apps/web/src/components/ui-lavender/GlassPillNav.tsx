@@ -60,8 +60,8 @@ export function GlassPillNav({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: active ? 'var(--color-brandPrimary)' : 'transparent',
-              color: active ? 'var(--color-brandOnPrimary)' : 'var(--color-textTextPrimary)',
+              background: active ? 'var(--color-textTextPrimary)' : 'transparent',
+              color: active ? 'var(--color-surfaceSurface)' : 'var(--color-textTextPrimary)',
               fontSize: 'var(--text-label-size)',
               fontWeight: 600,
               letterSpacing: '0.1em',
@@ -79,8 +79,8 @@ export function GlassPillNav({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: active ? 'var(--color-brandPrimary)' : 'transparent',
-              color: active ? 'var(--color-brandOnPrimary)' : 'var(--color-textTextSecondary)',
+              background: active ? 'var(--color-textTextPrimary)' : 'transparent',
+              color: active ? 'var(--color-surfaceSurface)' : 'var(--color-textTextSecondary)',
               fontSize: 'var(--text-body-size)',
             }}
           >

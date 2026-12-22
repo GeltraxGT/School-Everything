@@ -55,8 +55,8 @@ export function FloatingPillNav({
               display: 'inline-flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: active ? 'var(--color-brandPrimary)' : 'transparent',
-              color: active ? 'var(--color-brandOnPrimary)' : 'var(--color-textTextSecondary)',
+              background: active ? 'var(--color-textTextPrimary)' : 'transparent',
+              color: active ? 'var(--color-surfaceSurface)' : 'var(--color-textTextSecondary)',
               fontSize: 'var(--text-body-size)',
             }}
           >

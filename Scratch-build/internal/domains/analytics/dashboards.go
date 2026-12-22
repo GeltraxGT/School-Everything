@@ -150,16 +150,120 @@ func (s *Service) AttendanceDashboard(ctx context.Context, auth *identity.AuthCo
 	if err != nil {
 		return nil, fmt.Errorf("analytics: escalated absences: %w", err)
 	}
+	daily, err := s.attendanceDaily(ctx, tenant, nullableYear(year, hasYear))
+	if err != nil {
+		return nil, fmt.Errorf("analytics: attendance daily: %w", err)
+	}
+	byClass, err := s.attendanceByClass(ctx, tenant, nullableYear(year, hasYear))
+	if err != nil {
+		return nil, fmt.Errorf("analytics: attendance by class: %w", err)
+	}
+	mostAbsent, err := s.mostAbsent(ctx, tenant, nullableYear(year, hasYear))
+	if err != nil {
+		return nil, fmt.Errorf("analytics: most absent: %w", err)
+	}
 	total := present + absent + late + excused
 	rate := 0.0
 	if total > 0 {
 		rate = float64(present) / float64(total)
 	}
 	return &AttendanceDashboard{
-		Absent: absent, AsOf: time.Now().UTC(), AttendanceRate: rate,
+		Absent: absent, AsOf: time.Now().UTC(), AttendanceRate: rate, Daily: daily, ByClass: byClass, MostAbsent: mostAbsent,
 		EscalatedAbsences: escalated, Late: late, Present: present,
 		Sessions: sessions, TenantID: tenant,
 	}, nil
+}
+
+// attendanceDaily returns the last 30 marked days, oldest first.
+// Days without records are absent from the list, never zeroed.
+func (s *Service) attendanceDaily(ctx context.Context, tenant string, year any) ([]AttendanceDay, error) {
+	rows, err := s.db.Pool().Query(ctx,
+		`SELECT * FROM (
+		 SELECT to_char(se.date, 'YYYY-MM-DD') AS day,
+		 count(*) FILTER (WHERE r.status = 'present'),
+		 count(*) FILTER (WHERE r.status = 'absent'),
+		 count(*) FILTER (WHERE r.status = 'late'),
+		 count(*)
+		 FROM attendance_records r
+		 JOIN attendance_sessions se ON se.tenant_id = r.tenant_id AND se.id = r.session_id
+		 JOIN students st ON st.tenant_id = r.tenant_id AND st.id = r.student_id
+		 WHERE r.tenant_id = $1
+		   AND ($2::uuid IS NULL OR st.academic_year_id = $2::uuid)
+		 GROUP BY day ORDER BY day DESC LIMIT 30) d ORDER BY day`, tenant, year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AttendanceDay{}
+	for rows.Next() {
+		var d AttendanceDay
+		if err := rows.Scan(&d.Date, &d.Present, &d.Absent, &d.Late, &d.Marked); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// attendanceByClass splits the same records by the session's class.
+func (s *Service) attendanceByClass(ctx context.Context, tenant string, year any) ([]AttendanceClass, error) {
+	rows, err := s.db.Pool().Query(ctx,
+		`SELECT se.structure_id::text, coalesce(c.name, 'Unknown class'),
+		 count(*) FILTER (WHERE r.status = 'present'),
+		 count(*) FILTER (WHERE r.status = 'absent'),
+		 count(*) FILTER (WHERE r.status = 'late'),
+		 count(*)
+		 FROM attendance_records r
+		 JOIN attendance_sessions se ON se.tenant_id = r.tenant_id AND se.id = r.session_id
+		 LEFT JOIN academic_structures c ON c.tenant_id = se.tenant_id AND c.id = se.structure_id
+		 JOIN students st ON st.tenant_id = r.tenant_id AND st.id = r.student_id
+		 WHERE r.tenant_id = $1
+		   AND ($2::uuid IS NULL OR st.academic_year_id = $2::uuid)
+		 GROUP BY se.structure_id, c.name ORDER BY c.name NULLS LAST, se.structure_id`, tenant, year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AttendanceClass{}
+	for rows.Next() {
+		var c AttendanceClass
+		if err := rows.Scan(&c.StructureID, &c.Name, &c.Present, &c.Absent, &c.Late, &c.Marked); err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+// mostAbsent returns up to five students with at least one absence,
+// highest absent share first.
+func (s *Service) mostAbsent(ctx context.Context, tenant string, year any) ([]AttendanceStudent, error) {
+	rows, err := s.db.Pool().Query(ctx,
+		`SELECT id, present, absent, marked FROM (
+		 SELECT st.id::text AS id,
+		 count(*) FILTER (WHERE r.status = 'present') AS present,
+		 count(*) FILTER (WHERE r.status = 'absent') AS absent,
+		 count(*) AS marked
+		 FROM attendance_records r
+		 JOIN students st ON st.tenant_id = r.tenant_id AND st.id = r.student_id
+		 WHERE r.tenant_id = $1
+		   AND ($2::uuid IS NULL OR st.academic_year_id = $2::uuid)
+		 GROUP BY st.id) t
+		 WHERE absent > 0
+		 ORDER BY absent::float8 / marked DESC, absent DESC, id LIMIT 5`, tenant, year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AttendanceStudent{}
+	for rows.Next() {
+		var a AttendanceStudent
+		if err := rows.Scan(&a.StudentID, &a.Present, &a.Absent, &a.Marked); err != nil {
+			return nil, err
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
 }
 
 // AcademicDashboard counts assessments and marks. The
@@ -270,6 +374,10 @@ func (s *Service) FinanceDashboard(ctx context.Context, auth *identity.AuthConte
 	if err != nil {
 		return nil, fmt.Errorf("analytics: finance payments: %w", err)
 	}
+	byMethod, err := s.collectedByMethod(ctx, tenant, nullableYear(year, hasYear))
+	if err != nil {
+		return nil, fmt.Errorf("analytics: finance payments by method: %w", err)
+	}
 	rate := 0.0
 	if invoiced > 0 {
 		rate = float64(collected) / float64(invoiced)
@@ -282,10 +390,37 @@ func (s *Service) FinanceDashboard(ctx context.Context, auth *identity.AuthConte
 		cur = *currency
 	}
 	return &FinanceDashboard{
-		AsOf: time.Now().UTC(), CollectionRate: rate, Currency: cur, TenantID: tenant,
+		AsOf: time.Now().UTC(), CollectedByMethod: byMethod, CollectionRate: rate, Currency: cur, TenantID: tenant,
 		TotalCollected: minorToMajor(collected), TotalInvoiced: minorToMajor(invoiced),
 		TotalOutstanding: minorToMajor(outstanding), TotalOverdue: minorToMajor(overdue),
 	}, nil
+}
+
+// collectedByMethod splits total_collected by payment method,
+// largest first. Same rows as the total, so the parts sum to it.
+func (s *Service) collectedByMethod(ctx context.Context, tenant string, year any) ([]MethodTotal, error) {
+	rows, err := s.db.Pool().Query(ctx,
+		`SELECT p.method, sum(p.amount_minor)::bigint AS total
+		 FROM finance_payments p
+		 JOIN finance_invoices i ON i.tenant_id = p.tenant_id AND i.id = p.invoice_id
+		 WHERE p.tenant_id = $1 AND p.status IN ('recorded', 'reconciled')
+		   AND ($2::uuid IS NULL OR i.academic_year_id = $2::uuid)
+		 GROUP BY p.method ORDER BY total DESC, p.method`, tenant, year)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []MethodTotal{}
+	for rows.Next() {
+		var m MethodTotal
+		var minor int64
+		if err := rows.Scan(&m.Method, &minor); err != nil {
+			return nil, err
+		}
+		m.Amount = minorToMajor(minor)
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 // HostelDashboard counts beds, applications, out-passes, and tickets.

@@ -171,6 +171,9 @@ func (s *Service) RecordGateMovement(ctx context.Context, auth *identity.AuthCon
 	if err := validateGate(&req, now); err != nil {
 		return nil, false, err
 	}
+	if err := residentInScope(ctx, s.db.Pool(), auth, tenant, req.StudentID); err != nil {
+		return nil, false, err
+	}
 	var out GateMovement
 	err = s.db.TenantTxWithSetting(ctx, tenant, func(tx pgx.Tx) error {
 		// Serialise scans of one student: two guards scanning the same
@@ -422,7 +425,7 @@ func (s *Service) ListGateMovements(ctx context.Context, auth *identity.AuthCont
 		}
 	}
 	where := `tenant_id = $1 AND ($2 = '' OR student_id::text = $2)
-	          AND ($3::timestamptz IS NULL OR recorded_at >= $3) AND ($4::timestamptz IS NULL OR recorded_at < $4)`
+	          AND ($3::timestamptz IS NULL OR recorded_at >= $3) AND ($4::timestamptz IS NULL OR recorded_at < $4)` + scopeSQL(auth, byResident)
 	args := []any{tenant, studentID, from, to}
 	resp := GateMovementListResponse{Data: []GateMovement{}}
 	err = s.db.TenantTxWithSetting(ctx, tenant, func(tx pgx.Tx) error {
@@ -464,7 +467,7 @@ func (s *Service) Presence(ctx context.Context, auth *identity.AuthContext) (Pre
 		rows, err := tx.Query(ctx, `
 			SELECT m.student_id::text, m.recorded_at, m.out_pass_id::text, o.expected_return_at
 			FROM (SELECT DISTINCT ON (student_id) student_id, direction, recorded_at, out_pass_id
-			      FROM hostel_gate_movements WHERE tenant_id = $1
+			      FROM hostel_gate_movements WHERE tenant_id = $1`+scopeSQL(auth, byResident)+`
 			      ORDER BY student_id, recorded_at DESC, id DESC) m
 			LEFT JOIN hostel_out_passes o ON o.tenant_id = $1 AND o.id = m.out_pass_id
 			WHERE m.direction = 'out'

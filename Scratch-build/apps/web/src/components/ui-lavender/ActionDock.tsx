@@ -15,7 +15,7 @@ export function ActionDock({ actions, testId }: { actions: ActionItem[]; testId?
       style={{
         background: 'var(--color-surfaceSurface)',
         borderRadius: 'var(--radius-card)',
-        padding: 'calc(var(--spacing-lg) + var(--spacing-xs))',
+        padding: 'var(--spacing-xl)',
         display: 'grid',
         gridTemplateColumns: `repeat(${actions.length}, 1fr)`,
         gap: 'var(--spacing-md)',

@@ -100,19 +100,19 @@ func TestPhase5Counts(t *testing.T) {
 			}
 		}
 	}
-	if len(paths) != 275 {
-		t.Errorf("paths = %d, want 275", len(paths))
+	if len(paths) != 281 {
+		t.Errorf("paths = %d, want 281", len(paths))
 	}
-	if ops != 401 {
-		t.Errorf("operations = %d, want 401", ops)
+	if ops != 407 {
+		t.Errorf("operations = %d, want 407", ops)
 	}
 	if phase5 != 88 {
 		t.Errorf("Phase 5 operations = %d, want 88", phase5)
 	}
-	if len(schemas) != 383 {
-		t.Errorf("schemas = %d, want 383", len(schemas))
+	if len(schemas) != 398 {
+		t.Errorf("schemas = %d, want 398", len(schemas))
 	}
-	t.Logf("paths 275, operations 401, Phase 5 operations 88, schemas 383")
+	t.Logf("paths 281, operations 407, Phase 5 operations 88, schemas 398")
 }
 
 func TestRequiredPhase5PathsExist(t *testing.T) {

@@ -88,12 +88,12 @@ func (s *Service) ListWardens(ctx context.Context, auth *identity.AuthContext, p
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
-		`SELECT count(*) FROM hostel_wardens WHERE tenant_id = $1`, tenant).Scan(&total); err != nil {
+		`SELECT count(*) FROM hostel_wardens WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID), tenant).Scan(&total); err != nil {
 		return HostelWardenListResponse{}, fmt.Errorf("hostel: count wardens: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT `+wardenColumns+`
-		 FROM hostel_wardens WHERE tenant_id = $1
+		 FROM hostel_wardens WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID)+`
 		 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
 		tenant, pageSize, (page-1)*pageSize)
 	if err != nil {
@@ -276,12 +276,12 @@ func (s *Service) ListDutyRosters(ctx context.Context, auth *identity.AuthContex
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
-		`SELECT count(*) FROM hostel_duty_rosters WHERE tenant_id = $1`, tenant).Scan(&total); err != nil {
+		`SELECT count(*) FROM hostel_duty_rosters WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID), tenant).Scan(&total); err != nil {
 		return HostelDutyRosterListResponse{}, fmt.Errorf("hostel: count duty rosters: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT `+rosterColumns+`
-		 FROM hostel_duty_rosters WHERE tenant_id = $1
+		 FROM hostel_duty_rosters WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID)+`
 		 ORDER BY duty_date DESC, id DESC LIMIT $2 OFFSET $3`,
 		tenant, pageSize, (page-1)*pageSize)
 	if err != nil {
@@ -349,6 +349,9 @@ func (s *Service) CreateOutPass(ctx context.Context, auth *identity.AuthContext,
 	}
 	if !validUUID(req.AllocationID) {
 		return nil, errValidation("allocation_id is not a valid UUID")
+	}
+	if err := inScope(ctx, s.db.Pool(), auth, tenant, "hostel_allocations", byBuildingID, req.AllocationID, "Allocation"); err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(req.Reason) == "" {
 		return nil, errValidation("reason is required")
@@ -427,7 +430,7 @@ func (s *Service) ListOutPasses(ctx context.Context, auth *identity.AuthContext,
 	default:
 		return HostelOutPassListResponse{}, errValidation("status is invalid")
 	}
-	where := `WHERE tenant_id = $1`
+	where := `WHERE tenant_id = $1` + scopeSQL(auth, byAllocation)
 	args := []any{tenant}
 	if statusFilter != "" {
 		args = append(args, statusFilter)
@@ -655,6 +658,9 @@ func (s *Service) RegisterVisitor(ctx context.Context, auth *identity.AuthContex
 	if !validUUID(req.StudentID) {
 		return nil, errValidation("student_id is not a valid UUID")
 	}
+	if err := residentInScope(ctx, s.db.Pool(), auth, tenant, req.StudentID); err != nil {
+		return nil, err
+	}
 	if strings.TrimSpace(req.VisitorName) == "" {
 		return nil, errValidation("visitor_name is required")
 	}
@@ -710,7 +716,7 @@ func (s *Service) ListVisitors(ctx context.Context, auth *identity.AuthContext, 
 	default:
 		return HostelVisitorListResponse{}, errValidation("status is invalid")
 	}
-	where := `WHERE tenant_id = $1`
+	where := `WHERE tenant_id = $1` + scopeSQL(auth, byResident)
 	args := []any{tenant}
 	if statusFilter != "" {
 		args = append(args, statusFilter)
@@ -900,6 +906,9 @@ func (s *Service) CreateRollCall(ctx context.Context, auth *identity.AuthContext
 	if !validUUID(req.BuildingID) {
 		return nil, errValidation("building_id is not a valid UUID")
 	}
+	if err := inScope(ctx, s.db.Pool(), auth, tenant, "hostel_buildings", byOwnID, req.BuildingID, "Building"); err != nil {
+		return nil, err
+	}
 	if !validDate(req.RollCallDate) {
 		return nil, errValidation("roll_call_date must be a YYYY-MM-DD date")
 	}
@@ -996,12 +1005,12 @@ func (s *Service) ListRollCalls(ctx context.Context, auth *identity.AuthContext,
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
-		`SELECT count(*) FROM hostel_roll_calls WHERE tenant_id = $1`, tenant).Scan(&total); err != nil {
+		`SELECT count(*) FROM hostel_roll_calls WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID), tenant).Scan(&total); err != nil {
 		return HostelRollCallListResponse{}, fmt.Errorf("hostel: count roll-calls: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT `+rollCallColumns+`
-		 FROM hostel_roll_calls WHERE tenant_id = $1
+		 FROM hostel_roll_calls WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID)+`
 		 ORDER BY roll_call_date DESC, id DESC LIMIT $2 OFFSET $3`,
 		tenant, pageSize, (page-1)*pageSize)
 	if err != nil {
@@ -1173,7 +1182,7 @@ func (s *Service) ListIncidents(ctx context.Context, auth *identity.AuthContext,
 	default:
 		return HostelIncidentListResponse{}, errValidation("restricted must be a boolean")
 	}
-	where := `WHERE tenant_id = $1`
+	where := `WHERE tenant_id = $1` + scopeSQL(auth, byBuildingID)
 	args := []any{tenant}
 	if restricted != nil {
 		args = append(args, *restricted)

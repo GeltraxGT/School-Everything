@@ -130,7 +130,7 @@ func (s *Service) ListApplications(ctx context.Context, auth *identity.AuthConte
 	default:
 		return HostelApplicationListResponse{}, errValidation("status is invalid")
 	}
-	where := `WHERE tenant_id = $1`
+	where := `WHERE tenant_id = $1` + scopeSQL(auth, byBuildingID)
 	args := []any{tenant}
 	if statusFilter != "" {
 		args = append(args, statusFilter)
@@ -486,6 +486,9 @@ func (s *Service) CreateAllocation(ctx context.Context, auth *identity.AuthConte
 	if !validUUID(req.AcademicYearID) {
 		return nil, errValidation("academic_year_id is not a valid UUID")
 	}
+	if err := inScope(ctx, s.db.Pool(), auth, tenant, "hostel_beds", byRoom, req.BedID, "Bed"); err != nil {
+		return nil, err
+	}
 	var created HostelAllocation
 	err = s.db.TenantTxWithSetting(ctx, tenant, func(tx pgx.Tx) error {
 		ok, err := studentExists(ctx, tx, tenant, req.StudentID)
@@ -526,7 +529,7 @@ func (s *Service) ListAllocations(ctx context.Context, auth *identity.AuthContex
 	default:
 		return HostelAllocationListResponse{}, errValidation("status is invalid")
 	}
-	where := `WHERE tenant_id = $1`
+	where := `WHERE tenant_id = $1` + scopeSQL(auth, byBuildingID)
 	args := []any{tenant}
 	if statusFilter != "" {
 		args = append(args, statusFilter)
@@ -701,6 +704,9 @@ func (s *Service) TransferAllocation(ctx context.Context, auth *identity.AuthCon
 	}
 	if !validUUID(req.ToBedID) {
 		return nil, errValidation("to_bed_id is not a valid UUID")
+	}
+	if err := inScope(ctx, s.db.Pool(), auth, tenant, "hostel_beds", byRoom, req.ToBedID, "Bed"); err != nil {
+		return nil, err
 	}
 	var created HostelAllocation
 	err = s.db.TenantTxWithSetting(ctx, tenant, func(tx pgx.Tx) error {
@@ -925,7 +931,7 @@ func (s *Service) ListWaitlistEntries(ctx context.Context, auth *identity.AuthCo
 	default:
 		return HostelWaitlistEntryListResponse{}, errValidation("status is invalid")
 	}
-	where := `WHERE tenant_id = $1`
+	where := `WHERE tenant_id = $1` + scopeSQL(auth, byBuildingID)
 	args := []any{tenant}
 	if statusFilter != "" {
 		args = append(args, statusFilter)

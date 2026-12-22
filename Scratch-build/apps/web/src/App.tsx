@@ -1,7 +1,6 @@
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from './lib/auth';
-import { hasAnyPermission } from './lib/permissions';
-import { permsForPath } from './components/nav';
+import { canOpenPath } from './components/nav';
 import { Shell } from './components/Shell';
 import { NoPermission, PageHeader, Skeleton, panelStyle } from './components/ui';
 import { LoginPage } from './pages/Login';
@@ -17,10 +16,13 @@ import {
   PaymentsPage,
   RefundsPage,
 } from './pages/Finance';
-import { AssessmentsPage, AttendancePage, ClassesPage, ResultsPage, TimetablePage } from './pages/Academics';
-import { AdmissionsPage, EnquiriesPage, GuardiansPage, InstitutionSettingsPage, RolesPage, StaffPage } from './pages/People';
+import { AssessmentsPage, AttendancePage, ClassesPage, ResultsPage } from './pages/Academics';
+import { TimetablePage, TimetablePlannerPage } from './pages/Timetable';
+import { AdmissionsPage, EnquiriesPage, GuardiansPage, InstitutionSettingsPage, RolesPage } from './pages/People';
 import { AdmitStudentWizard, CreateFeePlanWizard } from './pages/Wizards';
-import { FacilitiesPage, HostelBuildingsPage, HostelPage, LibraryLoansPage, LibraryOverduePage, LibraryPage, TransportPage } from './pages/Campus';
+import { HostelBuildingsPage, HostelPage } from './pages/Hostel';
+import { InvitePage, StaffPage } from './pages/Staff';
+import { FacilitiesPage, LibraryLoansPage, LibraryOverduePage, LibraryPage, TransportPage } from './pages/Campus';
 import {
   AlertsPage,
   AnalyticsPage,
@@ -60,8 +62,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
 
 function RequireDomain({ path, children }: { path: string; children: ReactNode }) {
   const { me } = useAuth();
-  const perms = permsForPath(path);
-  if (perms.length > 0 && !hasAnyPermission(me, perms)) return <NoPermission />;
+  if (!canOpenPath(me, path)) return <NoPermission />;
   return <>{children}</>;
 }
 
@@ -75,13 +76,14 @@ function FeesInvoiceRedirect() {
 
 function TenantPage() {
   const { me, selectTenant } = useAuth();
+  const open = (me?.memberships ?? []).filter((m) => m.status === 'active');
   return (
     <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 'var(--spacing-lg)' }}>
       <div data-testid="tenant-picker" style={{ ...panelStyle, width: '100%', maxWidth: '420px' }}>
-        <h1 style={{ fontSize: 'var(--text-title-size)', marginTop: 0 }}>Choose your campus</h1>
-        <p style={{ color: 'var(--color-textSecondary)' }}>Your account belongs to more than one campus. Pick the one to work in.</p>
+        <h1 style={{ fontSize: 'var(--text-title-size)', marginTop: 0 }}>{open.length ? 'Choose your campus' : 'You have no access right now'}</h1>
+        <p style={{ color: 'var(--color-textTextSecondary)' }}>{open.length ? 'Your account belongs to more than one campus. Pick the one to work in.' : 'Your school has turned off this account. Ask an administrator to restore it.'}</p>
         <ul style={{ listStyle: 'none', padding: 0 }}>
-          {(me?.memberships ?? []).map((m) => (
+          {open.map((m) => (
             <li key={m.id} style={{ marginTop: 'var(--spacing-sm)' }}>
               <button
                 type="button"
@@ -103,7 +105,7 @@ function NotFoundPage() {
   return (
     <div>
       <PageHeader title="Page not found" breadcrumb="—" />
-      <p style={{ color: 'var(--color-textSecondary)' }}>
+      <p style={{ color: 'var(--color-textTextSecondary)' }}>
         There is no page at this address. <a href="/home">Go to the dashboard</a>.
       </p>
     </div>
@@ -114,6 +116,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/invite" element={<InvitePage />} />
       <Route
         path="/tenant"
         element={
@@ -140,6 +143,7 @@ export default function App() {
         <Route path="/people/admissions/enquiries" element={<RequireDomain path="/people/admissions/enquiries"><EnquiriesPage /></RequireDomain>} />
         <Route path="/academics/classes" element={<RequireDomain path="/academics/classes"><ClassesPage /></RequireDomain>} />
         <Route path="/academics/timetable" element={<RequireDomain path="/academics/timetable"><TimetablePage /></RequireDomain>} />
+        <Route path="/academics/timetable/create" element={<RequireDomain path="/academics/timetable"><TimetablePlannerPage /></RequireDomain>} />
         <Route path="/academics/attendance" element={<RequireDomain path="/academics/attendance"><AttendancePage /></RequireDomain>} />
         <Route path="/academics/assessments" element={<RequireDomain path="/academics/assessments"><AssessmentsPage /></RequireDomain>} />
         <Route path="/academics/results" element={<RequireDomain path="/academics/results"><ResultsPage /></RequireDomain>} />

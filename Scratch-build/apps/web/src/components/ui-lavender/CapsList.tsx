@@ -86,7 +86,7 @@ export function CapsList({
           justifyContent: 'space-between',
           alignItems: 'center',
           gap: 'var(--spacing-md)',
-          padding: 'var(--spacing-lg) calc(var(--spacing-lg) + var(--spacing-xs))',
+          padding: 'var(--spacing-lg) var(--spacing-xl)',
           borderBottom: i === rows.length - 1 ? 'none' : '1px solid var(--color-surfaceDivider)',
         };
         if (row.href) {

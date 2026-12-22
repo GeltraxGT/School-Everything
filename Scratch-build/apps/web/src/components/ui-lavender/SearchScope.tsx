@@ -9,6 +9,8 @@
 // the results list owns its skeleton). Empty does not apply (an
 // empty query is the default). Error does not apply; a failed
 // search renders in the results list, not in the box.
+import { Select } from '../Select';
+
 export function SearchScope({
   scopes,
   scope,
@@ -45,40 +47,13 @@ export function SearchScope({
         background: 'var(--color-surfaceSurface)',
         border: '1px solid var(--color-surfaceBorder)',
         borderRadius: 'var(--radius-button)',
-        padding: 'var(--spacing-xs) var(--spacing-sm) var(--spacing-xs) var(--spacing-md)',
+        padding: 'var(--spacing-xs)',
         minHeight: 'var(--touch-min-target)',
         opacity: disabled ? 0.45 : undefined,
       }}
     >
-      <label style={{ display: 'inline-flex', alignItems: 'center', flexShrink: 0 }}>
-        <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Search scope</span>
-        <select
-          aria-label="Search scope"
-          value={scope}
-          disabled={disabled}
-          onChange={(e) => onScopeChange?.(e.target.value)}
-          data-testid="search-scope-select"
-          className="lv-interactive"
-          style={{
-            border: 'none',
-            background: 'transparent',
-            color: 'var(--color-textTextPrimary)',
-            fontFamily: 'var(--font-sans)',
-            fontSize: 'var(--text-body-size)',
-            fontWeight: 600,
-            cursor: disabled ? 'not-allowed' : 'pointer',
-            padding: 'var(--spacing-xs) 0',
-          }}
-        >
-          {scopes.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-      </label>
-      <span aria-hidden="true" style={{ color: 'var(--color-surfaceDivider)' }}>
-        |
+      <span style={{ flexShrink: 0 }}>
+        <Select pill label="Search scope" value={scope} disabled={disabled} onChange={(v) => onScopeChange?.(v)} testId="search-scope-select" options={scopes.map((s) => ({ value: s, label: s }))} />
       </span>
       <input
         type="search"

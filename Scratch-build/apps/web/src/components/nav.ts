@@ -1,5 +1,5 @@
 import type { MeResponse } from '../lib/types';
-import { hasAnyPermission } from '../lib/permissions';
+import { hasAnyPermission, onlyHasRoles } from '../lib/permissions';
 
 // SideNav, grouped by backend domain (brief section 5.2). Each item
 // names the exact permissions its read endpoint enforces (see
@@ -15,7 +15,14 @@ export interface NavItem {
   testId: string;
   /** Permissions, any one of which shows the item. Empty = everyone. */
   perms: string[];
+  /** Jobs that hold the permission for another reason (a warden reads
+   *  student records, not report cards). Hidden when a person has no
+   *  other role. */
+  notFor?: string[];
 }
+
+const CAMPUS_STAFF = ['hostel_warden', 'librarian', 'transport_manager', 'gate_guard'];
+const NOT_TEACHING = [...CAMPUS_STAFF, 'accountant'];
 
 export interface NavGroup {
   label: string;
@@ -28,8 +35,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'People',
     items: [
       { label: 'Students', to: '/students', testId: 'nav-students', perms: ['students.record.read', 'students.record.manage'] },
-      { label: 'Staff', to: '/people/staff', testId: 'nav-staff', perms: ['hr.staff.manage'] },
-      { label: 'Guardians', to: '/people/guardians', testId: 'nav-guardians', perms: ['students.record.read', 'students.record.manage'] },
+      { label: 'Staff', to: '/people/staff', testId: 'nav-staff', perms: ['identity.user.read'] },
+      { label: 'Guardians', to: '/people/guardians', testId: 'nav-guardians', perms: ['students.record.read', 'students.record.manage'], notFor: CAMPUS_STAFF },
       { label: 'Admissions', to: '/people/admissions', testId: 'nav-admissions', perms: ['admissions.application.review', 'students.record.manage'] },
     ],
   },
@@ -38,9 +45,9 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Classes & Sections', to: '/academics/classes', testId: 'nav-classes', perms: ['academics.structure.read'] },
       { label: 'Timetable', to: '/academics/timetable', testId: 'nav-timetable', perms: ['academics.timetable.manage', 'academics.structure.read'] },
-      { label: 'Attendance', to: '/academics/attendance', testId: 'nav-attendance', perms: ['attendance.mark', 'attendance.correct', 'students.record.read', 'students.record.manage'] },
+      { label: 'Attendance', to: '/academics/attendance', testId: 'nav-attendance', perms: ['attendance.mark', 'attendance.correct', 'students.record.read', 'students.record.manage'], notFor: NOT_TEACHING },
       { label: 'Assessments', to: '/academics/assessments', testId: 'nav-assessments', perms: ['assessment.marks.enter'] },
-      { label: 'Results', to: '/academics/results', testId: 'nav-results', perms: ['students.record.read'] },
+      { label: 'Results', to: '/academics/results', testId: 'nav-results', perms: ['students.record.read'], notFor: NOT_TEACHING },
     ],
   },
   {
@@ -57,7 +64,8 @@ export const NAV_GROUPS: NavGroup[] = [
   {
     label: 'Campus',
     items: [
-      { label: 'Hostel', to: '/campus/hostel', testId: 'nav-hostel', perms: ['hostel.structure.read', 'hostel.application.read', 'hostel.allocation.read', 'hostel.outpass.read', 'hostel.visitor.read', 'hostel.mess.read'] },
+      { label: 'Hostel', to: '/campus/hostel', testId: 'nav-hostel', perms: ['hostel.structure.read', 'hostel.application.read', 'hostel.allocation.read', 'hostel.outpass.read', 'hostel.visitor.read', 'hostel.mess.read'], notFor: ['gate_guard'] },
+      { label: 'Hostels & rooms', to: '/campus/hostel/buildings', testId: 'nav-hostel-buildings', perms: ['hostel.structure.manage'] },
       { label: 'Hostel gate', to: '/campus/hostel/gate', testId: 'nav-hostel-gate', perms: ['hostel.gate.record', 'hostel.gate.read'] },
       { label: 'Transport', to: '/campus/transport', testId: 'nav-transport', perms: ['transport.route.read', 'transport.assignment.read', 'transport.vehicle.read'] },
       { label: 'Library', to: '/campus/library', testId: 'nav-library', perms: ['library.catalogue.read', 'library.circulation.read', 'library.fine.read'] },
@@ -69,7 +77,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: 'Announcements', to: '/communication/announcements', testId: 'nav-announcements', perms: ['communication.conversation.read'] },
       { label: 'Conversations', to: '/messages', testId: 'nav-messages', perms: ['communication.conversation.read'] },
-      { label: 'Notification rules', to: '/communication/notification-rules', testId: 'nav-notification-rules', perms: ['notifications.preferences.manage', 'notifications.template.read'] },
+      { label: 'Notification rules', to: '/communication/notification-rules', testId: 'nav-notification-rules', perms: ['communication.moderate'] },
     ],
   },
   {
@@ -124,6 +132,9 @@ export function moduleForPath(path: string): string | null {
   return null;
 }
 
+const allows = (me: MeResponse | null, item: Pick<NavItem, 'perms' | 'notFor'>) =>
+  (item.perms.length === 0 || hasAnyPermission(me, item.perms)) && !(item.notFor && onlyHasRoles(me, item.notFor));
+
 /** Role-filtered groups, minus modules the institution's plan has
  *  switched off (modules null = entitlements unknown, show all). */
 export function visibleNavGroups(me: MeResponse | null, modules: Record<string, boolean> | null = null): NavGroup[] {
@@ -133,7 +144,7 @@ export function visibleNavGroups(me: MeResponse | null, modules: Record<string, 
   };
   return NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((item) => (item.perms.length === 0 || hasAnyPermission(me, item.perms)) && enabled(item.to)),
+    items: g.items.filter((item) => allows(me, item) && enabled(item.to)),
   })).filter((g) => g.items.length > 0);
 }
 
@@ -147,19 +158,23 @@ const SUBPAGE_PERMS: Record<string, string[]> = {
   '/people/admissions/enquiries': ['admissions.application.review', 'students.record.manage'],
   '/people/admissions/new': ['admissions.application.create'],
   '/finance/fee-plans/new': ['finance.fee.configure'],
-  '/campus/hostel/buildings': ['hostel.structure.read'],
+  '/campus/hostel/buildings': ['hostel.structure.manage'],
   '/campus/hostel/gate': ['hostel.gate.record', 'hostel.gate.read'],
   '/campus/library/loans': ['library.circulation.read'],
   '/campus/library/overdue': ['library.circulation.read', 'library.fine.read'],
   '/messages/:threadId': ['communication.conversation.read'],
 };
 
-export function permsForPath(path: string): string[] {
-  if (SUBPAGE_PERMS[path]) return SUBPAGE_PERMS[path];
+export function canOpenPath(me: MeResponse | null, path: string): boolean {
+  return allows(me, ruleForPath(path));
+}
+
+function ruleForPath(path: string): Pick<NavItem, 'perms' | 'notFor'> {
+  if (SUBPAGE_PERMS[path]) return { perms: SUBPAGE_PERMS[path] };
   for (const g of NAV_GROUPS) {
     for (const item of g.items) {
-      if (path === item.to || path.startsWith(`${item.to}/`)) return item.perms;
+      if (path === item.to || path.startsWith(`${item.to}/`)) return item;
     }
   }
-  return [];
+  return { perms: [] };
 }

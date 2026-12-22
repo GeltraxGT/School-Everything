@@ -431,6 +431,29 @@ func TestDashboardsReconcileWithSeededRows(t *testing.T) {
 	if att.Sessions != 2 || att.Present != 2 || att.Absent != 1 || att.Late != 1 || att.AttendanceRate != 0.5 || att.EscalatedAbsences != 1 {
 		t.Fatalf("attendance = %+v, want sessions 2 present 2 absent 1 late 1 rate 0.5 escalated 1", att)
 	}
+	var daily AttendanceDay
+	for i, d := range att.Daily {
+		if i > 0 && d.Date <= att.Daily[i-1].Date {
+			t.Fatalf("daily is not oldest first: %+v", att.Daily)
+		}
+		daily.Present += d.Present
+		daily.Absent += d.Absent
+		daily.Late += d.Late
+		daily.Marked += d.Marked
+	}
+	if daily.Present != 2 || daily.Absent != 1 || daily.Late != 1 || daily.Marked != 4 {
+		t.Fatalf("daily sums = %+v, want them to match the totals", daily)
+	}
+	var classMarked int
+	for _, c := range att.ByClass {
+		classMarked += c.Marked
+	}
+	if classMarked != 4 {
+		t.Fatalf("by_class marked = %d, want 4", classMarked)
+	}
+	if len(att.MostAbsent) != 1 || att.MostAbsent[0].Absent != 1 {
+		t.Fatalf("most_absent = %+v, want the one absent student", att.MostAbsent)
+	}
 
 	res = env.do(t, http.MethodGet, "/api/v1/analytics/dashboard/academic", nil, admin, false)
 	mustStatus(t, res, http.StatusOK, "academic dashboard")
@@ -449,6 +472,13 @@ func TestDashboardsReconcileWithSeededRows(t *testing.T) {
 	mustDecode(t, res, &fin)
 	if fin.TotalInvoiced != 1500 || fin.TotalCollected != 600 || fin.TotalOutstanding != 900 || fin.TotalOverdue != 500 || fin.CollectionRate != 0.4 || fin.Currency != "INR" {
 		t.Fatalf("finance = %+v, want invoiced 1500 collected 600 outstanding 900 overdue 500 rate 0.4 INR (void invoice excluded)", fin)
+	}
+	var byMethod float64
+	for _, m := range fin.CollectedByMethod {
+		byMethod += m.Amount
+	}
+	if byMethod != fin.TotalCollected {
+		t.Fatalf("collected by method sums to %v, want %v", byMethod, fin.TotalCollected)
 	}
 
 	res = env.do(t, http.MethodGet, "/api/v1/analytics/dashboard/hostel", nil, admin, false)

@@ -1,7 +1,9 @@
 import { Fragment, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
-import { ErrorState, PageHeader, QueryState, buttonStyle, panelStyle, useApiQuery } from '../components/ui';
+import { ErrorState, PageHeader, QueryState, buttonStyle, useApiQuery } from '../components/ui';
+import { cardStyle, fieldStyle, prettyFilterValue, tableCellStyle, tableHeadStyle } from '../components/ListChrome';
+import { Select } from '../components/Select';
 
 // Owner / developer console (APP.md §5.1): schools, feature switches,
 // plans (rate-limit multiplier), blocks, live usage and the audit trail.
@@ -15,7 +17,7 @@ type Audit = { id: string; actor_user_id: string; action: string; target: string
 type MyEntitlements = { tenant_id: string; plan: string; modules: Record<string, boolean> };
 
 const PLANS = ['free', 'standard', 'premium', 'enterprise'];
-const cell: React.CSSProperties = { padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceBorder)', textAlign: 'left' };
+const cell = tableCellStyle;
 const ghost: React.CSSProperties = { ...buttonStyle, background: 'transparent', color: 'var(--color-brandPrimary)', border: '1px solid var(--color-surfaceBorder)' };
 
 /** Modules the active institution may use; null while unknown (show everything). */
@@ -55,9 +57,9 @@ function Schools() {
   return (
     <QueryState query={q} emptyTitle="No institutions" emptyBody="Create a tenant first.">
       {(d) => (
-        <div style={panelStyle}>
+        <div style={cardStyle}>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={cell}>Institution</th><th style={cell}>Type</th><th style={cell}>Status</th><th style={cell}>Plan</th><th style={cell}>Switched off</th><th style={cell} /></tr></thead>
+            <thead><tr><th style={tableHeadStyle}>Institution</th><th style={tableHeadStyle}>Type</th><th style={tableHeadStyle}>Status</th><th style={tableHeadStyle}>Plan</th><th style={tableHeadStyle}>Switched off</th><th style={tableHeadStyle} /></tr></thead>
             <tbody>
               {d.data.map((t) => (
                 <Fragment key={t.id}>
@@ -99,13 +101,13 @@ function TenantEditor({ tenantId }: { tenantId: string }) {
   if (!ent.data || !plan.data) return <p>Loading…</p>;
   return (
     <div style={{ display: 'grid', gap: 'var(--spacing-md)' }}>
-      <label>
-        Plan{' '}
-        <select value={plan.data.plan} disabled={setPlan.isPending} onChange={(e) => setPlan.mutate(e.target.value)} data-testid="plan-select">
-          {PLANS.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>{' '}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--spacing-sm)' }}>
+        <span>Plan</span>
+        <span style={{ width: 200 }}>
+          <Select label="Plan" testId="plan-select" value={plan.data.plan} disabled={setPlan.isPending} onChange={(p) => setPlan.mutate(p)} options={PLANS.map((p) => ({ value: p, label: prettyFilterValue(p) }))} />
+        </span>
         <small>rate limits ×{plan.data.rate_multiplier}</small>
-      </label>
+      </div>
       <fieldset style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--spacing-md)', border: 'none', padding: 0 }}>
         <legend>Features</legend>
         {Object.entries(ent.data.modules).sort().map(([m, on]) => (
@@ -137,17 +139,17 @@ function Blocks() {
   });
   return (
     <div style={{ display: 'grid', gap: 'var(--spacing-lg)' }}>
-      <form style={{ ...panelStyle, display: 'flex', gap: 'var(--spacing-sm)', flexWrap: 'wrap', alignItems: 'end' }} onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
-        <label>Kind <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}><option value="ip">IP</option><option value="user">User ID</option><option value="tenant">Tenant ID</option></select></label>
-        <label>Value <input required value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} data-testid="block-value" /></label>
-        <label>Reason <input value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
-        <label>Hours (blank = until lifted) <input type="number" min="1" value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} /></label>
+      <form style={{ ...cardStyle, display: 'flex', gap: 'var(--spacing-sm)', flexWrap: 'wrap', alignItems: 'end' }} onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
+        <div>Kind <Select label="Kind" value={form.kind} onChange={(kind) => setForm({ ...form, kind })} options={[{ value: 'ip', label: 'IP' }, { value: 'user', label: 'User ID' }, { value: 'tenant', label: 'Tenant ID' }]} /></div>
+        <label>Value <input required style={fieldStyle} value={form.value} onChange={(e) => setForm({ ...form, value: e.target.value })} data-testid="block-value" /></label>
+        <label>Reason <input style={fieldStyle} value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} /></label>
+        <label>Hours (blank = until lifted) <input type="number" min="1" style={fieldStyle} value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} /></label>
         <button style={buttonStyle} disabled={create.isPending}>Block</button>
         {create.error && <ErrorState error={create.error} />}
       </form>
       <QueryState query={q} emptyTitle="No active blocks" emptyBody="Nothing is blocked right now.">
         {(d) => (
-          <table style={{ ...panelStyle, width: '100%', borderCollapse: 'collapse' }}>
+          <table style={{ ...cardStyle, padding: 0, width: '100%', borderCollapse: 'separate', borderSpacing: 0 }}>
             <tbody>
               {d.data.map((b) => (
                 <tr key={b.id}>
@@ -175,10 +177,10 @@ function UsageTab() {
   return (
     <QueryState query={q} emptyTitle="No traffic yet" emptyBody="Counters reset when the server restarts.">
       {(d) => (
-        <div style={panelStyle}>
+        <div style={cardStyle}>
           <p>Since {new Date(d.since).toLocaleString()} (this server process)</p>
           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr><th style={cell}>Institution</th><th style={cell}>Requests</th><th style={cell}>Rate-limited</th><th style={cell}>Blocked</th></tr></thead>
+            <thead><tr><th style={tableHeadStyle}>Institution</th><th style={tableHeadStyle}>Requests</th><th style={tableHeadStyle}>Rate-limited</th><th style={tableHeadStyle}>Blocked</th></tr></thead>
             <tbody>{d.data.map((u) => <tr key={u.tenant_id || 'anon'}><td style={cell}>{nameOf(u.tenant_id)}</td><td style={cell}>{u.requests}</td><td style={cell}>{u.rate_limited}</td><td style={cell}>{u.blocked}</td></tr>)}</tbody>
           </table>
         </div>
@@ -192,7 +194,7 @@ function AuditTab() {
   return (
     <QueryState query={q} emptyTitle="No operator actions yet" emptyBody="Changes made here are recorded.">
       {(d) => (
-        <table style={{ ...panelStyle, width: '100%', borderCollapse: 'collapse' }}>
+        <table style={{ ...cardStyle, padding: 0, width: '100%', borderCollapse: 'separate', borderSpacing: 0 }}>
           <tbody>{d.data.map((a) => <tr key={a.id}><td style={cell}>{new Date(a.created_at).toLocaleString()}</td><td style={cell}>{a.action}</td><td style={cell}><code>{a.target}</code></td></tr>)}</tbody>
         </table>
       )}

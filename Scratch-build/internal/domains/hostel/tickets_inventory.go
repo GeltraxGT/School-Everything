@@ -58,6 +58,9 @@ func (s *Service) CreateTicket(ctx context.Context, auth *identity.AuthContext, 
 	if !validUUID(req.BuildingID) {
 		return nil, errValidation("building_id is not a valid UUID")
 	}
+	if err := inScope(ctx, s.db.Pool(), auth, tenant, "hostel_buildings", byOwnID, req.BuildingID, "Building"); err != nil {
+		return nil, err
+	}
 	if req.RoomID != "" && !validUUID(req.RoomID) {
 		return nil, errValidation("room_id is not a valid UUID")
 	}
@@ -135,7 +138,7 @@ func (s *Service) ListTickets(ctx context.Context, auth *identity.AuthContext, s
 	default:
 		return HostelTicketListResponse{}, errValidation("status is invalid")
 	}
-	where := `WHERE tenant_id = $1`
+	where := `WHERE tenant_id = $1` + scopeSQL(auth, byBuildingID)
 	args := []any{tenant}
 	if statusFilter != "" {
 		args = append(args, statusFilter)
@@ -451,12 +454,12 @@ func (s *Service) ListAssets(ctx context.Context, auth *identity.AuthContext, pa
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
-		`SELECT count(*) FROM hostel_assets WHERE tenant_id = $1`, tenant).Scan(&total); err != nil {
+		`SELECT count(*) FROM hostel_assets WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID), tenant).Scan(&total); err != nil {
 		return HostelAssetListResponse{}, fmt.Errorf("hostel: count assets: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT `+assetColumns+`
-		 FROM hostel_assets WHERE tenant_id = $1
+		 FROM hostel_assets WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID)+`
 		 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
 		tenant, pageSize, (page-1)*pageSize)
 	if err != nil {
@@ -723,12 +726,12 @@ func (s *Service) ListStockChecks(ctx context.Context, auth *identity.AuthContex
 	}
 	var total int
 	if err := s.db.Pool().QueryRow(ctx,
-		`SELECT count(*) FROM hostel_stock_checks WHERE tenant_id = $1`, tenant).Scan(&total); err != nil {
+		`SELECT count(*) FROM hostel_stock_checks WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID), tenant).Scan(&total); err != nil {
 		return HostelStockCheckListResponse{}, fmt.Errorf("hostel: count stock checks: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
 		`SELECT `+stockCheckColumns+`
-		 FROM hostel_stock_checks WHERE tenant_id = $1
+		 FROM hostel_stock_checks WHERE tenant_id = $1`+scopeSQL(auth, byBuildingID)+`
 		 ORDER BY check_date DESC, id DESC LIMIT $2 OFFSET $3`,
 		tenant, pageSize, (page-1)*pageSize)
 	if err != nil {

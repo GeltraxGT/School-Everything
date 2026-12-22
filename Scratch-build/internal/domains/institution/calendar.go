@@ -396,9 +396,18 @@ func (s *Service) UpdateAcademicYear(ctx context.Context, auth *identity.AuthCon
 	return &y, nil
 }
 
+// requireTermReader lets families and staff who can read a student
+// also read term names and dates: a report card is chosen by term.
+func requireTermReader(auth *identity.AuthContext) (string, error) {
+	if tenant, err := requireSessionTenant(auth, "institution.profile.read"); err == nil {
+		return tenant, nil
+	}
+	return requireSessionTenant(auth, "students.record.read")
+}
+
 // ListTerms lists terms of an academic year of the session tenant.
 func (s *Service) ListTerms(ctx context.Context, auth *identity.AuthContext, yearID string, page, pageSize int) (TermListResponse, error) {
-	tenant, err := requireSessionTenant(auth, "institution.profile.read")
+	tenant, err := requireTermReader(auth)
 	if err != nil {
 		return TermListResponse{}, err
 	}
@@ -492,7 +501,7 @@ func (s *Service) termByID(ctx context.Context, tenant, termID string) (Term, er
 
 // GetTerm reads one term of the session tenant.
 func (s *Service) GetTerm(ctx context.Context, auth *identity.AuthContext, termID string) (*Term, error) {
-	tenant, err := requireSessionTenant(auth, "institution.profile.read")
+	tenant, err := requireTermReader(auth)
 	if err != nil {
 		return nil, err
 	}

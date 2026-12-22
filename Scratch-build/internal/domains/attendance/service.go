@@ -155,6 +155,14 @@ func validHHMM(s string) bool {
 	return true
 }
 
+// isoWeekday maps Go's Sunday=0 to the schema's ISO 1..7 (Monday=1).
+func isoWeekday(d time.Time) int {
+	if wd := int(d.Weekday()); wd != 0 {
+		return wd
+	}
+	return 7
+}
+
 func parseDate(s string) (time.Time, bool) {
 	d, err := time.Parse("2006-01-02", s)
 	if err != nil {
@@ -302,9 +310,20 @@ func (s *Service) sessionByID(ctx context.Context, q querier, tenantID, sessionI
 // the same structure; a duplicate session for the same slot and
 // date is refused.
 func (s *Service) CreateSession(ctx context.Context, auth *identity.AuthContext, req AttendanceSessionCreateRequest, correlationID string) (*AttendanceSession, error) {
+	// Admins (timetable.manage) open any session. A teacher with
+	// attendance.mark may open one only for their own timetable slot,
+	// on that slot's weekday and start time — checked after the slot loads.
 	tenant, err := requirePermission(auth, "academics.timetable.manage")
+	ownSlotOnly := false
 	if err != nil {
-		return nil, err
+		if _, markErr := requirePermission(auth, "attendance.mark"); markErr != nil {
+			return nil, err
+		}
+		if req.TimetableSlotID == nil || *req.TimetableSlotID == "" || s.slotReader == nil {
+			return nil, err
+		}
+		tenant = auth.ActiveTenantID()
+		ownSlotOnly = true
 	}
 	_ = correlationID
 	if !validUUID(req.StructureID) {
@@ -328,6 +347,12 @@ func (s *Service) CreateSession(ctx context.Context, auth *identity.AuthContext,
 			}
 			if slot.StructureID != req.StructureID {
 				return nil, errAttendance("attendance.validation_failed", 400, "timetable slot belongs to a different structure")
+			}
+			if ownSlotOnly {
+				d, _ := parseDate(req.Date)
+				if slot.StaffUserID != auth.User.ID || isoWeekday(d) != slot.DayOfWeek || slot.StartsAt != req.StartsAt {
+					return nil, errForbidden("academics.timetable.manage")
+				}
 			}
 		}
 		slotParam = *req.TimetableSlotID

@@ -109,6 +109,10 @@ func (h *handler) requireAuth(w http.ResponseWriter, r *http.Request) *identity.
 		writeError(w, err)
 		return nil
 	}
+	if err := h.svc.checkPathScope(r, auth); err != nil {
+		writeError(w, err)
+		return nil
+	}
 	return auth
 }
 

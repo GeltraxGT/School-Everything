@@ -76,6 +76,12 @@ func moduleWithHandler(h *handler) registry.Module {
 			mux.HandleFunc("POST /api/v1/identity/auth/sessions/{sessionId}/revoke", func(w http.ResponseWriter, r *http.Request) {
 				h.sessionRevoke(w, r)
 			})
+			mux.HandleFunc("GET /api/v1/identity/users", func(w http.ResponseWriter, r *http.Request) {
+				h.staffList(w, r)
+			})
+			mux.HandleFunc("PATCH /api/v1/identity/users/{userId}", func(w http.ResponseWriter, r *http.Request) {
+				h.staffUpdate(w, r)
+			})
 			mux.HandleFunc("POST /api/v1/identity/invitations", func(w http.ResponseWriter, r *http.Request) {
 				h.invitationCreate(w, r)
 			})

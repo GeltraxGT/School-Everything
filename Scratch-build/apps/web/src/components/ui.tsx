@@ -22,6 +22,7 @@ export function Skeleton({ testId, lines = 3 }: { testId?: string; lines?: numbe
       {Array.from({ length: lines }).map((_, i) => (
         <div
           key={i}
+          className="skeleton-line"
           style={{
             height: 'var(--text-body-size)',
             marginBottom: 'var(--spacing-sm)',
@@ -59,9 +60,9 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
         <img src={illustrationSrc} alt="" style={{ height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
       ) : null}
       <p style={{ margin: 0, fontWeight: 600 }}>Could not load this page</p>
-      <p style={{ color: 'var(--color-textSecondary)' }}>{message}</p>
+      <p style={{ color: 'var(--color-textTextSecondary)', margin: 'var(--spacing-sm) 0' }}>{message}</p>
       {correlationId ? (
-        <p style={{ color: 'var(--color-textMuted)', fontSize: 'var(--text-caption-size)' }}>
+        <p style={{ color: 'var(--color-textTextMuted)', fontSize: 'var(--text-caption-size)' }}>
           Reference: <span className="tnum">{correlationId}</span>
         </p>
       ) : null}
@@ -81,7 +82,7 @@ export function EmptyState({ title, body, action, illustrationSrc }: { title: st
         <img src={illustrationSrc} alt="" style={{ height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
       ) : null}
       <p style={{ margin: 0, fontWeight: 600 }}>{title}</p>
-      <p style={{ color: 'var(--color-textSecondary)' }}>{body}</p>
+      <p style={{ color: 'var(--color-textTextSecondary)', margin: 'var(--spacing-sm) 0' }}>{body}</p>
       {action}
     </div>
   );
@@ -90,9 +91,9 @@ export function EmptyState({ title, body, action, illustrationSrc }: { title: st
 export function NoPermission() {
   return (
     <div data-testid="no-permission" style={panelStyle}>
-      <img src="/illustrations/line-no-permission.png" alt="" style={{ height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
+      <img src="/illustrations/line-no-permission.png" alt="" style={{ filter: 'grayscale(1)', height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
       <p style={{ margin: 0, fontWeight: 600 }}>Not available for your role</p>
-      <p style={{ color: 'var(--color-textSecondary)' }}>
+      <p style={{ color: 'var(--color-textTextSecondary)', margin: 'var(--spacing-sm) 0' }}>
         This section is not part of your role. The items you can use are in the Explore menu.
       </p>
       <Link to="/home">Back to dashboard</Link>
@@ -125,8 +126,8 @@ export function QueryState<T>({
 export const panelStyle: React.CSSProperties = {
   background: 'var(--color-surfaceSurface)',
   border: '1px solid var(--color-surfaceBorder)',
-  borderRadius: 'var(--radius-tile)',
-  padding: 'var(--spacing-lg)',
+  borderRadius: 'var(--radius-card)',
+  padding: 'var(--spacing-xl)',
   boxShadow: 'var(--shadow)',
 };
 
@@ -134,7 +135,7 @@ export const buttonStyle: React.CSSProperties = {
   background: 'var(--color-brandPrimary)',
   color: 'var(--color-brandOnPrimary)',
   border: 'none',
-  borderRadius: 'var(--radius-control)',
+  borderRadius: 'var(--radius-button)',
   padding: 'var(--spacing-sm) var(--spacing-lg)',
   minHeight: 'var(--touch-min-target)',
   cursor: 'pointer',
@@ -143,12 +144,12 @@ export const buttonStyle: React.CSSProperties = {
 
 export function PageHeader({ title, breadcrumb, action }: { title: string; breadcrumb: string; action?: ReactNode }) {
   return (
-    <header style={{ marginBottom: 'var(--spacing-lg)' }}>
-      <nav aria-label="Breadcrumb" style={{ color: 'var(--color-textMuted)', fontSize: 'var(--text-caption-size)' }}>
+    <header style={{ marginBottom: 'var(--spacing-xl)' }}>
+      <nav aria-label="Breadcrumb" style={{ color: 'var(--color-textTextMuted)', fontSize: 'var(--text-caption-size)' }}>
         {breadcrumb}
       </nav>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 'var(--spacing-md)', flexWrap: 'wrap' }}>
-        <h1 data-testid="page-title" style={{ fontSize: 'var(--text-title-size)', margin: 'var(--spacing-xs) 0 0' }}>
+        <h1 data-testid="page-title" style={{ fontSize: 'var(--text-display-size)', lineHeight: 'var(--text-display-line-height)', fontWeight: 'var(--text-display-weight)', letterSpacing: '-0.01em', margin: 'var(--spacing-xs) 0 0' }}>
           {title}
         </h1>
         {action}

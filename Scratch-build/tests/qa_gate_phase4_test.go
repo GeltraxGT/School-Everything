@@ -8,7 +8,7 @@
 // server, so a real gorilla WebSocket client can dial it.
 //
 // This file does NOT duplicate the domain suites (hostel 27,
-// library/transport/facilities 15, communication 159,
+// library/transport/facilities 15, communication 161,
 // notifications 183, websocket 202): it proves the integrated
 // system — application to allocation with the two-step parent
 // approval, the gate register, inventory audit, transport linkage,
@@ -1324,11 +1324,11 @@ func TestPhase4ContractSpotCheck(t *testing.T) {
 	}
 	components, _ := doc["components"].(map[string]any)
 	schemas, _ := components["schemas"].(map[string]any)
-	if len(paths) != 275 {
-		t.Fatalf("openapi paths = %d, want 275", len(paths))
+	if len(paths) != 281 {
+		t.Fatalf("openapi paths = %d, want 281", len(paths))
 	}
-	if len(schemas) != 383 {
-		t.Fatalf("openapi schemas = %d, want 383", len(schemas))
+	if len(schemas) != 398 {
+		t.Fatalf("openapi schemas = %d, want 398", len(schemas))
 	}
 	paramRe := regexp.MustCompile(`\{[^}]+\}`)
 	sub := func(p string) string {
@@ -1364,8 +1364,8 @@ func TestPhase4ContractSpotCheck(t *testing.T) {
 			}
 		}
 	}
-	if checked != 159 {
-		t.Fatalf("checked Phase 4 operations = %d, want 159", checked)
+	if checked != 161 {
+		t.Fatalf("checked Phase 4 operations = %d, want 161", checked)
 	}
 
 	// Every Phase 4 event schema file: parses, declares the full

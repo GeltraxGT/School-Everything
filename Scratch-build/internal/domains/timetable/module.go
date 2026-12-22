@@ -79,6 +79,12 @@ func moduleWithHandler(h *handler) registry.Module {
 			mux.HandleFunc("POST /api/v1/timetable/conflicts", func(w http.ResponseWriter, r *http.Request) {
 				h.checkConflicts(w, r)
 			})
+			mux.HandleFunc("GET /api/v1/timetable/setup", func(w http.ResponseWriter, r *http.Request) {
+				h.setup(w, r)
+			})
+			mux.HandleFunc("POST /api/v1/timetable/generate", func(w http.ResponseWriter, r *http.Request) {
+				h.generate(w, r)
+			})
 			mux.HandleFunc("GET /api/v1/timetable/substitutions", func(w http.ResponseWriter, r *http.Request) {
 				h.listSubstitutions(w, r)
 			})

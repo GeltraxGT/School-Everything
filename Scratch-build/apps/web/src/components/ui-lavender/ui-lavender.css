@@ -9,6 +9,7 @@
     background-color var(--motion-press) var(--motion-easing),
     color var(--motion-press) var(--motion-easing),
     transform var(--motion-press) var(--motion-easing),
+    scale var(--motion-press) ease-out,
     opacity var(--motion-press) var(--motion-easing);
 }
 
@@ -28,8 +29,10 @@
 .lv-card-btn {
   cursor: pointer;
 }
-.lv-card-btn:hover {
-  background: var(--color-surfaceSurfaceRaised);
+@media (hover: hover) {
+  .lv-card-btn:hover {
+    background: var(--color-surfaceSurfaceRaised);
+  }
 }
 .lv-card-btn:active {
   transform: scale(0.99);
@@ -37,11 +40,10 @@
 
 /* Round icon button, nav pill item, tab, chip, caps row: hover
    tints the surface, active presses in. */
-.lv-hoverable:hover {
-  background: var(--color-surfaceSurfaceRaised);
-}
-.lv-hoverable:active {
-  transform: scale(0.97);
+@media (hover: hover) {
+  .lv-hoverable:hover {
+    background: var(--color-surfaceSurfaceRaised);
+  }
 }
 
 /* Selected chip / tab keeps its selected background on hover. */

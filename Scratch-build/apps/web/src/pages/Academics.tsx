@@ -1,136 +1,118 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { Select } from '../components/Select';
 import { ListPage } from '../components/ListPage';
-import { GroupCountTabs, StatusChipRail, ViewToggle, useListView } from '../components/ListChrome';
-import { ObjectCard, illustrationSrc, illustrations, IllustrationImg } from '../components/ui-lavender';
-import { PageHeader, useApiQuery, panelStyle, Skeleton, ErrorState, EmptyState } from '../components/ui';
+import { cardStyle, GroupCountTabs, prettyFilterValue, tableCellStyle, tableHeadStyle } from '../components/ListChrome';
+import { AttendanceTrend, ClassBars } from '../components/Charts';
+import { DataCard, MiniTicks, StatusPill, TickBar, attendanceParts } from '../components/Data';
+import { useClassNames } from '../components/lookups';
+import { useAuth } from '../lib/auth';
+import { hasAnyPermission } from '../lib/permissions';
+import { PageHeader, useApiQuery, Skeleton, ErrorState, EmptyState } from '../components/ui';
 import { formatDate, formatPercent } from '../lib/format';
-import type { AttendanceSummary, ListResponse, Student, TimetableSlot } from '../lib/types';
+import type { AttendanceDashboard, AttendanceSummary, ListResponse, Student } from '../lib/types';
 import { studentName } from '../lib/types';
 
-interface AcademicStructure { id: string; name: string; code?: string; level?: string }
+interface AcademicStructure { id: string; name: string; kind?: string }
 interface Assessment { id: string; title: string; kind: string; status: string; held_on: string; max_marks: number }
 interface ReportMark { assessment_id: string; marks: number | null; grade: string | null; absent: boolean }
 interface ReportCard { student_id: string; term_id: string; overall_percentage: number | null; overall_grade: string | null; rank: number | null; assessments: ReportMark[] }
+interface TranscriptMark { assessment_id: string; title: string; max_marks: number; marks: number | null; grade: string | null; absent: boolean }
 interface TermItem { id: string; academic_year_id: string; name: string; status: string }
 interface AttendanceSession { id: string; date: string; status: string; structure_id: string }
 
 export function ClassesPage() {
+  const { me } = useAuth();
+  // ponytail: counts from the first 100 students; a count on the class is the upgrade.
+  const students = useApiQuery<ListResponse<Student>>(['students', 'by-class'], '/api/v1/students', { page_size: '100' });
+  const attendance = useApiQuery<AttendanceDashboard>(['dashboard', 'attendance'], '/api/v1/analytics/dashboard/attendance', {}, hasAnyPermission(me, ['analytics.dashboard.read']));
+  const size = (id: string) => (students.data?.data ?? []).filter((s) => s.structure_id === id).length;
+  const rate = (id: string) => {
+    const c = attendance.data?.by_class?.find((x) => x.structure_id === id);
+    return c && c.marked > 0 ? c.present / c.marked : null;
+  };
   return (
     <ListPage<AcademicStructure>
       title="Classes & Sections" breadcrumb="Academics › Classes & Sections" endpoint="/api/v1/academics/structures" queryKey={['structures']}
       detailBase={null} emptyTitle="No classes yet" emptyBody="Academic structures (classes and sections) appear here once the academic year is set up." testId="classes-table"
-      gridCard={(s) => ({ title: s.name, subtitle: `${s.code ?? '—'} · ${s.level ?? '—'}` })}
+      gridCard={(s) => ({ title: s.name, subtitle: size(s.id) > 0 ? `${size(s.id)} students` : prettyFilterValue(s.kind ?? 'class') })}
       columns={[
-        { header: 'Class', render: (s) => s.name },
-        { header: 'Code', render: (s) => s.code ?? '—' },
-        { header: 'Level', render: (s) => s.level ?? '—' },
+        { header: 'Class', render: (s) => <span style={{ fontWeight: 500 }}>{s.name}</span> },
+        { header: 'Type', render: (s) => prettyFilterValue(s.kind ?? '—') },
+        { header: 'Students', render: (s) => <span className="tabular">{size(s.id) || '—'}</span> },
+        { header: 'Attendance', render: (s) => { const r = rate(s.id); return r === null ? '—' : <MiniTicks value={r} tone="good" text={formatPercent(r)} />; } },
       ]}
     />
   );
 }
 
-const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+function ChildrenAttendance() {
+  const query = useApiQuery<ListResponse<Student>>(['students', 'mine'], '/api/v1/students', { page_size: '5' });
+  if (query.isPending) return <Skeleton lines={3} />;
+  if (query.isError) return <ErrorState error={query.error} onRetry={() => query.refetch()} />;
+  if (query.data.data.length === 0) return <EmptyState title="No child linked yet" body="Ask the school office to link your child to your login." />;
+  return <div className="form-stack">{query.data.data.map((s) => <AttendanceOverview key={s.id} studentId={s.id} title={studentName(s)} />)}</div>;
+}
 
-export function TimetablePage() {
-  const [params] = useSearchParams();
-  const day = params.get('day_of_week') ?? '';
-  const [view, setView] = useListView('/academics/timetable');
-  const query = useApiQuery<{ data: TimetableSlot[]; pagination: { total_items: number } }>(
-    ['timetable', params.get('staff_user_id') ?? undefined, params.get('day_of_week') ?? undefined],
-    '/api/v1/timetable',
-    { staff_user_id: params.get('staff_user_id') ?? undefined, day_of_week: params.get('day_of_week') ?? undefined, page_size: '50' },
-  );
-  const slots = query.data?.data ?? [];
+/** Above the sessions: one student's record, or the school's trend. */
+function AttendanceOverview({ studentId, title = 'This student' }: { studentId: string; title?: string }) {
+  const { me } = useAuth();
+  const schoolWide = studentId === '' && hasAnyPermission(me, ['analytics.dashboard.read']);
+  const school = useApiQuery<AttendanceDashboard>(['dashboard', 'attendance'], '/api/v1/analytics/dashboard/attendance', {}, schoolWide);
+  const summary = useApiQuery<AttendanceSummary>(['attendance', 'summary', studentId], '/api/v1/attendance/summary', { student_id: studentId || undefined }, studentId !== '');
+  if (studentId !== '') {
+    return (
+      <DataCard testId="attendance-summary" title={title}>
+        {summary.isPending ? <Skeleton lines={2} /> : summary.isError ? <ErrorState error={summary.error} onRetry={() => summary.refetch()} /> : (
+          <>
+            <p style={{ marginBottom: 'var(--spacing-lg)' }}>
+              <strong className="tabular">{formatPercent((summary.data.attendance_percentage ?? 0) / 100)}</strong> present over {summary.data.total_sessions} sessions
+            </p>
+            <TickBar segments={attendanceParts(summary.data)} total={summary.data.total_sessions} />
+            <p style={{ marginTop: 'var(--spacing-lg)' }}><Link to={`/students/${studentId}`}>Student profile ›</Link></p>
+          </>
+        )}
+      </DataCard>
+    );
+  }
+  if (!school.data) return null;
   return (
-    <div>
-      <PageHeader title="Timetable" breadcrumb="Academics › Timetable" />
-      <GroupCountTabs activeTo="/academics/timetable" />
-      <StatusChipRail endpoint="/api/v1/timetable" param="day_of_week" options={['1', '2', '3', '4', '5', '6', '7']} labels={{ '1': 'Monday', '2': 'Tuesday', '3': 'Wednesday', '4': 'Thursday', '5': 'Friday', '6': 'Saturday', '7': 'Sunday' }} />
-      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 'var(--spacing-lg)' }}>
-        <ViewToggle view={view} onChange={setView} />
-      </div>
-      {query.isPending ? <Skeleton testId="loading-skeleton" lines={6} /> : query.isError ? (
-        <ErrorState error={query.error} onRetry={() => query.refetch()} />
-      ) : slots.length === 0 ? (
-        <EmptyState title="No timetable slots" body="Slots appear here once the timetable is published for the term." />
-      ) : view === 'grid' ? (
-        <div data-testid="timetable-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--spacing-lg)' }}>
-          {slots.map((s) => (
-            <ObjectCard
-              key={s.id}
-              title={`${WEEKDAYS[s.day_of_week] ?? s.day_of_week} ${s.starts_at}–${s.ends_at}`}
-              linkSubtitle={`Room ${s.room || '—'} · ${s.status}`}
-              trailing={<IllustrationImg src={illustrationSrc(illustrations.timetable)} alt="Timetable illustration" height={72} />}
-              testId="grid-card"
-            />
-          ))}
-        </div>
-      ) : (
-        <div className="table-scroll" style={panelStyle}>
-          <table data-testid="timetable-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Day', 'Time', 'Room', 'Status'].map((h) => <th key={h} style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)' }}>{h}</th>)}</tr></thead>
-            <tbody>
-              {slots.map((s) => (
-                <tr key={s.id} data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>{WEEKDAYS[s.day_of_week] ?? s.day_of_week}</td>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>{s.starts_at}–{s.ends_at}</td>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>{s.room || '—'}</td>
-                  <td style={{ padding: 'var(--spacing-sm)' }}>{s.status}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {day ? <p style={{ color: 'var(--color-textSecondary)' }}>Filtered: {WEEKDAYS[Number(day)] ?? day}.</p> : null}
+    <div className="bento">
+      <AttendanceTrend testId="attendance-trend" area="bento-wide" title="Daily attendance" days={school.data.daily ?? []} />
+      <ClassBars testId="attendance-classes" area="bento-side" classes={school.data.by_class ?? []} />
     </div>
   );
 }
 
 export function AttendancePage() {
   const [params] = useSearchParams();
-  const studentId = params.get('student_id') ?? '';
-  const summary = useApiQuery<AttendanceSummary>(
-    ['attendance', 'summary', studentId],
-    '/api/v1/attendance/summary',
-    { student_id: studentId || undefined },
-    studentId !== '',
-  );
+  const { me } = useAuth();
+  const className = useClassNames();
+  // The session list belongs to whoever marks it. A family reads its
+  // own children, a coordinator the school's trend.
+  if (!hasAnyPermission(me, ['attendance.mark'])) {
+    const one = params.get('student_id') ?? '';
+    return (
+      <div>
+        <PageHeader title="Attendance" breadcrumb="Academics › Attendance" />
+        <GroupCountTabs activeTo="/academics/attendance" />
+        {one || hasAnyPermission(me, ['analytics.dashboard.read']) ? <AttendanceOverview studentId={one} /> : <ChildrenAttendance />}
+      </div>
+    );
+  }
   return (
-    <div>
-      <PageHeader title="Attendance" breadcrumb="Academics › Attendance" />
-      {studentId && summary.isPending ? (
-        <section data-testid="attendance-summary" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
-          <Skeleton lines={2} />
-        </section>
-      ) : studentId && summary.isError ? (
-        <section data-testid="attendance-summary" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
-          <ErrorState error={summary.error} onRetry={() => summary.refetch()} />
-        </section>
-      ) : studentId && summary.data ? (
-        <section data-testid="attendance-summary" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
-          <p>
-            <Link to={`/students/${studentId}`}>Student profile ›</Link>
-          </p>
-          <p className="tnum">
-            {formatPercent((summary.data.attendance_percentage ?? 0) / 100)} · {summary.data.present} present,{' '}
-            {summary.data.absent} absent, {summary.data.late} late of {summary.data.total_sessions} sessions
-          </p>
-        </section>
-      ) : null}
-      <ListPage<AttendanceSession>
-        title="Attendance sessions" breadcrumb="Academics › Attendance › Sessions" endpoint="/api/v1/attendance/sessions" queryKey={['attendance-sessions']}
-        detailBase={null} statusOptions={['scheduled', 'open', 'closed']}
-        emptyTitle="No attendance sessions" emptyBody="Sessions appear here once classes are marked." testId="attendance-table"
-        gridCard={(s) => ({ title: formatDate(s.date), subtitle: `${s.status} · Class ${s.structure_id.slice(0, 8)}`, imageSrc: illustrationSrc(illustrations.attendance) })}
-        columns={[
-          { header: 'Date', render: (s) => formatDate(s.date) },
-          { header: 'Status', render: (s) => s.status },
-          { header: 'Class', render: (s) => <Link to="/academics/classes">{s.structure_id.slice(0, 8)}…</Link> },
-        ]}
-      />
-    </div>
+    <ListPage<AttendanceSession>
+      title="Attendance" breadcrumb="Academics › Attendance" endpoint="/api/v1/attendance/sessions" queryKey={['attendance-sessions']}
+      summary={<AttendanceOverview studentId={params.get('student_id') ?? ''} />}
+      detailBase={null} statusOptions={['scheduled', 'open', 'closed']}
+      emptyTitle="No attendance sessions" emptyBody="Sessions appear here once classes are marked." testId="attendance-table"
+      gridCard={(s) => ({ title: formatDate(s.date), subtitle: className(s.structure_id), status: <StatusPill status={s.status} /> })}
+      columns={[
+        { header: 'Date', render: (s) => formatDate(s.date) },
+        { header: 'Class', render: (s) => className(s.structure_id) },
+        { header: 'Status', render: (s) => <StatusPill status={s.status} /> },
+      ]}
+    />
   );
 }
 
@@ -140,17 +122,19 @@ export function AssessmentsPage() {
       title="Assessments" breadcrumb="Academics › Assessments" endpoint="/api/v1/assessment/assessments" queryKey={['assessments']}
       detailBase={null} statusOptions={['draft', 'published', 'approved']}
       emptyTitle="No assessments" emptyBody="Assessments appear here once teachers create them for a term." testId="assessments-table"
-      gridCard={(a) => ({ title: a.title, subtitle: `${a.kind} · Held ${formatDate(a.held_on)} · ${a.status}`, imageSrc: illustrationSrc(illustrations.results) })}
+      gridCard={(a) => ({ title: a.title, subtitle: `${prettyFilterValue(a.kind)}, ${formatDate(a.held_on)}`, status: <StatusPill status={a.status} /> })}
       columns={[
         { header: 'Assessment', render: (a) => a.title },
-        { header: 'Kind', render: (a) => a.kind },
+        { header: 'Kind', render: (a) => prettyFilterValue(a.kind) },
         { header: 'Held on', render: (a) => formatDate(a.held_on) },
         { header: 'Max marks', render: (a) => String(a.max_marks) },
-        { header: 'Status', render: (a) => a.status },
+        { header: 'Status', render: (a) => <StatusPill status={a.status} /> },
       ]}
     />
   );
 }
+
+const pickerStyle: CSSProperties = { display: 'grid', gap: 'var(--spacing-xs)', flex: '0 1 280px', minWidth: 0, fontSize: 'var(--text-label-size)', fontWeight: 500 };
 
 // Results port of the mobile results flow
 // (apps/mobile/lib/features/academics/results_page.dart): the
@@ -200,14 +184,15 @@ export function ResultsPage() {
     { student_id: selectedStudentId ?? undefined, term_id: selectedTermId ?? undefined },
     selectedStudentId !== null && selectedTermId !== null,
   );
+  // The report card carries ids only; the transcript has the titles.
+  const transcript = useApiQuery<{ assessments: TranscriptMark[] }>(
+    ['transcript', selectedStudentId ?? undefined],
+    `/api/v1/assessment/transcripts/${selectedStudentId ?? ''}`,
+    { academic_year_id: selectedStudent?.academic_year_id },
+    selectedStudent !== null,
+  );
   const cards = cardsQuery.data?.data ?? [];
   const card = cards.length > 0 && cards[0].assessments.length > 0 ? cards[0] : null;
-  const selectStyle: React.CSSProperties = {
-    padding: 'var(--spacing-xs)',
-    borderRadius: 'var(--radius-control)',
-    background: 'var(--color-surfaceSurface)',
-    color: 'inherit',
-  };
   if (studentsQuery.isPending) {
     return (
       <div>
@@ -240,49 +225,36 @@ export function ResultsPage() {
       <PageHeader title="Results" breadcrumb="Academics › Results" />
       <GroupCountTabs activeTo="/academics/results" />
       <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-lg)', flexWrap: 'wrap' }}>
-        <label style={{ fontSize: 'var(--text-label-size)' }}>
-          Student{' '}
-          <select
-            data-testid="student-picker"
+        <div style={pickerStyle}>
+          <span>Student</span>
+          <Select
+            label="Student"
+            testId="student-picker"
             value={selectedStudentId ?? ''}
-            onChange={(e) => {
-              setSelectedStudentId(e.target.value);
+            onChange={(id) => {
+              setSelectedStudentId(id);
               setSelectedTermId(null);
             }}
-            style={selectStyle}
-          >
-            {students.map((s) => (
-              <option key={s.id} value={s.id}>
-                {studentName(s)} ({s.admission_number})
-              </option>
-            ))}
-          </select>
-        </label>
-        <label style={{ fontSize: 'var(--text-label-size)' }}>
-          Term{' '}
-          <select
-            data-testid="term-picker"
+            options={students.map((s) => ({ value: s.id, label: `${studentName(s)} (${s.admission_number})` }))}
+          />
+        </div>
+        <div style={pickerStyle}>
+          <span>Term</span>
+          <Select
+            label="Term"
+            testId="term-picker"
             value={selectedTermId ?? ''}
             disabled={termsQuery.isPending || termsQuery.isError || terms.length === 0}
-            onChange={(e) => setSelectedTermId(e.target.value)}
-            style={selectStyle}
-          >
-            {termsQuery.isError ? (
-              <option value="">Terms unavailable</option>
-            ) : (
-              terms.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))
-            )}
-          </select>
-        </label>
+            onChange={setSelectedTermId}
+            placeholder={termsQuery.isError ? 'Terms unavailable' : termsQuery.isPending ? 'Loading…' : 'No terms yet'}
+            options={terms.map((t) => ({ value: t.id, label: t.name }))}
+          />
+        </div>
       </div>
       {termsQuery.isError ? (
-        <div data-testid="terms-error" role="alert" style={{ ...panelStyle, marginBottom: 'var(--spacing-lg)' }}>
+        <div data-testid="terms-error" role="alert" style={{ ...cardStyle, marginBottom: 'var(--spacing-lg)' }}>
           <p style={{ margin: 0, fontWeight: 600 }}>Terms could not be loaded</p>
-          <p style={{ color: 'var(--color-textSecondary)' }}>
+          <p style={{ color: 'var(--color-textTextSecondary)' }}>
             {termsQuery.error instanceof Error ? termsQuery.error.message : 'Something went wrong loading the terms.'}
           </p>
           <button type="button" data-testid="terms-retry" onClick={() => termsQuery.refetch()} style={{ background: 'var(--color-brandPrimary)', color: 'var(--color-brandOnPrimary)', border: 'none', borderRadius: 'var(--radius-control)', padding: 'var(--spacing-sm) var(--spacing-lg)', minHeight: 'var(--touch-min-target)', cursor: 'pointer', fontWeight: 600 }}>
@@ -301,22 +273,50 @@ export function ResultsPage() {
       ) : card === null ? (
         <EmptyState title="No results published" body="Report cards appear here once assessments are published for this student and term." />
       ) : (
-        <div className="table-scroll" style={panelStyle}>
+        <>
+        <div className="table-scroll" style={{ ...cardStyle, padding: 0 }}>
           <table data-testid="results-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead><tr>{['Student', 'Overall', 'Grade', 'Rank'].map((h) => <th key={h} style={{ textAlign: 'left', padding: 'var(--spacing-sm)', borderBottom: '1px solid var(--color-surfaceDivider)' }}>{h}</th>)}</tr></thead>
+            <thead><tr>{['Student', 'Overall', 'Grade', 'Rank'].map((h) => <th key={h} style={tableHeadStyle}>{h}</th>)}</tr></thead>
             <tbody>
               <tr data-testid="table-row" style={{ borderBottom: '1px solid var(--color-surfaceDivider)' }}>
-                <td style={{ padding: 'var(--spacing-sm)' }}>
+                <td style={tableCellStyle}>
                   <Link to={`/students/${card.student_id}`}>{selectedStudent ? studentName(selectedStudent) : card.student_id.slice(0, 8)}</Link>
                 </td>
-                <td style={{ padding: 'var(--spacing-sm)' }}>{card.overall_percentage === null ? '—' : `${card.overall_percentage}%`}</td>
-                <td style={{ padding: 'var(--spacing-sm)' }}>{card.overall_grade ?? '—'}</td>
-                <td style={{ padding: 'var(--spacing-sm)' }}>{card.rank === null ? '—' : String(card.rank)}</td>
+                <td style={tableCellStyle}>{card.overall_percentage === null ? '—' : `${card.overall_percentage}%`}</td>
+                <td style={tableCellStyle}>{card.overall_grade ?? '—'}</td>
+                <td style={tableCellStyle}>{card.rank === null ? '—' : String(card.rank)}</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <SubjectMarks marks={(transcript.data?.assessments ?? []).filter((m) => card.assessments.some((a) => a.assessment_id === m.assessment_id))} />
+        </>
       )}
+    </div>
+  );
+}
+
+/** The tests behind the overall figure. */
+function SubjectMarks({ marks }: { marks: TranscriptMark[] }) {
+  if (marks.length === 0) return null;
+  return (
+    <div className="table-scroll" style={{ ...cardStyle, padding: 0, marginTop: 'var(--spacing-lg)' }}>
+      <table data-testid="results-subjects" style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <thead><tr>{['Test', 'Marks', 'Score', 'Grade'].map((h) => <th key={h} scope="col" style={tableHeadStyle}>{h}</th>)}</tr></thead>
+        <tbody>
+          {marks.map((m) => {
+            const share = m.absent || m.marks === null || m.max_marks === 0 ? null : m.marks / m.max_marks;
+            return (
+              <tr key={m.assessment_id}>
+                <td style={tableCellStyle}>{m.title}</td>
+                <td className="tabular" style={tableCellStyle}>{share === null ? '—' : `${m.marks} of ${m.max_marks}`}</td>
+                <td style={tableCellStyle}>{share === null ? '—' : <MiniTicks value={share} tone="money" text={formatPercent(share)} />}</td>
+                <td style={tableCellStyle}>{m.absent ? <StatusPill status="absent" /> : (m.grade ?? '—')}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

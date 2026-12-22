@@ -26,14 +26,46 @@ type EnrollmentDashboard struct {
 
 // AttendanceDashboard is the GET /analytics/dashboard/attendance shape.
 type AttendanceDashboard struct {
-	Absent            int       `json:"absent"`
-	AsOf              time.Time `json:"as_of"`
-	AttendanceRate    float64   `json:"attendance_rate"`
-	EscalatedAbsences int       `json:"escalated_absences"`
-	Late              int       `json:"late"`
-	Present           int       `json:"present"`
-	Sessions          int       `json:"sessions"`
-	TenantID          string    `json:"tenant_id"`
+	Absent            int                 `json:"absent"`
+	AsOf              time.Time           `json:"as_of"`
+	AttendanceRate    float64             `json:"attendance_rate"`
+	Daily             []AttendanceDay     `json:"daily"`
+	ByClass           []AttendanceClass   `json:"by_class"`
+	MostAbsent        []AttendanceStudent `json:"most_absent"`
+	EscalatedAbsences int                 `json:"escalated_absences"`
+	Late              int                 `json:"late"`
+	Present           int                 `json:"present"`
+	Sessions          int                 `json:"sessions"`
+	TenantID          string              `json:"tenant_id"`
+}
+
+// AttendanceClass is one class in AttendanceDashboard.ByClass.
+type AttendanceClass struct {
+	StructureID string `json:"structure_id"`
+	Name        string `json:"name"`
+	Present     int    `json:"present"`
+	Absent      int    `json:"absent"`
+	Late        int    `json:"late"`
+	Marked      int    `json:"marked"`
+}
+
+// AttendanceStudent is one student in AttendanceDashboard.MostAbsent.
+// It carries the id only: names stay behind the students read
+// permission, which this dashboard does not check.
+type AttendanceStudent struct {
+	StudentID string `json:"student_id"`
+	Present   int    `json:"present"`
+	Absent    int    `json:"absent"`
+	Marked    int    `json:"marked"`
+}
+
+// AttendanceDay is one marked day in AttendanceDashboard.Daily.
+type AttendanceDay struct {
+	Date    string `json:"date"`
+	Present int    `json:"present"`
+	Absent  int    `json:"absent"`
+	Late    int    `json:"late"`
+	Marked  int    `json:"marked"`
 }
 
 // AcademicDashboard is the GET /analytics/dashboard/academic shape.
@@ -50,14 +82,21 @@ type AcademicDashboard struct {
 // FinanceDashboard is the GET /analytics/dashboard/finance shape.
 // Amounts are major currency units; the ledger stores minor units.
 type FinanceDashboard struct {
-	AsOf             time.Time `json:"as_of"`
-	CollectionRate   float64   `json:"collection_rate"`
-	Currency         string    `json:"currency"`
-	TenantID         string    `json:"tenant_id"`
-	TotalCollected   float64   `json:"total_collected"`
-	TotalInvoiced    float64   `json:"total_invoiced"`
-	TotalOutstanding float64   `json:"total_outstanding"`
-	TotalOverdue     float64   `json:"total_overdue"`
+	AsOf              time.Time     `json:"as_of"`
+	CollectedByMethod []MethodTotal `json:"collected_by_method"`
+	CollectionRate    float64       `json:"collection_rate"`
+	Currency          string        `json:"currency"`
+	TenantID          string        `json:"tenant_id"`
+	TotalCollected    float64       `json:"total_collected"`
+	TotalInvoiced     float64       `json:"total_invoiced"`
+	TotalOutstanding  float64       `json:"total_outstanding"`
+	TotalOverdue      float64       `json:"total_overdue"`
+}
+
+// MethodTotal is the amount collected through one payment method.
+type MethodTotal struct {
+	Method string  `json:"method"`
+	Amount float64 `json:"amount"`
 }
 
 // HostelDashboard is the GET /analytics/dashboard/hostel shape.

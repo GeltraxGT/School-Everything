@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react';
 import { Skeleton } from '../ui';
 
-const cardPadding = 'calc(var(--spacing-lg) + var(--spacing-xs))';
+const cardPadding = 'var(--spacing-xl)';
 
 export function FeedCard({
   title,
