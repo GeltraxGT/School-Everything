@@ -13,7 +13,7 @@
 import { useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { hasAnyPermission } from '../lib/permissions';
 import { CountTabs, ChipRail } from './ui-lavender';
 import { panelStyle, useApiQuery } from './ui';
@@ -458,5 +458,48 @@ export function DetailDrawer({
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
+  );
+}
+
+/** Rows for a list: one page of 20, or every row while searching,
+ *  because the list endpoints have no text filter of their own.
+ *  ponytail: a search reads up to 1,000 rows; give the endpoints a
+ *  text filter when a school outgrows that. */
+export function useListQuery<T>(key: (string | number | undefined)[], path: string, params: Record<string, string | undefined>, page: number, q: string) {
+  const all = q.trim() !== '';
+  return useQuery({
+    queryKey: [...key, all ? 'all' : page],
+    queryFn: async () => {
+      const get = async (n: number, size: number) => (await api.get<ListResponse<T>>(path, { ...params, page: String(n), page_size: String(size) })).data;
+      if (!all) return get(page, 20);
+      const first = await get(1, 100);
+      const more = Math.min(first.pagination?.total_pages ?? 1, 10) - 1;
+      const rest = await Promise.all(Array.from({ length: Math.max(more, 0) }, (_, i) => get(i + 2, 100)));
+      return { ...first, data: [first, ...rest].flatMap((r) => r.data) };
+    },
+  });
+}
+
+/** Every word must appear, in any order: "Aarav Sharma" matches a row
+ *  that keeps first and last name apart. */
+export function matchesSearch(text: string, q: string): boolean {
+  const hay = text.toLowerCase();
+  return q.toLowerCase().split(/\s+/).every((word) => hay.includes(word));
+}
+
+/** One page of rows needs a count, not a pager. */
+export function Pager({ meta, shown, page, setPage }: { meta?: { total_items: number; total_pages: number }; shown: number; page: number; setPage: (page: number) => void }) {
+  const pages = meta?.total_pages ?? 1;
+  const total = meta?.total_items ?? shown;
+  return (
+    <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginTop: 'var(--spacing-lg)', alignItems: 'center', fontSize: 'var(--text-caption-size)', color: 'var(--color-textTextSecondary)' }}>
+      <span className="tabular">{pages > 1 ? `Page ${page} of ${pages}, ` : ''}{total} {total === 1 ? 'item' : 'items'}</span>
+      {pages > 1 ? (
+        <>
+          <button type="button" className="btn" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+          <button type="button" className="btn" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+        </>
+      ) : null}
+    </div>
   );
 }

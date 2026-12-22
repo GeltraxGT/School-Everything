@@ -1,9 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { EmptyState, ErrorState, PageHeader, QueryState, Skeleton, useApiQuery } from './ui';
-import { DetailDrawer, GroupCountTabs, StatusChipRail, ViewToggle, cardStyle, controlStyle, tableCellStyle, tableHeadStyle, useListView, type ListView } from './ListChrome';
+import { DetailDrawer, GroupCountTabs, StatusChipRail, ViewToggle, cardStyle, controlStyle, tableCellStyle, tableHeadStyle, useListView, type ListView, Pager, matchesSearch, useListQuery } from './ListChrome';
 import { MasonryGrid, ObjectCard, InitialsAvatar, avatarSrcForId, IllustrationImg } from './ui-lavender';
-import type { ListResponse } from '../lib/types';
 
 // Generic list screen, lavender restyle (CHANGES §4.2): Title ->
 // CountTabs (sibling lists in the nav group, live counts) ->
@@ -94,17 +93,11 @@ export function ListPage<T extends { id?: string }>({
   const [page, setPage] = useState(1);
   const [view, setView] = useListView(location.pathname);
   const [drawerRow, setDrawerRow] = useState<T | null>(null);
-  const query = useApiQuery<ListResponse<T>>([...queryKey, status, page], endpoint, {
-    page: String(page),
-    page_size: '20',
-    ...filter,
-    ...(status ? { [statusParam]: status } : {}),
-  });
+  const query = useListQuery<T>([...queryKey, status], endpoint, { ...filter, ...(status ? { [statusParam]: status } : {}) }, page, q);
   const rows = useMemo(() => {
     const all = query.data?.data ?? [];
     if (!q.trim()) return all;
-    const needle = q.toLowerCase();
-    return all.filter((row) => JSON.stringify(row).toLowerCase().includes(needle));
+    return all.filter((row) => matchesSearch(JSON.stringify(row), q));
   }, [query.data, q]);
 
   const openRow = (row: T) => {
@@ -202,26 +195,7 @@ export function ListPage<T extends { id?: string }>({
     );
   };
 
-  const meta = query.data?.pagination;
-  const total = meta?.total_items ?? rows.length;
-  // One page of rows needs a count, not a pager.
-  const pagination = (
-    <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginTop: 'var(--spacing-lg)', alignItems: 'center', fontSize: 'var(--text-caption-size)', color: 'var(--color-textTextSecondary)' }}>
-      <span className="tabular">
-        {(meta?.total_pages ?? 1) > 1 ? `Page ${meta!.page} of ${meta!.total_pages}, ` : ''}{total} {total === 1 ? 'item' : 'items'}
-      </span>
-      {(meta?.total_pages ?? 1) > 1 ? (
-        <>
-          <button type="button" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} style={{ ...controlStyle, opacity: page <= 1 ? 0.45 : 1 }}>
-            Previous
-          </button>
-          <button type="button" disabled={page >= meta!.total_pages} onClick={() => setPage((p) => p + 1)} style={{ ...controlStyle, opacity: page >= meta!.total_pages ? 0.45 : 1 }}>
-            Next
-          </button>
-        </>
-      ) : null}
-    </div>
-  );
+  const pagination = <Pager meta={q ? undefined : query.data?.pagination} shown={rows.length} page={page} setPage={setPage} />;
 
   return (
     <div>
@@ -246,7 +220,7 @@ export function ListPage<T extends { id?: string }>({
       ) : query.isError ? (
         <ErrorState error={query.error} onRetry={() => query.refetch()} />
       ) : rows.length === 0 ? (
-        <EmptyState title={emptyTitle} body={emptyBody} illustrationSrc={emptyIllustrationSrc} />
+        <EmptyState title={emptyTitle} body={q ? `Nothing matches “${q}”. Check the spelling, or clear the search.` : emptyBody} illustrationSrc={emptyIllustrationSrc} />
       ) : (
         <>
           {table(view)}

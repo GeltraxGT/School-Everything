@@ -355,6 +355,7 @@ test.describe('timetable (hand-rolled list)', () => {
       await page.goto('/academics/timetable');
       await expect(page.getByTestId('loading-skeleton')).toBeVisible();
       await expect(page.getByTestId('timetable-grid')).toBeVisible();
+      await page.waitForLoadState('networkidle');
       await page.unroute('**/api/v1/timetable*');
     });
     await test.step('error', async () => {
@@ -712,14 +713,13 @@ test.describe('hostel (dashboard + three sub-sections)', () => {
 test.describe('notification rules (preferences + templates)', () => {
   test('loading, templates, error + retry, offline', async ({ page }) => {
     await loginAs(page, 'admin');
-    const templates = page.locator('section, article, div').filter({ has: page.getByRole('heading', { name: 'Templates', exact: true }) }).last();
     await test.step('loading', async () => {
       await delayEndpoint(page, '**/api/v1/notifications/preferences*');
       await delayEndpoint(page, '**/api/v1/notifications/templates*');
       await page.goto('/communication/notification-rules');
       await expect(page.getByTestId('notification-preferences').getByTestId('skeleton')).toBeVisible();
       await expect(page.getByTestId('notification-preferences')).toContainText('Push:');
-      await expect(templates.getByRole('listitem').first()).toBeVisible();
+      await expect(page.getByText('Fee due reminder')).toBeVisible();
       await page.unroute('**/api/v1/notifications/preferences*');
       await page.unroute('**/api/v1/notifications/templates*');
     });
@@ -730,7 +730,7 @@ test.describe('notification rules (preferences + templates)', () => {
       await expect(page.getByTestId('error-state')).toContainText('Reference: corr-templates-0001');
       failing.stop();
       await page.getByTestId('error-retry').click();
-      await expect(templates.getByRole('listitem').first()).toBeVisible();
+      await expect(page.getByText('Fee due reminder')).toBeVisible();
       await page.unroute('**/api/v1/notifications/templates*');
     });
     await test.step('preferences error + retry', async () => {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ListPage, DetailQuery } from '../components/ListPage';
-import { cardStyle, DetailDrawer, GroupCountTabs, MiniBars, prettyFilterValue, StatusChipRail, tableCellStyle, tableHeadStyle, ViewToggle, useListView } from '../components/ListChrome';
+import { cardStyle, DetailDrawer, GroupCountTabs, MiniBars, prettyFilterValue, StatusChipRail, tableCellStyle, tableHeadStyle, ViewToggle, useListView, Pager, matchesSearch, useListQuery } from '../components/ListChrome';
 import { MasonryGrid, ObjectCard, illustrationSrc, illustrations, IllustrationImg } from '../components/ui-lavender';
 import { PageHeader, useApiQuery, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { DataCard, Facts, FolderRow, Person, Quiet, StatusPill, TickBar, statusTone, toneFill, type Segment } from '../components/Data';
@@ -83,30 +83,30 @@ export function InvoiceDetailPage() {
 }
 
 export function InvoicesPage() {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const status = params.get('status') ?? '';
+  const q = params.get('q') ?? '';
+  const [page, setPage] = useState(1);
   const studentId = params.get('student_id') ?? '';
   const [drawerId, setDrawerId] = useState<string | null>(null);
   const [view, setView] = useListView('/finance/invoices');
-  const query = useApiQuery<ListResponse<Invoice>>(
-    ['invoices', status, studentId],
-    '/api/v1/finance/invoices',
-    { status: status || undefined, student_id: studentId || undefined, page_size: '20' },
-  );
+  const query = useListQuery<Invoice>(['invoices', status, studentId], '/api/v1/finance/invoices', { status: status || undefined, student_id: studentId || undefined }, page, q);
   const drawerQuery = useApiQuery<Invoice>(['invoice', drawerId ?? undefined], `/api/v1/finance/invoices/${drawerId ?? ''}`, {}, drawerId !== null);
-  const invoices = query.data?.data ?? [];
-  const studentLabel = useStudentNames(invoices.map((inv) => inv.student_id));
+  const loaded = query.data?.data ?? [];
+  const studentLabel = useStudentNames(loaded.map((inv) => inv.student_id));
+  const invoices = q ? loaded.filter((inv) => matchesSearch(`${inv.invoice_number} ${studentLabel(inv.student_id)}`, q)) : loaded;
   return (
     <div>
       <PageHeader title="Invoices" breadcrumb="Finance › Invoices" />
       <GroupCountTabs activeTo="/finance/invoices" />
       {studentId ? null : <div style={{ marginBottom: 'var(--spacing-xl)' }}><MoneySummary /></div>}
-      <StatusChipRail endpoint="/api/v1/finance/invoices" param="status" options={['draft', 'issued', 'partially_paid', 'paid', 'overdue', 'void']} />
+      <StatusChipRail endpoint="/api/v1/finance/invoices" param="status" options={['draft', 'issued', 'partially_paid', 'paid', 'overdue', 'void']} onFilterChange={() => setPage(1)} />
       <div style={{ display: 'flex', gap: 'var(--spacing-md)', marginBottom: 'var(--spacing-lg)', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>
         <p style={{ color: 'var(--color-textTextSecondary)', margin: 0 }}>
           {status ? <>Filtered: status = {status}. </> : null}
           {studentId ? <>Filtered: one student. </> : null}
-          {status || studentId ? <Link to="/finance/invoices">Show all ›</Link> : null}
+          {status || studentId ? <Link to="/finance/invoices" onClick={() => setPage(1)}>Show all ›</Link> : null}
+          {q ? <span data-testid="search-filter">Filtered by “{q}” <button type="button" className="btn" onClick={() => { const n = new URLSearchParams(params); n.delete('q'); setParams(n); }}>Clear</button></span> : null}
         </p>
         <ViewToggle view={view} onChange={setView} />
       </div>
@@ -183,6 +183,7 @@ export function InvoicesPage() {
           </table>
         </div>
       )}
+      {invoices.length > 0 ? <Pager meta={q ? undefined : query.data?.pagination} shown={invoices.length} page={page} setPage={setPage} /> : null}
       <DetailDrawer testId="invoice-drawer" open={drawerId !== null} onClose={() => setDrawerId(null)} title="Invoice detail" fullPageHref={`/finance/invoices/${drawerId ?? ''}`}>
         {drawerId ? (
           <DetailQuery query={drawerQuery} emptyTitle="Invoice not found" emptyBody="The invoice may have been voided.">
