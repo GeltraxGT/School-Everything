@@ -11,7 +11,7 @@ export const SMOKE_PASSWORD = 'smoke-test-only';
 
 export const USERS = {
   admin: 'admin@smoke.test',
-  presetAdmin: 'presetadmin@smoke.test',
+  presetAdmin: 'preset-admin@smoke.test',
   accountant: 'accountant@smoke.test',
   teacher: 'teacher@smoke.test',
   warden: 'warden@smoke.test',
@@ -20,11 +20,38 @@ export const USERS = {
 
 export type SmokeRole = keyof typeof USERS;
 
-/** The one seeded student, created by tests/seed-smoke-data.mjs. */
-export const SEEDED_STUDENT_ID = '023008a1-be3c-fa25-bb84-6b49d4a101f3';
-export const SEEDED_INVOICE_ID = 'fb141a50-2191-47d7-b427-3ab2597ad5d2';
+/** Demo data from `make seed` (cmd/seed): the first child of
+ *  parent@smoke.test, with one paid, one issued and one overdue
+ *  invoice. Names and numbers are fixed; ids change with every seed,
+ *  so read them with `seeded(page)`. */
+export const SEEDED_STUDENT_NAME = 'Aarav Sharma';
+export const SEEDED_STUDENT_ADMISSION = 'SMK-0001';
 export const SEEDED_INVOICE_NUMBER = 'INV-000001';
-export const SEEDED_OVERDUE_INVOICE_NUMBER = 'INV-000002';
+export const SEEDED_INVOICE_TOTAL = '₹12,500';
+export const SEEDED_OVERDUE_INVOICE_NUMBER = 'INV-000003';
+/** Rows a list page shows at most. */
+export const PAGE_SIZE = 20;
+
+/** GET as the signed-in user of the page. */
+export function apiGet<T>(page: Page, url: string): Promise<T> {
+  return page.evaluate(async (u) => {
+    const res = await fetch(u, { credentials: 'include' });
+    if (!res.ok) throw new Error(`${u} -> ${res.status}`);
+    return res.json();
+  }, url);
+}
+
+/** The ids of the seeded student and invoice. Needs a login that may
+ *  read invoices: admin, accountant or parent. */
+export async function seeded(page: Page) {
+  const students = await apiGet<{ data: { id: string; admission_number: string }[] }>(page, '/api/v1/students?page_size=100');
+  const studentId = students.data.find((s) => s.admission_number === SEEDED_STUDENT_ADMISSION)?.id;
+  if (!studentId) throw new Error(`${SEEDED_STUDENT_ADMISSION} is missing: load the demo data (tests/README.md)`);
+  const invoices = await apiGet<{ data: { id: string; invoice_number: string }[] }>(page, `/api/v1/finance/invoices?student_id=${studentId}&page_size=100`);
+  const invoiceId = invoices.data.find((i) => i.invoice_number === SEEDED_INVOICE_NUMBER)?.id;
+  if (!invoiceId) throw new Error(`${SEEDED_INVOICE_NUMBER} is missing: load the demo data (tests/README.md)`);
+  return { studentId, invoiceId };
+}
 
 export async function loginAs(page: Page, role: SmokeRole) {
   await page.goto('/login');
@@ -69,4 +96,10 @@ export async function expectNavHidden(page: Page, testId: string) {
 export async function expectNavVisible(page: Page, testId: string) {
   await openExploreMenu(page);
   await expect(page.getByTestId(testId)).toBeVisible();
+}
+
+/** Pick an option in the shared dropdown (components/Select.tsx). */
+export async function pickOption(page: Page, testId: string, label: string) {
+  await page.getByTestId(testId).click();
+  await page.getByRole('option', { name: label, exact: true }).click();
 }

@@ -1,19 +1,20 @@
 import { expect, test } from '@playwright/test';
 import {
+  SEEDED_STUDENT_NAME,
   SEEDED_INVOICE_NUMBER,
-  SEEDED_STUDENT_ID,
   clickKpi,
   expectNavHidden,
   expectNavVisible,
   expectNoPermission,
   loginAs,
+  seeded,
 } from './helpers';
 
 // Parent / family dashboard, scoped to the signed-in parent's own
-// children (Asha Smoke, linked via the guardian relationship). A
+// children (Aarav and Diya Sharma, linked via the guardian relationship). A
 // parent never sees school-wide figures: the dashboard shows no
 // school-wide totals, and the students list returns only the
-// linked child.
+// linked children.
 //
 // The Timetable KPI points at /academics/timetable, which the
 // guard refuses for parents (same root cause as gap 3: the route
@@ -26,13 +27,15 @@ test.describe('parent KPIs (family scope)', () => {
   });
 
   test('Attendance KPI lands on /academics/attendance?student_id=<own child>', async ({ page }) => {
-    await clickKpi(page, 'kpi-my-attendance', new RegExp(`/academics/attendance\\?student_id=${SEEDED_STUDENT_ID}$`));
+    const { studentId } = await seeded(page);
+    await clickKpi(page, 'kpi-my-attendance', new RegExp(`/academics/attendance\\?student_id=${studentId}$`));
     await expect(page.getByTestId('attendance-summary')).toBeVisible();
     await expect(page.getByTestId('attendance-summary')).toContainText('Student profile');
   });
 
   test('Fees KPI lands on /finance/invoices?student_id=<own child> with the child invoices', async ({ page }) => {
-    await clickKpi(page, 'kpi-my-fees', new RegExp(`/finance/invoices\\?student_id=${SEEDED_STUDENT_ID}$`));
+    const { studentId } = await seeded(page);
+    await clickKpi(page, 'kpi-my-fees', new RegExp(`/finance/invoices\\?student_id=${studentId}$`));
     await expect(page.getByText('Filtered: one student.')).toBeVisible();
     await expect(page.getByTestId('invoices-table')).toBeVisible();
     await expect(page.getByTestId('invoices-table')).toContainText(SEEDED_INVOICE_NUMBER);
@@ -53,8 +56,8 @@ test.describe('parent KPIs (family scope)', () => {
     await expect(page.locator('body')).not.toContainText('School-wide totals');
     await page.goto('/students');
     await expect(page.getByTestId('students-table')).toBeVisible();
-    await expect(page.getByTestId('students-table')).toContainText('Asha Smoke');
-    await expect(page.getByTestId('table-row')).toHaveCount(1);
+    await expect(page.getByTestId('students-table')).toContainText(SEEDED_STUDENT_NAME);
+    await expect(page.getByTestId('table-row')).toHaveCount(2); // both children
   });
 
   test('parent SideNav shows only family items', async ({ page }) => {

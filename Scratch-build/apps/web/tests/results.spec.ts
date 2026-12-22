@@ -1,74 +1,70 @@
-import { expect, test } from '@playwright/test';
-import { SEEDED_STUDENT_ID, loginAs } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { SEEDED_STUDENT_ADMISSION, SEEDED_STUDENT_NAME, apiGet, loginAs, pickOption } from './helpers';
 
-// Results page (port of the mobile results flow): the student
-// picker auto-selects the single visible student, the term picker
-// defaults to the active term, and report cards load with
-// student_id + term_id. Seed data comes from
-// seed-smoke-data.mjs (seedReportCards): Asha 85% in Term 1
-// (active), Ravi 60% in Term 1, Asha 70% in Term 2.
-//
-// Live backend gap, asserted as behaviour: the parent preset
-// cannot list terms (GET /terms needs institution.profile.read,
-// which the institution overlay grants to every staff role but
-// not to parent/student), so as parent the term picker stays
-// disabled behind a per-section error and no card loads. The
-// student picker still shows only the linked child.
+// Results page: the student picker starts on the first visible
+// student, the term picker on the active term (Term 2), and report
+// cards load with student_id + term_id. The demo marks are random, so
+// the expected percentage comes from the same report card.
+
+const OTHER = { name: 'Ishaan Verma', admission: 'SMK-0002' };
+const label = (name: string, admission: string) => `${name} (${admission})`;
+const AARAV = label(SEEDED_STUDENT_NAME, SEEDED_STUDENT_ADMISSION);
+
+/** The row the page must show for a student in a term. */
+async function overall(page: Page, admission: string, term: string): Promise<string> {
+  const students = await apiGet<{ data: { id: string; admission_number: string; academic_year_id: string }[] }>(page, '/api/v1/students?page_size=100');
+  const student = students.data.find((s) => s.admission_number === admission)!;
+  const terms = await apiGet<{ data: { id: string; name: string }[] }>(page, `/api/v1/institution/academic-years/${student.academic_year_id}/terms`);
+  const termId = terms.data.find((t) => t.name === term)!.id;
+  const cards = await apiGet<{ data: { overall_percentage: number }[] }>(page, `/api/v1/assessment/report-cards?student_id=${student.id}&term_id=${termId}`);
+  return `${cards.data[0].overall_percentage}%`;
+}
+
+const row = (page: Page) => page.getByTestId('results-table').getByTestId('table-row');
 
 test.describe('results page', () => {
-  test('admin sees the list with both pickers pre-filled', async ({ page }) => {
+  test('admin sees one result with both pickers pre-filled', async ({ page }) => {
     await loginAs(page, 'admin');
     await page.goto('/academics/results');
-    await expect(page.getByTestId('results-table')).toBeVisible();
-    await expect(page.getByTestId('table-row')).toHaveCount(1);
-    await expect(page.getByTestId('results-table')).toContainText('Asha Smoke');
-    await expect(page.getByTestId('results-table')).toContainText('85%');
-    await expect(page.getByTestId('student-picker').locator('option:checked')).toHaveText(
-      'Asha Smoke (SMK-0001)',
-    );
-    await expect(page.getByTestId('term-picker').locator('option:checked')).toHaveText('Term 1');
+    await expect(row(page)).toHaveCount(1);
+    await expect(page.getByTestId('student-picker')).toHaveText(/\(SMK-\d+\)$/);
+    await expect(page.getByTestId('term-picker')).toHaveText('Term 2');
   });
 
   test('changing the term picker re-filters the list', async ({ page }) => {
     await loginAs(page, 'admin');
+    const [term1, term2] = [await overall(page, SEEDED_STUDENT_ADMISSION, 'Term 1'), await overall(page, SEEDED_STUDENT_ADMISSION, 'Term 2')];
     await page.goto('/academics/results');
-    await expect(page.getByTestId('results-table')).toContainText('85%');
-    await page.getByTestId('term-picker').selectOption({ label: 'Term 2' });
-    await expect(page.getByTestId('results-table')).toContainText('70%');
-    await expect(page.getByTestId('results-table')).not.toContainText('85%');
-    await page.getByTestId('term-picker').selectOption({ label: 'Term 1' });
-    await expect(page.getByTestId('results-table')).toContainText('85%');
-    await expect(page.getByTestId('results-table')).not.toContainText('70%');
+    await pickOption(page, 'student-picker', AARAV);
+    await expect(row(page)).toContainText(term2);
+    await pickOption(page, 'term-picker', 'Term 1');
+    await expect(row(page)).toContainText(term1);
+    await pickOption(page, 'term-picker', 'Term 2');
+    await expect(row(page)).toContainText(term2);
   });
 
   test('changing the student picker re-filters the list', async ({ page }) => {
     await loginAs(page, 'admin');
+    const [first, other] = [await overall(page, SEEDED_STUDENT_ADMISSION, 'Term 2'), await overall(page, OTHER.admission, 'Term 2')];
     await page.goto('/academics/results');
-    await expect(page.getByTestId('results-table')).toContainText('85%');
-    await page.getByTestId('student-picker').selectOption({ label: 'Ravi Smoke (SMK-0002)' });
-    await expect(page.getByTestId('results-table')).toContainText('Ravi Smoke');
-    await expect(page.getByTestId('results-table')).toContainText('60%');
-    await expect(page.getByTestId('results-table')).not.toContainText('85%');
-    await page.getByTestId('student-picker').selectOption({ label: 'Asha Smoke (SMK-0001)' });
-    await expect(page.getByTestId('results-table')).toContainText('85%');
+    await pickOption(page, 'student-picker', label(OTHER.name, OTHER.admission));
+    await expect(row(page)).toContainText(OTHER.name);
+    await expect(row(page)).toContainText(other);
+    await pickOption(page, 'student-picker', AARAV);
+    await expect(row(page)).toContainText(SEEDED_STUDENT_NAME);
+    await expect(row(page)).toContainText(first);
   });
 
-  test('parent sees only the linked child in the student picker', async ({ page }) => {
+  test('parent sees only their own children, with results', async ({ page }) => {
     await loginAs(page, 'parent');
+    const expected = await overall(page, SEEDED_STUDENT_ADMISSION, 'Term 2');
     await page.goto('/academics/results');
     const picker = page.getByTestId('student-picker');
-    await expect(picker).toBeVisible();
-    await expect(picker.locator('option')).toHaveCount(1);
-    await expect(picker).toHaveValue(SEEDED_STUDENT_ID);
-    await expect(picker.locator('option:checked')).toHaveText('Asha Smoke (SMK-0001)');
-    // Terms are not listable for the parent role (see header):
-    // the term picker stays disabled and the page says so,
-    // instead of failing the whole page or inventing a term.
-    await expect(page.getByTestId('term-picker')).toBeDisabled();
-    await expect(page.getByTestId('terms-error')).toBeVisible();
-    await expect(page.getByTestId('terms-error')).toContainText(
-      'Permission institution.profile.read is required.',
-    );
-    await expect(page.getByTestId('results-table')).toHaveCount(0);
+    await picker.click();
+    await expect(page.getByRole('option')).toHaveCount(2);
+    await page.keyboard.press('Escape');
+    await pickOption(page, 'student-picker', AARAV);
+    await expect(page.getByTestId('terms-error')).toHaveCount(0);
+    await expect(row(page)).toContainText(expected);
   });
 });

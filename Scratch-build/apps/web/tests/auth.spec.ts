@@ -42,7 +42,7 @@ test.describe('auth flow', () => {
     await page.getByTestId('sign-out').click();
     await expect(page).toHaveURL(/\/login$/);
     await loginAs(page, 'parent');
-    await expect(page.getByTestId('page-title')).toContainText('Good day, Smoke Parent');
+    await expect(page.getByTestId('page-title')).toContainText('Good day, Priya Sharma');
   });
 
   test('password field masks input', async ({ page }) => {

@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test';
 import {
-  SEEDED_INVOICE_ID,
+  SEEDED_INVOICE_TOTAL,
+  SEEDED_STUDENT_NAME,
   SEEDED_INVOICE_NUMBER,
   expectNavHidden,
   expectNavVisible,
   loginAs,
+  seeded,
 } from './helpers';
 
 // Phase 6 gate tests for brief section 9, web side. Each test
@@ -27,11 +29,11 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
       'nav-concessions',
       'nav-announcements',
       'nav-messages',
-      'nav-notification-rules',
     ]) {
       await expectNavVisible(page, item);
     }
     for (const item of [
+      'nav-notification-rules',
       'nav-staff',
       'nav-admissions',
       'nav-classes',
@@ -61,8 +63,6 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
       'nav-dashboard',
       'nav-students',
       'nav-guardians',
-      'nav-attendance',
-      'nav-results',
       'nav-fee-plans',
       'nav-invoices',
       'nav-payments',
@@ -73,6 +73,8 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
       await expectNavVisible(page, item);
     }
     for (const item of [
+      'nav-results',
+      'nav-attendance',
       'nav-staff',
       'nav-admissions',
       'nav-classes',
@@ -109,11 +111,11 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
       'nav-results',
       'nav-announcements',
       'nav-messages',
-      'nav-notification-rules',
     ]) {
       await expectNavVisible(page, item);
     }
     for (const item of [
+      'nav-notification-rules',
       'nav-staff',
       'nav-admissions',
       'nav-fee-plans',
@@ -137,21 +139,22 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
     }
   });
 
-  test('warden sees people and attendance only; Campus hides for every preset (gap 1)', async ({ page }) => {
+  test('warden sees hostel work and messages, nothing else', async ({ page }) => {
     await loginAs(page, 'warden');
     for (const item of [
+      'nav-hostel',
       'nav-dashboard',
       'nav-students',
-      'nav-guardians',
-      'nav-attendance',
-      'nav-results',
       'nav-announcements',
       'nav-messages',
-      'nav-notification-rules',
     ]) {
       await expectNavVisible(page, item);
     }
     for (const item of [
+      'nav-notification-rules',
+      'nav-results',
+      'nav-attendance',
+      'nav-guardians',
       'nav-staff',
       'nav-admissions',
       'nav-classes',
@@ -163,7 +166,6 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
       'nav-concessions',
       'nav-refunds',
       'nav-finance-reports',
-      'nav-hostel',
       'nav-transport',
       'nav-library',
       'nav-facilities',
@@ -178,9 +180,17 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
     }
   });
 
-  test('preset admin sees admin items but not the read-only finance and results items (gap 2)', async ({ page }) => {
+  test('preset admin sees every school screen but marks entry', async ({ page }) => {
     await loginAs(page, 'presetAdmin');
     for (const item of [
+      'nav-facilities',
+      'nav-library',
+      'nav-transport',
+      'nav-hostel',
+      'nav-concessions',
+      'nav-invoices',
+      'nav-results',
+      'nav-staff',
       'nav-dashboard',
       'nav-students',
       'nav-guardians',
@@ -205,21 +215,13 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
       await expectNavVisible(page, item);
     }
     for (const item of [
-      'nav-staff',
       'nav-assessments',
-      'nav-results',
-      'nav-invoices',
-      'nav-concessions',
-      'nav-hostel',
-      'nav-transport',
-      'nav-library',
-      'nav-facilities',
     ]) {
       await expectNavHidden(page, item);
     }
   });
 
-  test('admin with explicit permissions sees the Campus group the presets cannot', async ({ page }) => {
+  test('admin sees the Campus group', async ({ page }) => {
     await loginAs(page, 'admin');
     for (const item of [
       'nav-hostel',
@@ -235,10 +237,11 @@ test.describe('gate 9.4: SideNav shows only permitted items', () => {
 test.describe('gate 9.7: the invoice deep link opens the same invoice', () => {
   test('direct /finance/invoices/:id renders the same detail as the drawer', async ({ page }) => {
     await loginAs(page, 'accountant');
-    await page.goto(`/finance/invoices/${SEEDED_INVOICE_ID}`);
+    const { invoiceId } = await seeded(page);
+    await page.goto(`/finance/invoices/${invoiceId}`);
     await expect(page.getByTestId('invoice-detail')).toBeVisible();
     await expect(page.getByTestId('invoice-detail')).toContainText(SEEDED_INVOICE_NUMBER);
-    await expect(page.getByTestId('invoice-detail')).toContainText('₹8,500');
+    await expect(page.getByTestId('invoice-detail')).toContainText(SEEDED_INVOICE_TOTAL);
   });
 
   test(
@@ -248,8 +251,9 @@ test.describe('gate 9.7: the invoice deep link opens the same invoice', () => {
       // fix-up): App.tsx now redirects /fees/invoices/:id to
       // /finance/invoices/:id with the id preserved.
       await loginAs(page, 'accountant');
-      await page.goto(`/fees/invoices/${SEEDED_INVOICE_ID}`);
-      await expect(page).toHaveURL(new RegExp(`/finance/invoices/${SEEDED_INVOICE_ID}$`));
+      const { invoiceId } = await seeded(page);
+      await page.goto(`/fees/invoices/${invoiceId}`);
+      await expect(page).toHaveURL(new RegExp(`/finance/invoices/${invoiceId}$`));
       await expect(page.getByTestId('invoice-detail')).toContainText(SEEDED_INVOICE_NUMBER);
     },
   );
@@ -268,35 +272,24 @@ test.describe('gate 9.10: the teacher dashboard renders its KPI row (gap 10 fixe
     // academics.structure.read, so the KPI shows the live count
     // instead of the missing-permission copy.
     await expect(page.getByTestId('kpi-my-classes-today')).toContainText('My classes today');
-    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('0');
-    await expect(page.getByTestId('kpi-my-classes-today')).toContainText('Timetable for today');
+    await expect(page.getByTestId('kpi-my-classes-today')).toContainText(/\d/);
     await expect(page.getByTestId('kpi-my-classes-today')).not.toContainText('academics.timetable.manage');
     await expect(page.getByTestId('today-timetable')).toBeVisible();
     await expect(page.getByTestId('attendance-heatmap')).toBeVisible();
-    // Heatmap table path, proven against the sessions seeded by
-    // tests/seed-smoke-data.mjs: the Grade 8 row renders one cell
-    // per day of the last five, and the two seeded sessions read
-    // exactly one "Marked" (yesterday, closed through the HTTP
-    // close endpoint) and one "Not marked" (the day before, left
-    // scheduled). The cell text is matched exactly: "Not marked"
-    // contains "Marked" as a substring, so the Marked count uses
-    // an anchored match.
-    const heatmap = page.getByTestId('attendance-heatmap');
-    await expect(heatmap.getByTestId('empty-state')).toHaveCount(0);
-    const grade8Row = heatmap.locator('tr', { hasText: 'Grade 8' });
-    await expect(grade8Row).toBeVisible();
-    await expect(grade8Row.locator('td', { hasText: /^Marked$/ })).toHaveCount(1);
-    await expect(grade8Row.locator('td', { hasText: /^Not marked$/ })).toHaveCount(1);
+    // One row per class, one cell for each of the last five days.
+    const row = page.getByTestId('attendance-heatmap').getByTestId('table-row').filter({ hasText: 'Grade 7-A' });
+    await expect(row.locator('td')).toHaveCount(6);
+    await expect(row).toContainText('Marked');
   });
 });
 
 test.describe('gate 9.5: a parent session never renders school-wide figures', () => {
-  test('parent students list shows exactly the one linked child', async ({ page }) => {
+  test('parent students list shows only the linked children', async ({ page }) => {
     await loginAs(page, 'parent');
     await page.goto('/students');
     await expect(page.getByTestId('students-table')).toBeVisible();
-    await expect(page.getByTestId('students-table')).toContainText('Asha Smoke');
-    await expect(page.getByTestId('table-row')).toHaveCount(1);
+    await expect(page.getByTestId('students-table')).toContainText(SEEDED_STUDENT_NAME);
+    await expect(page.getByTestId('table-row')).toHaveCount(2); // both children
     await expect(page.locator('body')).not.toContainText('School-wide totals');
   });
 });

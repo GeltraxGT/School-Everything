@@ -6,41 +6,24 @@ in through the UI per role. No mocks, no cookie injection.
 ## Run
 
 ```sh
-# 1. Backend on :8080, against scratch_web (U6 left the role
-#    `web_smoke` and database `scratch_web` on local PostgreSQL).
+# 1. Backend, database and dashboard, with the demo data.
 cd Scratch-build
-DATABASE_URL='postgres://web_smoke:<password>@127.0.0.1:5432/scratch_web?sslmode=disable' \
-  ADDR=:8080 go run ./cmd/server
+make dev
+make mock   # adds the larger demo set; safe to run again
 
-# 2. Seed the drill-down data (idempotent; exits 0 if present).
-node apps/web/tests/seed-smoke-data.mjs
-
-# 3. Run the suite (starts the Vite dev server on :5173 itself).
+# 2. Run the suite (uses the dashboard already on :5173).
 cd apps/web
 npx playwright test
 ```
 
+The backend allows about 10 logins a minute from one address, and
+every test logs in. Run one Playwright process at a time, or logins
+start to fail.
+
 ## Test accounts
 
-Local test-only users in `scratch_web`, seeded by U6, all with
-password `smoke-test-only` (reset 2026-12-07; the original U6
-passwords were not recorded anywhere). `admin@smoke.test` carries
-explicit permissions for every domain; the other five are plain
-preset roles (`institution_administrator`, `accountant`, `teacher`,
-`hostel_warden`, `parent`). Test-only credentials for a local
-test database only; never reuse them anywhere else.
-
-If the database is re-provisioned and the logins fail, regenerate
-the Argon2id hash with the repo's own function and update the six
-rows (run from `Scratch-build`, then delete the temp command):
-
-```sh
-mkdir -p cmd/hashpw-tmp
-# main.go: call identity.HashPassword("smoke-test-only") and print it
-go run ./cmd/hashpw-tmp
-rm -rf cmd/hashpw-tmp
-psql -d scratch_web -c "update users set password_hash = '<hash>' where email like '%@smoke.test';"
-```
+Local test-only users from `cmd/seed`; the password is
+`SMOKE_PASSWORD` in `helpers.ts`. Never reuse them anywhere else.
 
 ## Browser
 
@@ -57,33 +40,10 @@ install chromium` succeeds.
 
 ## Seeded data
 
-Academic year 2026-27, Grade 8, student Asha Smoke (`SMK-0001`,
-`023008a1-be3c-fa25-bb84-6b49d4a101f3`), guardian Smoke Parent
-linked to `parent@smoke.test`, invoices `INV-000001` (issued, due
-2027-01-15, `fb141a50-2191-47d7-b427-3ab2597ad5d2`) and `INV-000002`
-(due 2026-06-15; stored status flips to `overdue` when the
-`/finance/overdue` endpoint runs, which the accountant dashboard
-calls on load — see the overdue test's comment).
-
-## Gaps these tests assert as live behaviour
-
-- **Gap 1** (README): no preset grants `hostel.*`, so every
-  warden KPI lands on `/campus/hostel` and the guard refuses it.
-- **Gap 2**: the preset admin lacks `finance.invoice.read`, so
-  its Fee-collected KPI lands on the no-permission guard.
-- **Gap 3**: teachers (and parents) cannot read the timetable
-  (`academics.timetable.manage`), so those KPI destinations show
-  the no-permission guard.
-- **Gap 10 (fixed 2026-12-08, fix-up U5)**: the teacher dashboard
-  used to call the academic analytics dashboard, which 403s for
-  teachers (no `analytics.dashboard.read`), so the whole dashboard
-  was an error state and its KPI tiles never rendered. It now
-  builds its KPI row from teacher-readable endpoints only
-  (attendance sessions, `marks_open` assessments, inbox) with
-  today's timetable and a heatmap below; the error state is
-  load-failure-only. Remaining, backend-owned: **gap 3** still
-  blocks the timetable list for teachers, so My classes today
-  renders a dash naming the missing permission and the timetable
-  section shows the permission error. The heatmap table path
-  (Marked / Not marked cells) is still unproven against real
-  session data — the seeded database holds zero sessions.
+From `cmd/seed/fixtures.go` and `cmd/seed/mock.sql`. The tests rely
+on student Aarav Sharma (`SMK-0001`, child of `parent@smoke.test`,
+with a sister, Diya) and his invoices `INV-000001` (paid) to
+`INV-000003` (overdue). Ids and marks change with every seed, so
+tests read them through `seeded(page)` and `apiGet` in `helpers.ts`.
+`seed-smoke-data.mjs` belongs to the older, smaller data set and is
+no longer needed.

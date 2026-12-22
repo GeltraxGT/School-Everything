@@ -1,7 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
   SEEDED_INVOICE_NUMBER,
-  SEEDED_OVERDUE_INVOICE_NUMBER,
   clickKpi,
   expectNavHidden,
   expectNavVisible,
@@ -25,7 +24,7 @@ test.describe('accountant KPIs', () => {
   test('Collected KPI lands on /finance/payments', async ({ page }) => {
     await clickKpi(page, 'kpi-collected', /\/finance\/payments$/);
     await expect(page.getByTestId('page-title')).toHaveText('Payments');
-    await expect(page.getByTestId('empty-state')).toBeVisible();
+    await expect(page.getByTestId('payments-table')).toBeVisible();
   });
 
   test('Outstanding KPI lands on /finance/invoices with rows', async ({ page }) => {
@@ -40,22 +39,21 @@ test.describe('accountant KPIs', () => {
     // as a side effect (a GET that mutates; see service_payments.go
     // ListOverdue), and the invoices list filters on stored status
     // only. On a fresh database the filtered list is empty until
-    // that query runs, so wait for the KPI to count 1 overdue
-    // invoice before clicking, then the filtered list holds exactly
-    // the overdue invoice and not the issued one.
-    await expect(page.getByTestId('kpi-overdue-accounts')).toContainText('1 overdue invoices');
+    // that query runs, so wait for the KPI's count before
+    // clicking, then the filtered list holds overdue invoices only.
+    await expect(page.getByTestId('kpi-overdue-accounts')).toContainText(/\d+ invoices?/);
     await clickKpi(page, 'kpi-overdue-accounts', /\/finance\/invoices\?status=overdue$/);
     await expect(page.getByText('Filtered: status = overdue.')).toBeVisible();
     await expect(page.getByTestId('invoices-table')).toBeVisible();
-    await expect(page.getByTestId('invoices-table')).toContainText(SEEDED_OVERDUE_INVOICE_NUMBER);
+    await expect(page.getByTestId('table-row').first()).toBeVisible();
+    await expect(page.getByTestId('table-row').filter({ hasNotText: /overdue/i })).toHaveCount(0);
     await expect(page.getByTestId('invoices-table')).not.toContainText(SEEDED_INVOICE_NUMBER);
-    await expect(page.getByTestId('table-row')).toHaveCount(1);
   });
 
   test('Pending refunds KPI lands on /finance/refunds?status=requested with the filter applied', async ({ page }) => {
     await clickKpi(page, 'kpi-pending-refunds', /\/finance\/refunds\?status=requested$/);
-    await expect(page.getByTestId('status-filter')).toHaveValue('requested');
-    await expect(page.getByTestId('empty-state')).toBeVisible();
+    await expect(page.getByTestId('chip-rail-requested')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('refunds-table')).toBeVisible();
   });
 
   test('accountant SideNav hides Campus (gap 1) and shows Finance', async ({ page }) => {

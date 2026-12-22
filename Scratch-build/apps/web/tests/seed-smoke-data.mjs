@@ -66,6 +66,13 @@ const student = await call('/api/v1/students', {
     academic_year_id: year.json.id,
   },
 });
+// There is no list-users endpoint, so the parent's id comes from
+// logging in as parent@smoke.test: the login response carries user.id.
+const parentLogin = await req('/api/v1/identity/auth/login', {
+  method: 'POST',
+  body: { identifier: 'parent@smoke.test', password: PASSWORD, device_label: 'seed-smoke-data' },
+});
+const parentUserId = parentLogin.json.user.id;
 const guardian = await call('/api/v1/guardians', {
   method: 'POST',
   body: {
@@ -73,10 +80,10 @@ const guardian = await call('/api/v1/guardians', {
     last_name: 'Parent',
     email: 'parent@smoke.test',
     phone: '9876500001',
-    // U6-seeded parent@smoke.test id in scratch_web. There is no
-    // list-users endpoint, so if the database is re-seeded and the
-    // parent gets a new id, update this value to match.
-    user_id: '15d49bc6-b499-4f64-ac5c-a2fb320e9675',
+    // parent@smoke.test's user id, looked up at run time (see
+    // parentUserId below), so a re-seeded database cannot leave a
+    // stale id here.
+    user_id: parentUserId,
   },
 });
 await call(`/api/v1/guardians/${guardian.json.id}/relationships`, {

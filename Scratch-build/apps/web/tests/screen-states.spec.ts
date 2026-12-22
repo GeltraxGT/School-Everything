@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { loginAs, SEEDED_INVOICE_ID, SEEDED_INVOICE_NUMBER, SEEDED_STUDENT_ID, SMOKE_PASSWORD } from './helpers';
+import { loginAs, seeded, SEEDED_INVOICE_NUMBER, SMOKE_PASSWORD, pickOption } from './helpers';
 
 // Screen-states proof (Phase 6 gate item 10 (c), web half).
 // Proves loading (skeleton, never a spinner), empty, error (plain
@@ -153,7 +153,7 @@ interface ListScreen {
 // explicit permissions for every domain, so all of these render.
 const LIST_SCREENS: ListScreen[] = [
   { slug: 'students', path: '/students', endpoint: '/api/v1/students', table: 'students-table', emptyTitle: 'No students yet' },
-  { slug: 'staff', path: '/people/staff', endpoint: '/api/v1/hr/staff', table: 'staff-table', emptyTitle: 'No staff records', liveError: 'Request failed with status 404.' },
+  { slug: 'staff', path: '/people/staff', endpoint: '/api/v1/identity/users', table: 'staff-table', emptyTitle: 'No staff here' },
   { slug: 'guardians', path: '/people/guardians', endpoint: '/api/v1/guardians', table: 'guardians-table', emptyTitle: 'No guardians' },
   { slug: 'admissions', path: '/people/admissions', endpoint: '/api/v1/admissions/applications', table: 'admissions-table', emptyTitle: 'No applications' },
   { slug: 'enquiries', path: '/people/admissions/enquiries', endpoint: '/api/v1/admissions/enquiries', table: 'enquiries-table', emptyTitle: 'No enquiries' },
@@ -166,7 +166,7 @@ const LIST_SCREENS: ListScreen[] = [
   { slug: 'concessions', path: '/finance/concessions', endpoint: '/api/v1/finance/concessions', table: 'concessions-table', emptyTitle: 'No concessions' },
   { slug: 'waivers', path: '/finance/waivers', endpoint: '/api/v1/finance/waivers', table: 'waivers-table', emptyTitle: 'No waivers' },
   { slug: 'refunds', path: '/finance/refunds', endpoint: '/api/v1/finance/refunds', table: 'refunds-table', emptyTitle: 'No refunds' },
-  { slug: 'hostel-buildings', path: '/campus/hostel/buildings', endpoint: '/api/v1/hostel/buildings', table: 'hostel-buildings-table', emptyTitle: 'No hostel buildings' },
+  { slug: 'hostel-buildings', path: '/campus/hostel/buildings', endpoint: '/api/v1/hostel/summary', table: 'hostel-cards', emptyTitle: 'No hostels yet' },
   { slug: 'transport', path: '/campus/transport', endpoint: '/api/v1/transport/routes', table: 'transport-table', emptyTitle: 'No transport routes' },
   { slug: 'library', path: '/campus/library', endpoint: '/api/v1/library/catalogue', table: 'library-table', emptyTitle: 'No catalogue items' },
   { slug: 'library-loans', path: '/campus/library/loans', endpoint: '/api/v1/library/loans', table: 'library-loans-table', emptyTitle: 'No loans' },
@@ -263,11 +263,13 @@ test.describe('list screens: empty state', () => {
             // list renders for.
             await page.goto(s.path);
             await expect(page.getByTestId('results-table')).toBeVisible();
-            await page.getByTestId('term-picker').selectOption({ label: 'Term 3' });
+            await pickOption(page, 'term-picker', 'Term 3');
             await expect(page.getByTestId('empty-state')).toBeVisible();
             await expect(page.getByTestId('empty-state')).toContainText(s.emptyTitle);
             return;
           }
+          // The hostel cards have no search box: answer with none.
+          if (s.slug === 'hostel-buildings') await page.route(`**${s.endpoint}*`, (route) => route.fulfill({ json: { data: [] } }));
           await page.goto(`${s.path}?q=zzz-no-such-record`);
           await expect(page.getByTestId('empty-state')).toBeVisible();
           await expect(page.getByTestId('empty-state')).toContainText(s.emptyTitle);
@@ -346,15 +348,13 @@ test.describe('list screens: offline (backend unreachable)', () => {
 });
 
 test.describe('timetable (hand-rolled list)', () => {
-  test('loading skeleton, live empty, error + retry, offline', async ({ page }) => {
+  test('loading skeleton, the week, error + retry, offline', async ({ page }) => {
     await loginAs(page, 'admin');
     await test.step('loading', async () => {
       await delayEndpoint(page, '**/api/v1/timetable*');
       await page.goto('/academics/timetable');
       await expect(page.getByTestId('loading-skeleton')).toBeVisible();
-      // No slots are seeded, so the live state is the empty state.
-      await expect(page.getByTestId('empty-state')).toBeVisible();
-      await expect(page.getByTestId('empty-state')).toContainText('No timetable slots');
+      await expect(page.getByTestId('timetable-grid')).toBeVisible();
       await page.unroute('**/api/v1/timetable*');
     });
     await test.step('error', async () => {
@@ -366,7 +366,7 @@ test.describe('timetable (hand-rolled list)', () => {
       await expect(page.getByTestId('error-retry')).toBeVisible();
       failing.stop();
       await page.getByTestId('error-retry').click();
-      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await expect(page.getByTestId('timetable-grid')).toBeVisible();
       await page.unroute('**/api/v1/timetable*');
     });
     await test.step('offline', async () => {
@@ -376,7 +376,7 @@ test.describe('timetable (hand-rolled list)', () => {
       await expect(page.getByTestId('error-state')).toContainText('Could not reach the server');
       await page.unroute('**/api/v1/timetable*');
       await page.getByTestId('error-retry').click();
-      await expect(page.getByTestId('empty-state')).toBeVisible();
+      await expect(page.getByTestId('timetable-grid')).toBeVisible();
     });
   });
 });
@@ -422,13 +422,14 @@ test.describe('invoices list (hand-rolled list + drawer)', () => {
 test.describe('invoice detail', () => {
   test('loading skeleton, error on a missing invoice, error + retry, offline', async ({ page }) => {
     await loginAs(page, 'admin');
+    const { invoiceId } = await seeded(page);
     await test.step('loading', async () => {
-      await delayEndpoint(page, `**/api/v1/finance/invoices/${SEEDED_INVOICE_ID}*`);
-      await page.goto(`/finance/invoices/${SEEDED_INVOICE_ID}`);
+      await delayEndpoint(page, `**/api/v1/finance/invoices/${invoiceId}*`);
+      await page.goto(`/finance/invoices/${invoiceId}`);
       await expect(page.getByTestId('loading-skeleton')).toBeVisible();
       await expect(page.getByTestId('invoice-detail')).toBeVisible();
       await expect(page.getByTestId('invoice-detail')).toContainText(SEEDED_INVOICE_NUMBER);
-      await page.unroute(`**/api/v1/finance/invoices/${SEEDED_INVOICE_ID}*`);
+      await page.unroute(`**/api/v1/finance/invoices/${invoiceId}*`);
     });
     await test.step('missing invoice is the error state, not empty', async () => {
       // The DetailQuery empty branch (200 with null data) is
@@ -440,22 +441,22 @@ test.describe('invoice detail', () => {
       await expect(page.getByTestId('empty-state')).toHaveCount(0);
     });
     await test.step('error', async () => {
-      const failing = await failEndpoint(page, `**/api/v1/finance/invoices/${SEEDED_INVOICE_ID}*`, 'corr-invoice-detail-0001');
-      await page.goto(`/finance/invoices/${SEEDED_INVOICE_ID}`);
+      const failing = await failEndpoint(page, `**/api/v1/finance/invoices/${invoiceId}*`, 'corr-invoice-detail-0001');
+      await page.goto(`/finance/invoices/${invoiceId}`);
       await expect(page.getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('error-state')).toContainText('Simulated failure.');
       await expect(page.getByTestId('error-state')).toContainText('Reference: corr-invoice-detail-0001');
       failing.stop();
       await page.getByTestId('error-retry').click();
       await expect(page.getByTestId('invoice-detail')).toBeVisible();
-      await page.unroute(`**/api/v1/finance/invoices/${SEEDED_INVOICE_ID}*`);
+      await page.unroute(`**/api/v1/finance/invoices/${invoiceId}*`);
     });
     await test.step('offline', async () => {
-      await abortEndpoint(page, `**/api/v1/finance/invoices/${SEEDED_INVOICE_ID}*`);
-      await page.goto(`/finance/invoices/${SEEDED_INVOICE_ID}`);
+      await abortEndpoint(page, `**/api/v1/finance/invoices/${invoiceId}*`);
+      await page.goto(`/finance/invoices/${invoiceId}`);
       await expect(page.getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('error-state')).toContainText('Could not reach the server');
-      await page.unroute(`**/api/v1/finance/invoices/${SEEDED_INVOICE_ID}*`);
+      await page.unroute(`**/api/v1/finance/invoices/${invoiceId}*`);
       await page.getByTestId('error-retry').click();
       await expect(page.getByTestId('invoice-detail')).toBeVisible();
     });
@@ -465,12 +466,13 @@ test.describe('invoice detail', () => {
 test.describe('student detail (profile + three sub-sections)', () => {
   test('loading skeleton, error on a missing student, offline', async ({ page }) => {
     await loginAs(page, 'admin');
+    const { studentId } = await seeded(page);
     await test.step('loading', async () => {
-      await delayEndpoint(page, `**/api/v1/students/${SEEDED_STUDENT_ID}*`);
-      await page.goto(`/students/${SEEDED_STUDENT_ID}`);
+      await delayEndpoint(page, `**/api/v1/students/${studentId}*`);
+      await page.goto(`/students/${studentId}`);
       await expect(page.getByTestId('loading-skeleton')).toBeVisible();
       await expect(page.getByTestId('student-profile')).toBeVisible();
-      await page.unroute(`**/api/v1/students/${SEEDED_STUDENT_ID}*`);
+      await page.unroute(`**/api/v1/students/${studentId}*`);
     });
     await test.step('missing student is the error state, not empty', async () => {
       await page.goto(`/students/${NO_SUCH_ID}`);
@@ -479,11 +481,11 @@ test.describe('student detail (profile + three sub-sections)', () => {
       await expect(page.getByTestId('empty-state')).toHaveCount(0);
     });
     await test.step('offline', async () => {
-      await abortEndpoint(page, `**/api/v1/students/${SEEDED_STUDENT_ID}*`);
-      await page.goto(`/students/${SEEDED_STUDENT_ID}`);
+      await abortEndpoint(page, `**/api/v1/students/${studentId}*`);
+      await page.goto(`/students/${studentId}`);
       await expect(page.getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('error-state')).toContainText('Could not reach the server');
-      await page.unroute(`**/api/v1/students/${SEEDED_STUDENT_ID}*`);
+      await page.unroute(`**/api/v1/students/${studentId}*`);
       await page.getByTestId('error-retry').click();
       await expect(page.getByTestId('student-profile')).toBeVisible();
     });
@@ -491,11 +493,12 @@ test.describe('student detail (profile + three sub-sections)', () => {
 
   test('sub-sections: loading, error + retry, empty (fixed this unit)', async ({ page }) => {
     await loginAs(page, 'admin');
+    const { studentId } = await seeded(page);
     await test.step('sub-section loading skeletons', async () => {
-      await delayEndpoint(page, `**/api/v1/students/${SEEDED_STUDENT_ID}/guardians*`);
+      await delayEndpoint(page, `**/api/v1/students/${studentId}/guardians*`);
       await delayEndpoint(page, '**/api/v1/attendance/summary*');
       await delayEndpoint(page, '**/api/v1/finance/invoices*');
-      await page.goto(`/students/${SEEDED_STUDENT_ID}`);
+      await page.goto(`/students/${studentId}`);
       await expect(page.getByTestId('student-profile')).toBeVisible();
       await expect(page.getByTestId('skeleton')).toHaveCount(3);
       // The guardians endpoint returns relationship rows with no
@@ -504,15 +507,15 @@ test.describe('student detail (profile + three sub-sections)', () => {
       await expect(page.getByTestId('student-guardians').locator('li')).toHaveCount(1);
       await expect(page.getByTestId('student-invoices')).toContainText(SEEDED_INVOICE_NUMBER);
       await expect(page.getByTestId('student-attendance')).toContainText('present');
-      await page.unroute(`**/api/v1/students/${SEEDED_STUDENT_ID}/guardians*`);
+      await page.unroute(`**/api/v1/students/${studentId}/guardians*`);
       await page.unroute('**/api/v1/attendance/summary*');
       await page.unroute('**/api/v1/finance/invoices*');
     });
     await test.step('sub-section errors with retry and correlation IDs', async () => {
-      const g = await failEndpoint(page, `**/api/v1/students/${SEEDED_STUDENT_ID}/guardians*`, 'corr-guardians-0001');
+      const g = await failEndpoint(page, `**/api/v1/students/${studentId}/guardians*`, 'corr-guardians-0001');
       const a = await failEndpoint(page, '**/api/v1/attendance/summary*', 'corr-attendance-0001');
       const i = await failEndpoint(page, '**/api/v1/finance/invoices*', 'corr-student-invoices-0001');
-      await page.goto(`/students/${SEEDED_STUDENT_ID}`);
+      await page.goto(`/students/${studentId}`);
       await expect(page.getByTestId('student-profile')).toBeVisible();
       await expect(page.getByTestId('error-state')).toHaveCount(3);
       await expect(page.getByTestId('error-state').first()).toContainText('Reference: corr-attendance-0001');
@@ -527,7 +530,7 @@ test.describe('student detail (profile + three sub-sections)', () => {
       await expect(page.getByTestId('error-state')).toHaveCount(0);
       await expect(page.getByTestId('student-guardians').locator('li')).toHaveCount(1);
       await expect(page.getByText(SEEDED_INVOICE_NUMBER)).toBeVisible();
-      await page.unroute(`**/api/v1/students/${SEEDED_STUDENT_ID}/guardians*`);
+      await page.unroute(`**/api/v1/students/${studentId}/guardians*`);
       await page.unroute('**/api/v1/attendance/summary*');
       await page.unroute('**/api/v1/finance/invoices*');
     });
@@ -536,16 +539,16 @@ test.describe('student detail (profile + three sub-sections)', () => {
       // empty text is reached by having the list endpoints return
       // [] — a response list endpoints genuinely return in
       // production for a student with none linked.
-      await page.route(`**/api/v1/students/${SEEDED_STUDENT_ID}/guardians*`, (route) =>
+      await page.route(`**/api/v1/students/${studentId}/guardians*`, (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], pagination: { total_items: 0 } }) }),
       );
       await page.route('**/api/v1/finance/invoices*', (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], pagination: { total_items: 0 } }) }),
       );
-      await page.goto(`/students/${SEEDED_STUDENT_ID}`);
+      await page.goto(`/students/${studentId}`);
       await expect(page.getByText('No guardians linked.')).toBeVisible();
       await expect(page.getByText('No invoices for this student.')).toBeVisible();
-      await page.unroute(`**/api/v1/students/${SEEDED_STUDENT_ID}/guardians*`);
+      await page.unroute(`**/api/v1/students/${studentId}/guardians*`);
       await page.unroute('**/api/v1/finance/invoices*');
     });
   });
@@ -554,9 +557,10 @@ test.describe('student detail (profile + three sub-sections)', () => {
 test.describe('attendance summary strip (fixed this unit)', () => {
   test('loading skeleton, error + retry, offline', async ({ page }) => {
     await loginAs(page, 'admin');
+    const { studentId } = await seeded(page);
     await test.step('loading', async () => {
       await delayEndpoint(page, '**/api/v1/attendance/summary*');
-      await page.goto(`/academics/attendance?student_id=${SEEDED_STUDENT_ID}`);
+      await page.goto(`/academics/attendance?student_id=${studentId}`);
       await expect(page.getByTestId('attendance-summary')).toBeVisible();
       await expect(page.getByTestId('attendance-summary').getByTestId('skeleton')).toBeVisible();
       await expect(page.getByTestId('attendance-summary')).toContainText('present');
@@ -564,7 +568,7 @@ test.describe('attendance summary strip (fixed this unit)', () => {
     });
     await test.step('error', async () => {
       const failing = await failEndpoint(page, '**/api/v1/attendance/summary*', 'corr-summary-0001');
-      await page.goto(`/academics/attendance?student_id=${SEEDED_STUDENT_ID}`);
+      await page.goto(`/academics/attendance?student_id=${studentId}`);
       await expect(page.getByTestId('attendance-summary').getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('attendance-summary').getByTestId('error-state')).toContainText('Reference: corr-summary-0001');
       failing.stop();
@@ -574,7 +578,7 @@ test.describe('attendance summary strip (fixed this unit)', () => {
     });
     await test.step('offline', async () => {
       await abortEndpoint(page, '**/api/v1/attendance/summary*');
-      await page.goto(`/academics/attendance?student_id=${SEEDED_STUDENT_ID}`);
+      await page.goto(`/academics/attendance?student_id=${studentId}`);
       await expect(page.getByTestId('attendance-summary').getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('attendance-summary').getByTestId('error-state')).toContainText('Could not reach the server');
       await page.unroute('**/api/v1/attendance/summary*');
@@ -585,7 +589,7 @@ test.describe('attendance summary strip (fixed this unit)', () => {
 });
 
 test.describe('finance reports (reconciliation + saved reports)', () => {
-  test('loading, live empty reports, error + retry, offline', async ({ page }) => {
+  test('loading, saved reports, error + retry, offline', async ({ page }) => {
     await loginAs(page, 'admin');
     await test.step('loading', async () => {
       await delayEndpoint(page, '**/api/v1/finance/reconciliation*');
@@ -594,9 +598,9 @@ test.describe('finance reports (reconciliation + saved reports)', () => {
       await expect(page.getByTestId('reconciliation')).toContainText('Collected');
       await page.unroute('**/api/v1/finance/reconciliation*');
     });
-    await test.step('saved reports empty is the live state', async () => {
+    await test.step('saved reports', async () => {
       await page.goto('/finance/reports');
-      await expect(page.getByText('No saved reports yet.')).toBeVisible();
+      await expect(page.getByTestId('report-card').first()).toBeVisible();
     });
     await test.step('reports error (fixed this unit)', async () => {
       const failing = await failEndpoint(page, '**/api/v1/analytics/reports*', 'corr-reports-0001');
@@ -606,7 +610,7 @@ test.describe('finance reports (reconciliation + saved reports)', () => {
       await expect(page.getByTestId('error-state')).toContainText('Reference: corr-reports-0001');
       failing.stop();
       await page.getByTestId('error-retry').click();
-      await expect(page.getByText('No saved reports yet.')).toBeVisible();
+      await expect(page.getByTestId('report-card').first()).toBeVisible();
       await page.unroute('**/api/v1/analytics/reports*');
     });
     await test.step('reconciliation error + retry', async () => {
@@ -636,20 +640,20 @@ test.describe('finance reports (reconciliation + saved reports)', () => {
 });
 
 test.describe('hostel (dashboard + three sub-sections)', () => {
-  test('loading, live empty sections, error + retry, offline', async ({ page }) => {
+  test('loading, sections, error + retry, offline', async ({ page }) => {
     await loginAs(page, 'admin');
     await test.step('loading', async () => {
-      await delayEndpoint(page, '**/api/v1/analytics/dashboard/hostel*');
+      await delayEndpoint(page, '**/api/v1/hostel/summary*');
       await delayEndpoint(page, '**/api/v1/hostel/out-passes*');
       await delayEndpoint(page, '**/api/v1/hostel/roll-calls*');
       await delayEndpoint(page, '**/api/v1/hostel/visitors*');
       await page.goto('/campus/hostel');
       await expect(page.getByTestId('loading-skeleton')).toBeVisible();
       await expect(page.getByTestId('hostel-occupancy')).toBeVisible();
-      await expect(page.getByText('No out-passes.')).toBeVisible();
-      await expect(page.getByText('No roll calls recorded yet.')).toBeVisible();
-      await expect(page.getByText('No visitors logged.')).toBeVisible();
-      await page.unroute('**/api/v1/analytics/dashboard/hostel*');
+      await expect(page.getByTestId('outpass-queue').getByText(/No out-passes|\d{4}|[ap]m/).first()).toBeVisible();
+      await expect(page.getByTestId('rollcall-status').getByText(/No roll calls recorded yet|\d{4}|[ap]m/).first()).toBeVisible();
+      await expect(page.getByTestId('visitor-log').getByText(/No visitors logged|\d{4}|[ap]m/).first()).toBeVisible();
+      await page.unroute('**/api/v1/hostel/summary*');
       await page.unroute('**/api/v1/hostel/out-passes*');
       await page.unroute('**/api/v1/hostel/roll-calls*');
       await page.unroute('**/api/v1/hostel/visitors*');
@@ -671,30 +675,30 @@ test.describe('hostel (dashboard + three sub-sections)', () => {
       await page.getByTestId('rollcall-status').getByTestId('error-retry').click();
       await page.getByTestId('visitor-log').getByTestId('error-retry').click();
       await expect(page.getByTestId('error-state')).toHaveCount(0);
-      await expect(page.getByText('No out-passes.')).toBeVisible();
+      await expect(page.getByTestId('outpass-queue').getByText(/No out-passes|\d{4}|[ap]m/).first()).toBeVisible();
       await page.unroute('**/api/v1/hostel/out-passes*');
       await page.unroute('**/api/v1/hostel/roll-calls*');
       await page.unroute('**/api/v1/hostel/visitors*');
     });
     await test.step('dashboard error + retry', async () => {
-      const failing = await failEndpoint(page, '**/api/v1/analytics/dashboard/hostel*', 'corr-hostel-dash-0001');
+      const failing = await failEndpoint(page, '**/api/v1/hostel/summary*', 'corr-hostel-dash-0001');
       await page.goto('/campus/hostel');
       await expect(page.getByTestId('error-state')).toBeVisible();
       await expect(page.getByTestId('error-state')).toContainText('Reference: corr-hostel-dash-0001');
       failing.stop();
       await page.getByTestId('error-retry').click();
       await expect(page.getByTestId('hostel-occupancy')).toBeVisible();
-      await page.unroute('**/api/v1/analytics/dashboard/hostel*');
+      await page.unroute('**/api/v1/hostel/summary*');
     });
     await test.step('offline', async () => {
-      await abortEndpoint(page, '**/api/v1/analytics/dashboard/hostel*');
+      await abortEndpoint(page, '**/api/v1/hostel/summary*');
       await abortEndpoint(page, '**/api/v1/hostel/out-passes*');
       await abortEndpoint(page, '**/api/v1/hostel/roll-calls*');
       await abortEndpoint(page, '**/api/v1/hostel/visitors*');
       await page.goto('/campus/hostel');
       await expect(page.getByTestId('error-state')).toHaveCount(4);
       await expect(page.getByTestId('error-state').first()).toContainText('Could not reach the server');
-      await page.unroute('**/api/v1/analytics/dashboard/hostel*');
+      await page.unroute('**/api/v1/hostel/summary*');
       await page.unroute('**/api/v1/hostel/out-passes*');
       await page.unroute('**/api/v1/hostel/roll-calls*');
       await page.unroute('**/api/v1/hostel/visitors*');
@@ -706,15 +710,16 @@ test.describe('hostel (dashboard + three sub-sections)', () => {
 });
 
 test.describe('notification rules (preferences + templates)', () => {
-  test('loading, live empty templates, error + retry, offline', async ({ page }) => {
+  test('loading, templates, error + retry, offline', async ({ page }) => {
     await loginAs(page, 'admin');
+    const templates = page.locator('section, article, div').filter({ has: page.getByRole('heading', { name: 'Templates', exact: true }) }).last();
     await test.step('loading', async () => {
       await delayEndpoint(page, '**/api/v1/notifications/preferences*');
       await delayEndpoint(page, '**/api/v1/notifications/templates*');
       await page.goto('/communication/notification-rules');
       await expect(page.getByTestId('notification-preferences').getByTestId('skeleton')).toBeVisible();
       await expect(page.getByTestId('notification-preferences')).toContainText('Push:');
-      await expect(page.getByText('No notification templates.')).toBeVisible();
+      await expect(templates.getByRole('listitem').first()).toBeVisible();
       await page.unroute('**/api/v1/notifications/preferences*');
       await page.unroute('**/api/v1/notifications/templates*');
     });
@@ -725,7 +730,7 @@ test.describe('notification rules (preferences + templates)', () => {
       await expect(page.getByTestId('error-state')).toContainText('Reference: corr-templates-0001');
       failing.stop();
       await page.getByTestId('error-retry').click();
-      await expect(page.getByText('No notification templates.')).toBeVisible();
+      await expect(templates.getByRole('listitem').first()).toBeVisible();
       await page.unroute('**/api/v1/notifications/templates*');
     });
     await test.step('preferences error + retry', async () => {
@@ -906,22 +911,19 @@ test.describe('dashboards (role variants; teacher is proven in kpi-teacher.spec.
     });
   });
 
-  test('warden: loading skeleton, hostel 403 degrades to dashes', async ({ page }) => {
+  test('warden: loading skeleton, error state with retry and recovery', async ({ page }) => {
     await loginAs(page, 'warden');
-    await test.step('loading', async () => {
-      await delayEndpoint(page, '**/api/v1/analytics/dashboard/hostel*');
-      await page.goto('/home');
-      await expect(page.getByTestId('loading-skeleton')).toBeVisible();
-      await expect(page.getByTestId('kpi-row')).toBeVisible();
-      await page.unroute('**/api/v1/analytics/dashboard/hostel*');
-    });
-    await test.step('dash degradation (live 403, backend gap 1)', async () => {
-      await page.goto('/home');
-      await expect(page.getByTestId('kpi-row')).toBeVisible();
-      await expect(page.getByTestId('kpi-occupancy')).toContainText('—');
-      await expect(page.getByTestId('kpi-occupancy')).toContainText('No hostel permission on your role');
-      await expect(page.getByTestId('error-state')).toHaveCount(0);
-    });
+    await delayEndpoint(page, '**/api/v1/hostel/summary*');
+    await page.goto('/home');
+    await expect(page.getByTestId('loading-skeleton')).toBeVisible();
+    await expect(page.getByTestId('kpi-row')).toBeVisible();
+    await page.unroute('**/api/v1/hostel/summary*');
+    const failing = await failEndpoint(page, '**/api/v1/hostel/summary*', 'corr-warden-0001');
+    await page.goto('/home');
+    await expect(page.getByTestId('error-state')).toContainText('Reference: corr-warden-0001');
+    failing.stop();
+    await page.getByTestId('error-retry').click();
+    await expect(page.getByTestId('kpi-occupancy')).toContainText('beds');
   });
 
   test('family: loading skeleton, error state with retry and recovery', async ({ page }) => {

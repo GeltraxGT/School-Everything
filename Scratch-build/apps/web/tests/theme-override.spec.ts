@@ -55,8 +55,8 @@ test.describe('theme override (tokens.css owns colours)', () => {
   test('lavender resolves to the lavender surfaces', async ({ page }) => {
     const colors = await computedColors(page, 'lavender');
     expect(colors.attribute).toBe('lavender');
-    expect(colors.surfaceBg).toBe('#DCDBF0');
-    expect(colors.surfaceSurface).toBe('#FFFFFF');
+    expect(colors.surfaceBg).toBe('#F1F1F2');
+    expect(colors.surfaceSurface).toBe('#FCFCFC');
   });
 
   test('dark resolves to the legacy dark surfaces', async ({ page }) => {

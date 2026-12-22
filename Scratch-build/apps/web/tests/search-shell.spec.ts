@@ -7,7 +7,7 @@
 // interception that proves the zero-session KPI wording, where the
 // live seed always has sessions.
 import { expect, test } from '@playwright/test';
-import { clickKpi, expectNavHidden, expectNavVisible, loginAs, openExploreMenu } from './helpers';
+import { SEEDED_STUDENT_NAME, clickKpi, expectNavHidden, expectNavVisible, loginAs, openExploreMenu } from './helpers';
 
 test.describe('search-first shell', () => {
   test.beforeEach(async ({ page }) => {
@@ -23,10 +23,10 @@ test.describe('search-first shell', () => {
   });
 
   test('search submits to the scoped list', async ({ page }) => {
-    await page.getByTestId('search-scope-input').fill('Asha');
+    await page.getByTestId('search-scope-input').fill('Aarav');
     await page.getByTestId('search-scope-submit').click();
-    await expect(page).toHaveURL(/\/students\?q=Asha$/);
-    await expect(page.getByTestId('students-table')).toContainText('Asha Smoke');
+    await expect(page).toHaveURL(/\/students\?q=Aarav$/);
+    await expect(page.getByTestId('students-table')).toContainText(SEEDED_STUDENT_NAME);
   });
 
   test('Explore mega menu opens with the nav groups and descriptions', async ({ page }) => {
@@ -99,7 +99,7 @@ test.describe('search-first shell', () => {
     await expect(page.locator('body')).not.toContainText('undefined ·');
   });
 
-  test('zero sessions reads "No sessions marked yet", not 0.0% (CHANGES §4.3 item 4)', async ({ page }) => {
+  test('zero sessions reads "Not marked yet", not 0.0% (CHANGES §4.3 item 4)', async ({ page }) => {
     await page.route('**/api/v1/analytics/dashboard/attendance*', (route) =>
       route.fulfill({
         status: 200,
@@ -117,13 +117,14 @@ test.describe('search-first shell', () => {
       }),
     );
     await page.goto('/home');
-    await expect(page.getByTestId('kpi-attendance-today')).toContainText('No sessions marked yet');
+    await expect(page.getByTestId('kpi-attendance-today')).toContainText('Not marked yet');
     await expect(page.getByTestId('kpi-attendance-today')).not.toContainText('0.0%');
   });
 
   test('expired session + hard reload refreshes exactly once and renders (CHANGES §4.3 item 3)', async ({ page, context }) => {
     await page.goto('/finance/invoices');
     await expect(page.getByTestId('invoices-table')).toBeVisible();
+    await page.waitForLoadState('networkidle'); // or this page's own requests refresh too
     const cookies = await context.cookies();
     const sessionCookie = cookies.find((c) => c.name.includes('session'));
     expect(sessionCookie).toBeDefined();

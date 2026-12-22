@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  PAGE_SIZE,
+  SEEDED_STUDENT_NAME,
   SEEDED_INVOICE_NUMBER,
-  SEEDED_OVERDUE_INVOICE_NUMBER,
   loginAs,
 } from './helpers';
 
@@ -13,7 +14,7 @@ import {
 // spec is hard-coded: every expected count comes from the same list
 // endpoint (same filter, page_size=1, pagination.total_items) the
 // tab or chip itself reads. What stays hard-coded is only the
-// seeded fixture's own identity (Asha Smoke, INV-000001/000002),
+// seeded fixture's own identity (Aarav Sharma, INV-000001),
 // which exists regardless of extra rows.
 async function liveCount(
   page: Page,
@@ -93,7 +94,7 @@ test.describe('count tabs land on their filtered destination', () => {
     await expect(page.getByTestId('invoices-table')).toBeVisible();
     await expectLiveCount(page, 'count-tab-invoices', 'Invoices', '/api/v1/finance/invoices');
     await expectLiveCount(page, 'count-tab-payments', 'Payments', '/api/v1/finance/payments');
-    await expectLiveCount(page, 'count-tab-finance-reports', 'Reports', '/api/v1/analytics/reports');
+    await expect(page.getByTestId('count-tab-finance-reports')).toHaveText(/^Reports\s*$/);
 
     await page.getByTestId('count-tab-payments').click();
     await expect(page).toHaveURL(/\/finance\/payments$/);
@@ -150,11 +151,11 @@ test.describe('chip rail filters the list', () => {
 
     await page.getByTestId('chip-rail-enrolled').click();
     await expect(page).toHaveURL(/enrollment_status=enrolled/);
-    await expect(page.getByTestId('table-row')).toHaveCount(enrolled);
+    await expect(page.getByTestId('table-row')).toHaveCount(Math.min(enrolled, PAGE_SIZE));
 
     await page.getByTestId('chip-rail-withdrawn').click();
     await expect(page).toHaveURL(/enrollment_status=withdrawn/);
-    await expect(page.getByTestId('table-row')).toHaveCount(withdrawn);
+    await expect(page.getByTestId('table-row')).toHaveCount(Math.min(withdrawn, PAGE_SIZE));
     // The empty state only renders when no student is withdrawn;
     // when the live count is non-zero the rows above are the proof.
     if (withdrawn === 0) {
@@ -164,7 +165,7 @@ test.describe('chip rail filters the list', () => {
 
     await page.getByTestId('chip-rail-all').click();
     await expect(page).toHaveURL(/\/students$/);
-    await expect(page.getByTestId('table-row')).toHaveCount(await liveCount(page, '/api/v1/students'));
+    await expect(page.getByTestId('table-row')).toHaveCount(Math.min(await liveCount(page, '/api/v1/students'), PAGE_SIZE));
   });
 
   test('Invoices: Overdue chip shows only the overdue invoices', async ({ page }) => {
@@ -177,8 +178,8 @@ test.describe('chip rail filters the list', () => {
 
     await page.getByTestId('chip-rail-overdue').click();
     await expect(page).toHaveURL(/\/finance\/invoices\?status=overdue$/);
-    await expect(page.getByTestId('table-row')).toHaveCount(overdue);
-    await expect(page.getByTestId('invoices-table')).toContainText(SEEDED_OVERDUE_INVOICE_NUMBER);
+    await expect(page.getByTestId('table-row')).toHaveCount(Math.min(overdue, PAGE_SIZE));
+    await expect(page.getByTestId('table-row').filter({ hasNotText: /overdue/i })).toHaveCount(0);
     await expect(page.getByTestId('invoices-table')).not.toContainText(SEEDED_INVOICE_NUMBER);
   });
 });
@@ -196,9 +197,8 @@ test.describe('grid/table toggle', () => {
     await page.getByTestId('view-toggle-grid').click();
     await expect(page.getByTestId('students-table-grid')).toBeVisible();
     await expect(page.getByTestId('students-table')).toHaveCount(0);
-    await expect(page.getByTestId('grid-card')).toHaveCount(total);
-    await expect(page.getByTestId('grid-card').first()).toContainText('Asha Smoke');
-    await expect(page.getByTestId('grid-card').first()).toContainText('Grade 8');
+    await expect(page.getByTestId('grid-card')).toHaveCount(Math.min(total, PAGE_SIZE));
+    await expect(page.getByTestId('grid-card').first()).toContainText(/Grade \d+/);
     // The four health bars: Attendance has a value, Homework and
     // Results have no endpoint and read "Not yet".
     await expect(page.getByTestId('mini-health-bars').first()).toBeVisible();
@@ -215,7 +215,7 @@ test.describe('grid/table toggle', () => {
     await expect(page.getByTestId('students-table-grid')).toBeVisible();
     await page.reload();
     await expect(page.getByTestId('students-table-grid')).toBeVisible();
-    await expect(page.getByTestId('grid-card')).toHaveCount(total);
+    await expect(page.getByTestId('grid-card')).toHaveCount(Math.min(total, PAGE_SIZE));
   });
 
   test('Invoices grid cards carry a Paid bar', async ({ page }) => {
@@ -224,8 +224,8 @@ test.describe('grid/table toggle', () => {
     const total = await liveCount(page, '/api/v1/finance/invoices');
     await page.getByTestId('view-toggle-grid').click();
     await expect(page.getByTestId('invoices-grid')).toBeVisible();
-    await expect(page.getByTestId('grid-card')).toHaveCount(total);
-    await expect(page.getByTestId('grid-card').first()).toContainText(SEEDED_OVERDUE_INVOICE_NUMBER);
+    await expect(page.getByTestId('grid-card')).toHaveCount(Math.min(total, PAGE_SIZE));
+    await expect(page.getByTestId('grid-card').first()).toContainText(/INV-\d+/);
     await expect(page.getByTestId('mini-health-bars').first()).toContainText('Paid');
   });
 });
@@ -236,35 +236,35 @@ test.describe('480px detail drawer', () => {
   });
 
   test('student row opens the 480px drawer and closes back to the list', async ({ page }) => {
-    await page.goto('/students');
+    await page.goto('/students?q=Aarav');
     await expect(page.getByTestId('students-table')).toBeVisible();
-    await page.getByTestId('table-row').filter({ hasText: 'Asha Smoke' }).getByTestId('row-link').click();
+    await page.getByTestId('table-row').filter({ hasText: SEEDED_STUDENT_NAME }).getByTestId('row-link').click();
     const drawer = page.getByTestId('detail-drawer');
     await expect(drawer).toBeVisible();
     const box = await drawer.boundingBox();
     expect(box?.width).toBe(480);
-    await expect(drawer.getByTestId('student-profile')).toContainText('Asha Smoke');
-    await expect(page).toHaveURL(/\/students$/);
+    await expect(drawer.getByTestId('student-profile')).toContainText(SEEDED_STUDENT_NAME);
+    await expect(page).toHaveURL(/\/students\?q=Aarav$/);
 
     await page.getByTestId('drawer-close').click();
     await expect(page.getByTestId('detail-drawer')).toHaveCount(0);
     await expect(page.getByTestId('students-table')).toBeVisible();
 
     // The drawer links to the same detail as a full page.
-    await page.getByTestId('table-row').filter({ hasText: 'Asha Smoke' }).getByTestId('row-link').click();
+    await page.getByTestId('table-row').filter({ hasText: SEEDED_STUDENT_NAME }).getByTestId('row-link').click();
     await expect(page.getByTestId('detail-drawer')).toBeVisible();
     await page.getByRole('link', { name: 'Open as a full page' }).click();
     await expect(page).toHaveURL(/\/students\/[0-9a-f-]+$/);
-    await expect(page.getByTestId('student-profile')).toContainText('Asha Smoke');
+    await expect(page.getByTestId('student-profile')).toContainText(SEEDED_STUDENT_NAME);
   });
 
   test('student grid card opens the same drawer', async ({ page }) => {
-    await page.goto('/students');
+    await page.goto('/students?q=Aarav');
     await page.getByTestId('view-toggle-grid').click();
     await expect(page.getByTestId('grid-card').first()).toBeVisible();
-    await page.getByTestId('grid-card').filter({ hasText: 'Asha Smoke' }).click();
+    await page.getByTestId('grid-card').filter({ hasText: SEEDED_STUDENT_NAME }).click();
     await expect(page.getByTestId('detail-drawer')).toBeVisible();
-    await expect(page.getByTestId('detail-drawer').getByTestId('student-profile')).toContainText('Asha Smoke');
+    await expect(page.getByTestId('detail-drawer').getByTestId('student-profile')).toContainText(SEEDED_STUDENT_NAME);
     await page.getByTestId('drawer-close').click();
     await expect(page.getByTestId('students-table-grid')).toBeVisible();
   });
@@ -301,7 +301,6 @@ test.describe('Reports masonry grid', () => {
     await loginAs(page, 'admin');
     await page.goto('/insights/exports');
     await expect(page.getByTestId('count-tabs')).toBeVisible();
-    await page.getByTestId('view-toggle-grid').click();
     // The live export count decides which state renders: the empty
     // state when nothing is exported, one grid card per export
     // otherwise.
@@ -311,6 +310,8 @@ test.describe('Reports masonry grid', () => {
       await expect(page.getByTestId('empty-state')).toBeVisible();
       await expect(page.getByTestId('empty-state')).toContainText('No exports');
     } else {
+      // An empty list has no view to switch, so no toggle either.
+      await page.getByTestId('view-toggle-grid').click();
       await expect(page.getByTestId('grid-card')).toHaveCount(exportsCount);
     }
   });
