@@ -1,0 +1,7 @@
+.git
+graphify-out
+apps/mobile
+apps/web/node_modules
+**/node_modules
+**/build
+**/.DS_Store

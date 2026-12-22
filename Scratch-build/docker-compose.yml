@@ -1,0 +1,68 @@
+# Local DEV stack only. Credentials below are dev-only placeholders.
+name: school
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: school
+      POSTGRES_USER: school
+      POSTGRES_PASSWORD: school-dev-only # dev-only
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "${PG_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U school -d school"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: deploy/docker/backend.Dockerfile
+    environment:
+      DATABASE_URL: postgres://school:school-dev-only@postgres:5432/school?sslmode=disable
+      ADDR: ":8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health/ready >/dev/null || exit 1"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  seed:
+    # Reuse the backend image so `up --build backend` keeps seed current.
+    image: school-backend
+    entrypoint: ["/seed"]
+    environment:
+      DATABASE_URL: postgres://school:school-dev-only@postgres:5432/school?sslmode=disable
+      SEED_PASSWORD: smoke-test-only # dev-only
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: "no"
+    profiles: ["seed"]
+
+  web:
+    build:
+      context: .
+      dockerfile: deploy/docker/web.Dockerfile
+    environment:
+      VITE_PROXY_TARGET: http://backend:8080
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_PORT:-5173}:5173"
+    volumes:
+      - ./apps/web/src:/app/src
+      # index.css imports ../../../packages/design-tokens from /app/src -> /packages
+      - ./packages:/packages:ro
+      - /app/node_modules
+
+volumes:
+  pgdata:

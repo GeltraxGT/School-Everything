@@ -7,13 +7,16 @@ import { defineConfig } from 'vite'
 // stay same-origin (the browser, not JS, carries them). Production
 // deployments must serve the app and the API from one origin, or set
 // VITE_API_BASE to the API origin with CORS + credentials configured.
+// VITE_PROXY_TARGET lets the dockerised dev server reach the backend service.
+const target = process.env.VITE_PROXY_TARGET ?? 'http://localhost:8080'
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
     port: 5173,
     proxy: {
-      '/api': { target: 'http://localhost:8080', changeOrigin: true },
-      '/health': { target: 'http://localhost:8080', changeOrigin: true },
+      '/api': { target, changeOrigin: true },
+      '/health': { target, changeOrigin: true },
     },
   },
   preview: { port: 4173 },

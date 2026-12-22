@@ -140,6 +140,20 @@ for that tenant.
   own design review, its own authorization, and its own audit
   trail; it is not a small addition.
 
+## Local development only: `make seed`
+
+For a throwaway local database there is a shortcut: `make seed` runs
+`cmd/seed`, an offline command (not an HTTP endpoint) that creates a
+fictional `smoke-demo` tenant, its admin and five other demo users
+through the same service calls, plus sample classes, students,
+invoices, attendance and messages. It is idempotent, and
+`--reset` refuses any database host other than localhost, 127.0.0.1
+or `postgres`. All demo accounts share the test-only password
+`smoke-test-only` (override with `SEED_PASSWORD`); never run it
+against a real deployment. The demo accounts are listed in
+`docs/CHANGES-devstack.md` section 8. Real tenants still use the
+procedure above.
+
 ## Known gap
 
 The first administrator cannot currently be bootstrapped through
