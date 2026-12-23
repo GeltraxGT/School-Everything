@@ -63,6 +63,12 @@ func moduleWithHandler(h *handler) registry.Module {
 			mux.HandleFunc("GET /api/v1/hostel/summary", func(w http.ResponseWriter, r *http.Request) {
 				h.summary(w, r)
 			})
+			mux.HandleFunc("GET /api/v1/hostel/beds", func(w http.ResponseWriter, r *http.Request) {
+				h.bedMap(w, r)
+			})
+			mux.HandleFunc("GET /api/v1/hostel/family", func(w http.ResponseWriter, r *http.Request) {
+				h.family(w, r)
+			})
 			mux.HandleFunc("GET /api/v1/hostel/residents", func(w http.ResponseWriter, r *http.Request) {
 				h.residents(w, r)
 			})

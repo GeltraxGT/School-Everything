@@ -12,6 +12,8 @@ import type { LoginResponse, MeResponse, Membership } from './types';
 interface AuthState {
   me: MeResponse | null;
   loading: boolean;
+  /** The server gave no answer on load, so we do not know who this is. */
+  unreachable: boolean;
   loginError: string | null;
   login: (identifier: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -24,11 +26,18 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [me, setMe] = useState<MeResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
   const refreshMe = useCallback(async () => {
-    const { data } = await api.get<MeResponse>('/api/v1/identity/auth/me');
-    setMe(data);
+    try {
+      const { data } = await api.get<MeResponse>('/api/v1/identity/auth/me');
+      setMe(data);
+      setUnreachable(false);
+    } catch (err) {
+      setUnreachable(!(err instanceof ApiError) || err.status === 0 || err.status >= 500);
+      throw err;
+    }
   }, []);
 
   // Single-flight refresh (CHANGES §4.3 item 3): the refresh token
@@ -94,7 +103,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           err instanceof ApiError
             ? err.status === 401
               ? 'Those credentials did not match. Check your email and password and try again.'
-              : err.message
+              : err.status === 0
+                ? 'Could not reach the server. Check your connection.'
+                : err.message
             : 'Could not reach the server. Check your connection.';
         // The login failure response carries the correlation ID:
         // the observability middleware echoes the request's
@@ -132,8 +143,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo<AuthState>(
-    () => ({ me, loading, loginError, login, logout, selectTenant, refreshMe }),
-    [me, loading, loginError, login, logout, selectTenant, refreshMe],
+    () => ({ me, loading, unreachable, loginError, login, logout, selectTenant, refreshMe }),
+    [me, loading, unreachable, loginError, login, logout, selectTenant, refreshMe],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

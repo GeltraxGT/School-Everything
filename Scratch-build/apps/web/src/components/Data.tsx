@@ -24,7 +24,7 @@ const toneText: Record<Tone, string> = {
 
 const TONES: Record<Tone, string[]> = {
   money: ['issued', 'open', 'running', 'scheduled', 'published', 'info', 'reconciled', 'renewed'],
-  good: ['paid', 'enrolled', 'approved', 'accepted', 'converted', 'succeeded', 'active', 'present', 'recorded', 'marked', 'returned', 'on', 'promoted', 'available'],
+  good: ['paid', 'enrolled', 'approved', 'accepted', 'converted', 'succeeded', 'active', 'present', 'recorded', 'marked', 'returned', 'on', 'promoted', 'available', 'allotted'],
   wait: ['partially_paid', 'requested', 'submitted', 'under_review', 'queued', 'pending', 'late', 'warning', 'warn', 'marks_open', 'not marked', 'maintenance'],
   alert: ['overdue', 'rejected', 'withdrawn', 'failed', 'absent', 'error', 'reversed', 'lost'],
   rest: ['closed', 'draft', 'archived', 'void', 'transferred', 'alumni', 'inactive', 'off'],

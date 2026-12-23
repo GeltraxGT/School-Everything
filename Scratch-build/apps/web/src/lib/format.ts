@@ -25,9 +25,10 @@ export function formatDate(iso: string | null | undefined): string {
   return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
+/** The calendar day here, not in UTC: the two differ until 5:30 in
+ *  the morning in India. en-CA writes a date as YYYY-MM-DD. */
+export const isoDay = (d: Date): string => d.toLocaleDateString('en-CA');
+export const todayIso = (): string => isoDay(new Date());
 
 /** Whole days from an ISO date to today; negative when it is ahead. */
 export function daysSince(iso: string): number {

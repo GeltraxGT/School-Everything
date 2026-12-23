@@ -53,7 +53,15 @@ export async function seeded(page: Page) {
   return { studentId, invoiceId };
 }
 
+// The server allows 10 sign-in calls a minute, and opening /login spends one
+// on asking for a session that is not there. Skip that one, and pace the rest.
+let nextLogin = 0;
+
 export async function loginAs(page: Page, role: SmokeRole) {
+  const refresh = '**/api/v1/identity/auth/refresh';
+  await page.waitForTimeout(Math.max(0, nextLogin - Date.now()));
+  nextLogin = Date.now() + 6500;
+  await page.route(refresh, (r) => r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }));
   await page.goto('/login');
   await expect(page.getByTestId('login-form')).toBeVisible();
   await page.getByTestId('login-email').fill(USERS[role]);
@@ -61,6 +69,7 @@ export async function loginAs(page: Page, role: SmokeRole) {
   await page.getByTestId('login-submit').click();
   await expect(page).toHaveURL(/\/home$/);
   await expect(page.getByTestId('page-title')).toContainText('Good day');
+  await page.unroute(refresh);
 }
 
 /** Click a KPI tile and assert the browser lands on its destination. */

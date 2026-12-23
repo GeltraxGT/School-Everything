@@ -1,12 +1,13 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { AuthScene, PasswordField } from '../components/AuthScene';
 import { ActionButton, FormError } from '../components/Actions';
 import { DataCard, Person, Quiet, RowList, StatusChip } from '../components/Data';
 import { DetailDrawer, prettyFilterValue } from '../components/ListChrome';
 import { ListPage } from '../components/ListPage';
 import { Select } from '../components/Select';
-import { panelStyle, useApiQuery } from '../components/ui';
+import { useApiQuery } from '../components/ui';
 import { api, setCsrfToken } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatDate } from '../lib/format';
@@ -219,28 +220,22 @@ export function InvitePage() {
       navigate('/home', { replace: true });
     },
   });
-  useEffect(() => {
-    const root = document.documentElement;
-    const previous = root.getAttribute('data-theme');
-    root.setAttribute('data-theme', 'lavender');
-    return () => { if (previous === null) root.removeAttribute('data-theme'); else root.setAttribute('data-theme', previous); };
-  }, []);
   return (
-    <main style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 'var(--spacing-lg)' }}>
-      <form className="form-stack" data-testid="invite-form" onSubmit={(e) => { e.preventDefault(); join.mutate(); }} style={{ ...panelStyle, width: '100%', maxWidth: '420px' }}>
-        <h1 style={{ fontSize: 'var(--text-title-size)', margin: 0 }}>{token ? 'Choose your password' : 'This link is not complete'}</h1>
+    <AuthScene lit={password.length * 3} open={join.isPending}>
+      <form className="form-stack auth-form" data-testid="invite-form" onSubmit={(e) => { e.preventDefault(); join.mutate(); }}>
+        <div>
+          <h1>{token ? 'Choose your password' : 'This link is not complete'}</h1>
+          <p>{token ? 'Use at least 8 characters. If you already have an account with this email, enter its current password.' : 'Open the whole link you were sent, or ask your school for a new one.'}</p>
+        </div>
         {token ? (
           <>
-            <Quiet>Use at least 8 characters. If you already have an account with this email, enter its current password.</Quiet>
             {me ? <Quiet>{`You are signed in as ${me.user.email}. Continuing signs this browser in as the invited person instead.`}</Quiet> : null}
-            <label className="form-field">Password
-              <input className="field" type="password" autoComplete="new-password" minLength={8} required value={password} onChange={(e) => setPassword(e.target.value)} data-testid="invite-password" />
-            </label>
+            <PasswordField label="Password" value={password} onChange={setPassword} testId="invite-password" autoComplete="new-password" minLength={8} />
             <FormError error={join.error} />
             <button type="submit" className="btn btn-ink" disabled={join.isPending} data-testid="invite-accept">{join.isPending ? 'Signing in…' : 'Sign in'}</button>
           </>
-        ) : <Quiet>Open the whole link you were sent, or ask your school for a new one.</Quiet>}
+        ) : null}
       </form>
-    </main>
+    </AuthScene>
   );
 }

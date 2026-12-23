@@ -1,6 +1,7 @@
 import { Chevron, Select } from './Select';
 import { prettyFilterValue } from './ListChrome';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { PageLoad } from './Connection';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, activeMembership } from '../lib/auth';
 import { hasPermission, sessionRoleNames } from '../lib/permissions';
@@ -60,6 +61,8 @@ export const ITEM_DESCRIPTIONS: Record<string, string> = {
   'nav-refunds': 'Requests to approve',
   'nav-finance-reports': 'Collected against billed',
   'nav-hostel': 'Out-passes, visitors, complaints',
+  'nav-hostel-beds': 'Give, move and free beds',
+  'nav-hostel-roll': 'Who is in tonight',
   'nav-hostel-buildings': 'Add hostels, beds and wardens',
   'nav-hostel-gate': 'Who is in and who is out',
   'nav-transport': 'Routes, vehicles and trips',
@@ -454,7 +457,7 @@ export function Shell() {
               data-testid="shell-logo"
               style={{ textDecoration: 'none', color: 'inherit', display: 'flex', alignItems: 'center', gap: 'var(--spacing-xs)', fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: 'var(--text-title-size)', flexShrink: 0, borderRadius: 'var(--radius-control)' }}
             >
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.75" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="10" cy="10" r="5" fill="currentColor" /></svg> {tenantName || 'School Platform'}
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.75" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="10" cy="10" r="5" fill="currentColor" /></svg> {tenantName || 'EduConnect'}
             </Link>
             {narrow ? (
               <RoundIconButton icon={searchIcon} label="Search" testId="search-icon-button" onClick={() => { setPaletteQuery(''); setPaletteIndex(0); setPaletteOpen(true); }} />
@@ -547,11 +550,11 @@ export function Shell() {
         </header>
         {narrow && exploreOpen ? explorePanel(true) : null}
         <main style={{ flex: 1, width: '100%', maxWidth: '1280px', margin: '0 auto', padding: 'var(--spacing-xl)' }}>
-          <Outlet />
+          <PageLoad key={location.pathname}><Outlet /></PageLoad>
         </main>
         {tenantName ? (
           <footer style={{ padding: 'var(--spacing-md) var(--spacing-lg)', color: 'var(--color-textTextMuted)', fontSize: 'var(--text-caption-size)', textAlign: 'center' }}>
-            {tenantName} · School Platform web dashboard
+            {tenantName} · EduConnect web dashboard
           </footer>
         ) : null}
         {paletteOpen ? (

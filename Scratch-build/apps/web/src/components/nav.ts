@@ -65,6 +65,8 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Campus',
     items: [
       { label: 'Hostel', to: '/campus/hostel', testId: 'nav-hostel', perms: ['hostel.structure.read', 'hostel.application.read', 'hostel.allocation.read', 'hostel.outpass.read', 'hostel.visitor.read', 'hostel.mess.read'], notFor: ['gate_guard'] },
+      { label: 'Beds', to: '/campus/hostel/beds', testId: 'nav-hostel-beds', perms: ['hostel.allocation.read'] },
+      { label: 'Roll call', to: '/campus/hostel/roll-call', testId: 'nav-hostel-roll', perms: ['hostel.rollcall.read'] },
       { label: 'Hostels & rooms', to: '/campus/hostel/buildings', testId: 'nav-hostel-buildings', perms: ['hostel.structure.manage'] },
       { label: 'Hostel gate', to: '/campus/hostel/gate', testId: 'nav-hostel-gate', perms: ['hostel.gate.record', 'hostel.gate.read'] },
       { label: 'Transport', to: '/campus/transport', testId: 'nav-transport', perms: ['transport.route.read', 'transport.assignment.read', 'transport.vehicle.read'] },
@@ -158,6 +160,8 @@ const SUBPAGE_PERMS: Record<string, string[]> = {
   '/people/admissions/enquiries': ['admissions.application.review', 'students.record.manage'],
   '/people/admissions/new': ['admissions.application.create'],
   '/finance/fee-plans/new': ['finance.fee.configure'],
+  '/campus/hostel/beds': ['hostel.allocation.read'],
+  '/campus/hostel/roll-call': ['hostel.rollcall.read'],
   '/campus/hostel/buildings': ['hostel.structure.manage'],
   '/campus/hostel/gate': ['hostel.gate.record', 'hostel.gate.read'],
   '/campus/library/loans': ['library.circulation.read'],

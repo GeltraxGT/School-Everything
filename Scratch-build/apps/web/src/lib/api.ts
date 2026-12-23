@@ -10,7 +10,9 @@
 //   (ADR-011): the tenant comes from the session, server-side.
 // - 401 triggers one refresh attempt, then surfaces the 401.
 // - 429 / 5xx / transport failures retry with backoff, at most 3
-//   attempts; a caller-supplied idempotency key dedupes retried writes.
+//   attempts. A write without an idempotency key is only retried on
+//   429: if the reply was lost, the server may already have saved it.
+// - A request with no answer in 30 seconds is given up, not left hanging.
 // - The stable error envelope {error:{code,message}} is parsed into
 //   ApiError; anything else becomes a plain transport error.
 
@@ -27,6 +29,8 @@ export class ApiError extends Error {
 }
 
 const API_BASE = import.meta.env.VITE_API_BASE ?? '';
+
+const TIMEOUT_MS = 30_000;
 
 let csrfToken: string | null = null;
 export function setCsrfToken(token: string | null): void {
@@ -72,20 +76,28 @@ async function send<T>(
       if (csrfToken) headers['X-CSRF-Token'] = csrfToken;
       if (idempotencyKey) headers['Idempotency-Key'] = idempotencyKey;
     }
+    const repeatable = method === 'GET' || idempotencyKey !== undefined;
     let response: Response;
+    let text: string;
     try {
       response = await fetch(url, {
         method,
         headers,
         credentials: 'include',
         body: jsonBody !== undefined ? JSON.stringify(jsonBody) : undefined,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
+      // Read here too: a weak signal can drop halfway through a reply.
+      text = await response.text();
     } catch (err) {
-      if (attempt < 3) {
+      const timedOut = err instanceof DOMException && err.name === 'TimeoutError';
+      if (attempt < 3 && repeatable && navigator.onLine && !timedOut) {
         await sleep(1000 * 2 ** (attempt - 1));
         continue;
       }
-      throw new ApiError('platform.transport', 'Could not reach the server. Check your connection.', 0, correlationId);
+      throw new ApiError('platform.transport', repeatable || !navigator.onLine
+        ? 'Could not reach the server. Check your connection.'
+        : 'The connection dropped before the server answered. Check if it was saved before you try again.', 0, correlationId);
     }
     const echoed = response.headers.get('x-correlation-id') ?? correlationId;
     if (response.status === 401 && allowAuthRetry && !retriedAfterAuth && refreshFn) {
@@ -96,17 +108,15 @@ async function send<T>(
     // The CSRF token lives only in memory, so a page reload drops it while
     // the session cookie stays valid: refresh once to get a fresh token.
     if (response.status === 403 && method !== 'GET' && allowAuthRetry && !retriedAfterAuth && refreshFn) {
-      const peek = await response.clone().text();
-      if (peek.includes('identity.csrf_invalid') && (await refreshFn())) {
+      if (text.includes('identity.csrf_invalid') && (await refreshFn())) {
         return send<T>(method, path, query, { ...options, retriedAfterAuth: true });
       }
     }
-    if ((response.status === 429 || response.status >= 500) && attempt < 3) {
+    if ((response.status === 429 || (response.status >= 500 && repeatable)) && attempt < 3) {
       const retryAfter = Number(response.headers.get('retry-after') ?? NaN);
       await sleep(Number.isFinite(retryAfter) ? Math.min(retryAfter, 60) * 1000 : 1000 * 2 ** (attempt - 1));
       continue;
     }
-    const text = await response.text();
     let body: unknown = null;
     if (text) {
       try {

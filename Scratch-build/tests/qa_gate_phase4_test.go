@@ -236,7 +236,7 @@ func newP4Env(t *testing.T) *p4Env {
 	reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()), ident))
 	reg.Register(attendance.ModuleWithService(attSvc, ident))
 	reg.Register(assessment.ModuleWithService(assessment.NewService(db, ident)))
-	reg.Register(hostel.ModuleWithService(hostel.NewService(db, ident)))
+	reg.Register(hostel.ModuleWithService(hostel.NewService(db, ident).WithStudentScope(stuSvc)))
 	reg.Register(library.ModuleWithService(library.NewService(db, ident)))
 	reg.Register(transport.ModuleWithService(transport.NewService(db, ident)))
 	reg.Register(facilities.ModuleWithService(facilities.NewService(db, ident)))
@@ -674,6 +674,12 @@ func TestPhase4HostelApplicationToAllocationE2E(t *testing.T) {
 	s2 := env.mustEnrolledStudent(t, admin, grade.ID, year.ID)
 	st := env.mustHostelStructure(t, admin)
 
+	// A student may apply only for their own record.
+	if _, err := env.db.Pool().Exec(context.Background(),
+		`UPDATE students SET user_id = (SELECT id FROM users WHERE email = 'p4-student-a@example.test') WHERE id = $1`, s1.ID); err != nil {
+		t.Fatalf("link student login: %v", err)
+	}
+
 	// First applicant: student applies, warden approves first.
 	res := env.do(t, http.MethodPost, "/api/v1/hostel/applications",
 		map[string]any{"student_id": s1.ID, "academic_year_id": year.ID}, env.studentA, true)
@@ -734,7 +740,7 @@ func TestPhase4HostelApplicationToAllocationE2E(t *testing.T) {
 	// Second applicant: approved through the same two steps, but
 	// the only bed is taken, so allocation is a 409 and the
 	// student waitlists at position 1.
-	s2AppID := env.mustApprovedApplication(t, env.studentA, env.wardenA, s2.ID, year.ID)
+	s2AppID := env.mustApprovedApplication(t, admin, env.wardenA, s2.ID, year.ID)
 	// The helper's single approve was the warden step, so the
 	// application is under_review until the parent finishes it.
 	res = env.do(t, http.MethodGet, "/api/v1/hostel/applications/"+s2AppID, nil, admin, false)
@@ -1324,11 +1330,11 @@ func TestPhase4ContractSpotCheck(t *testing.T) {
 	}
 	components, _ := doc["components"].(map[string]any)
 	schemas, _ := components["schemas"].(map[string]any)
-	if len(paths) != 281 {
-		t.Fatalf("openapi paths = %d, want 281", len(paths))
+	if len(paths) != 283 {
+		t.Fatalf("openapi paths = %d, want 283", len(paths))
 	}
-	if len(schemas) != 398 {
-		t.Fatalf("openapi schemas = %d, want 398", len(schemas))
+	if len(schemas) != 404 {
+		t.Fatalf("openapi schemas = %d, want 404", len(schemas))
 	}
 	paramRe := regexp.MustCompile(`\{[^}]+\}`)
 	sub := func(p string) string {
@@ -1364,8 +1370,8 @@ func TestPhase4ContractSpotCheck(t *testing.T) {
 			}
 		}
 	}
-	if checked != 161 {
-		t.Fatalf("checked Phase 4 operations = %d, want 161", checked)
+	if checked != 163 {
+		t.Fatalf("checked Phase 4 operations = %d, want 163", checked)
 	}
 
 	// Every Phase 4 event schema file: parses, declares the full

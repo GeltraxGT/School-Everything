@@ -114,6 +114,17 @@ SELECT pg_temp.mid('guardian-' || n), :'t',
 INSERT INTO guardian_relationships (tenant_id, guardian_id, student_id, relationship_type, verified, verified_at, verified_by_user_id)
 SELECT :'t', pg_temp.mid('guardian-' || n), id, CASE n % 2 WHEN 0 THEN 'father' ELSE 'mother' END, n % 6 <> 0,
   CASE WHEN n % 6 <> 0 THEN pg_temp.ago(150) END, CASE WHEN n % 6 <> 0 THEN :'admin'::uuid END FROM pupil;
+-- A hostel family: Dev lives in the boys' hostel, and both he and his
+-- mother can sign in to see his room.
+INSERT INTO users (id, email, password_hash, display_name, status)
+SELECT pg_temp.mid('user-' || k), v.email, w.password_hash, name, 'active' FROM users w, (VALUES
+  ('parent-h', 'parent.hostel@smoke.test', 'Kavita Bansal'), ('student-h', 'student@smoke.test', 'Dev Bansal')) v(k, email, name)
+WHERE w.id = :'warden' ON CONFLICT (id) DO NOTHING;
+INSERT INTO user_tenant_memberships (id, user_id, tenant_id, roles, status)
+SELECT pg_temp.mid('member-' || k), pg_temp.mid('user-' || k), :'t', jsonb_build_array(jsonb_build_object('role', role, 'scope_type', 'tenant', 'scope_id', :'t')), 'active'
+FROM (VALUES ('parent-h', 'parent'), ('student-h', 'student')) v(k, role);
+UPDATE guardians SET user_id = pg_temp.mid('user-parent-h') WHERE id = pg_temp.mid('guardian-3');
+UPDATE students SET user_id = pg_temp.mid('user-student-h') WHERE id = pg_temp.mid('student-3');
 INSERT INTO student_consents (tenant_id, student_id, consent_type, granted, granted_by_guardian_id)
 SELECT :'t', id, k, random() < 0.85, pg_temp.mid('guardian-' || n) FROM pupil, unnest(ARRAY['photo_use', 'field_trip', 'medical_care']) k;
 INSERT INTO student_status_changes (tenant_id, student_id, change_type, to_structure_id, to_academic_year_id, effective_on, reason)
@@ -264,7 +275,7 @@ UPDATE hostel_beds SET status = 'maintenance' WHERE id = pg_temp.mid('bed-f12');
 UPDATE hostel_rooms SET status = 'occupied' WHERE tenant_id = :'t' AND NOT EXISTS (SELECT 1 FROM hostel_beds b WHERE b.room_id = hostel_rooms.id AND b.status <> 'occupied');
 INSERT INTO hostel_wardens (tenant_id, user_id, building_id, role, duty_phone) VALUES (:'t', :'warden', pg_temp.mid('house-m'), 'warden', '9876512345'), (:'t', pg_temp.mid('user-warden-f'), pg_temp.mid('house-f'), 'warden', '9876512346');
 INSERT INTO hostel_applications (tenant_id, student_id, academic_year_id, building_id, preferred_room_type, status, decision_note)
-SELECT :'t', p.id, :'y', pg_temp.mid('house-' || sex), 'double', st, note FROM pupil p JOIN (VALUES (2, 'submitted', NULL), (5, 'submitted', NULL), (10, 'under_review', NULL), (12, 'waitlisted', 'Waiting for a free bed'), (15, 'rejected', 'Lives close to school')) v(n, st, note) USING (n);
+SELECT :'t', p.id, :'y', pg_temp.mid('house-' || sex), 'double', st, note FROM pupil p JOIN (VALUES (2, 'submitted', NULL), (5, 'submitted', NULL), (10, 'under_review', NULL), (12, 'waitlisted', 'Waiting for a free bed'), (4, 'approved', NULL), (7, 'approved', NULL), (9, 'approved', NULL), (15, 'rejected', 'Lives close to school')) v(n, st, note) USING (n);
 INSERT INTO hostel_out_passes (id, tenant_id, student_id, allocation_id, reason, leave_at, expected_return_at, actual_return_at, approved_by_user_id, guardian_approved, status, created_at)
 SELECT pg_temp.mid('pass-' || v.n), :'t', p.id, pg_temp.mid('stay-' || v.n), why, now() + go * interval '1 hour', now() + back * interval '1 hour', now() + done * interval '1 hour',
   CASE WHEN st NOT IN ('requested', 'rejected') THEN :'warden'::uuid END, st <> 'rejected', st, now() + (least(go, 0) - 5) * interval '1 hour'

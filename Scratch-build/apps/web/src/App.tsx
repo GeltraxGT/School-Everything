@@ -1,42 +1,63 @@
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from './lib/auth';
 import { canOpenPath } from './components/nav';
-import { Shell } from './components/Shell';
 import { NoPermission, PageHeader, Skeleton, panelStyle } from './components/ui';
 import { LoginPage } from './pages/Login';
-import { DashboardPage } from './pages/Dashboard';
-import { StudentsPage, StudentDetailPage } from './pages/Students';
-import {
-  FeePlansPage,
-  FinanceReportsPage,
-  ConcessionsPage,
-  WaiversPage,
-  InvoiceDetailPage,
-  InvoicesPage,
-  PaymentsPage,
-  RefundsPage,
-} from './pages/Finance';
-import { AssessmentsPage, AttendancePage, ClassesPage, ResultsPage } from './pages/Academics';
-import { TimetablePage, TimetablePlannerPage } from './pages/Timetable';
-import { AdmissionsPage, EnquiriesPage, GuardiansPage, InstitutionSettingsPage, RolesPage } from './pages/People';
-import { AdmitStudentWizard, CreateFeePlanWizard } from './pages/Wizards';
-import { HostelBuildingsPage, HostelPage } from './pages/Hostel';
-import { InvitePage, StaffPage } from './pages/Staff';
-import { FacilitiesPage, LibraryLoansPage, LibraryOverduePage, LibraryPage, TransportPage } from './pages/Campus';
-import {
-  AlertsPage,
-  AnalyticsPage,
-  AnnouncementsPage,
-  AuditPage,
-  ConversationsPage,
-  ExportsPage,
-  MessageThreadPage,
-  NotificationRulesPage,
-  SystemLogsPage,
-} from './pages/Misc';
-import OwnerConsole from './pages/Owner';
-import HostelGatePage from './pages/HostelGate';
-import type { ReactNode } from 'react';
+import { lazy, type ComponentType, type ReactNode } from 'react';
+import { OfflineNote, PageLoad, Unreachable } from './components/Connection';
+
+// Each page file downloads when it is first opened, so a phone on a
+// weak signal gets the sign-in form without waiting for the whole app.
+function page<M, K extends keyof M>(load: () => Promise<M>, name: K) {
+  return lazy(async () => ({ default: (await load())[name] as ComponentType }));
+}
+const Shell = page(() => import('./components/Shell'), 'Shell');
+const DashboardPage = page(() => import('./pages/Dashboard'), 'DashboardPage');
+const StudentsPage = page(() => import('./pages/Students'), 'StudentsPage');
+const StudentDetailPage = page(() => import('./pages/Students'), 'StudentDetailPage');
+const FeePlansPage = page(() => import('./pages/Finance'), 'FeePlansPage');
+const FinanceReportsPage = page(() => import('./pages/Finance'), 'FinanceReportsPage');
+const ConcessionsPage = page(() => import('./pages/Finance'), 'ConcessionsPage');
+const WaiversPage = page(() => import('./pages/Finance'), 'WaiversPage');
+const InvoiceDetailPage = page(() => import('./pages/Finance'), 'InvoiceDetailPage');
+const InvoicesPage = page(() => import('./pages/Finance'), 'InvoicesPage');
+const PaymentsPage = page(() => import('./pages/Finance'), 'PaymentsPage');
+const RefundsPage = page(() => import('./pages/Finance'), 'RefundsPage');
+const AssessmentsPage = page(() => import('./pages/Academics'), 'AssessmentsPage');
+const AttendancePage = page(() => import('./pages/Academics'), 'AttendancePage');
+const ClassesPage = page(() => import('./pages/Academics'), 'ClassesPage');
+const ResultsPage = page(() => import('./pages/Academics'), 'ResultsPage');
+const TimetablePage = page(() => import('./pages/Timetable'), 'TimetablePage');
+const TimetablePlannerPage = page(() => import('./pages/Timetable'), 'TimetablePlannerPage');
+const AdmissionsPage = page(() => import('./pages/People'), 'AdmissionsPage');
+const EnquiriesPage = page(() => import('./pages/People'), 'EnquiriesPage');
+const GuardiansPage = page(() => import('./pages/People'), 'GuardiansPage');
+const InstitutionSettingsPage = page(() => import('./pages/People'), 'InstitutionSettingsPage');
+const RolesPage = page(() => import('./pages/People'), 'RolesPage');
+const AdmitStudentWizard = page(() => import('./pages/Wizards'), 'AdmitStudentWizard');
+const CreateFeePlanWizard = page(() => import('./pages/Wizards'), 'CreateFeePlanWizard');
+const HostelBuildingsPage = page(() => import('./pages/Hostel'), 'HostelBuildingsPage');
+const HostelPage = page(() => import('./pages/Hostel'), 'HostelPage');
+const HostelBedsPage = page(() => import('./pages/HostelBeds'), 'HostelBedsPage');
+const RollCallPage = page(() => import('./pages/HostelBeds'), 'RollCallPage');
+const InvitePage = page(() => import('./pages/Staff'), 'InvitePage');
+const StaffPage = page(() => import('./pages/Staff'), 'StaffPage');
+const FacilitiesPage = page(() => import('./pages/Campus'), 'FacilitiesPage');
+const LibraryLoansPage = page(() => import('./pages/Campus'), 'LibraryLoansPage');
+const LibraryOverduePage = page(() => import('./pages/Campus'), 'LibraryOverduePage');
+const LibraryPage = page(() => import('./pages/Campus'), 'LibraryPage');
+const TransportPage = page(() => import('./pages/Campus'), 'TransportPage');
+const AlertsPage = page(() => import('./pages/Misc'), 'AlertsPage');
+const AnalyticsPage = page(() => import('./pages/Misc'), 'AnalyticsPage');
+const AnnouncementsPage = page(() => import('./pages/Misc'), 'AnnouncementsPage');
+const AuditPage = page(() => import('./pages/Misc'), 'AuditPage');
+const ConversationsPage = page(() => import('./pages/Misc'), 'ConversationsPage');
+const ExportsPage = page(() => import('./pages/Misc'), 'ExportsPage');
+const MessageThreadPage = page(() => import('./pages/Misc'), 'MessageThreadPage');
+const NotificationRulesPage = page(() => import('./pages/Misc'), 'NotificationRulesPage');
+const SystemLogsPage = page(() => import('./pages/Misc'), 'SystemLogsPage');
+const OwnerConsole = page(() => import('./pages/Owner'), 'default');
+const HostelGatePage = page(() => import('./pages/HostelGate'), 'default');
 
 // Route table (brief section 6): the same nouns and URLs the mobile
 // go_router table uses, so a link works on either surface:
@@ -45,7 +66,7 @@ import type { ReactNode } from 'react';
 // (/fees -> /finance/invoices, /learning/* -> /academics/*).
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { me, loading } = useAuth();
+  const { me, loading, unreachable } = useAuth();
   const location = useLocation();
   if (loading)
     return (
@@ -53,6 +74,8 @@ function RequireAuth({ children }: { children: ReactNode }) {
         <Skeleton testId="loading-skeleton" lines={4} />
       </div>
     );
+  // No answer is not the same as signed out.
+  if (!me && unreachable) return <Unreachable />;
   if (!me) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   if (!me.active_tenant_id && me.memberships.length > 0) {
     return location.pathname === '/tenant' ? <>{children}</> : <Navigate to="/tenant" replace />;
@@ -114,6 +137,8 @@ function NotFoundPage() {
 
 export default function App() {
   return (
+    <PageLoad>
+    <OfflineNote />
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/invite" element={<InvitePage />} />
@@ -157,6 +182,8 @@ export default function App() {
         <Route path="/finance/refunds" element={<RequireDomain path="/finance/refunds"><RefundsPage /></RequireDomain>} />
         <Route path="/finance/reports" element={<RequireDomain path="/finance/reports"><FinanceReportsPage /></RequireDomain>} />
         <Route path="/campus/hostel" element={<RequireDomain path="/campus/hostel"><HostelPage /></RequireDomain>} />
+        <Route path="/campus/hostel/beds" element={<RequireDomain path="/campus/hostel/beds"><HostelBedsPage /></RequireDomain>} />
+        <Route path="/campus/hostel/roll-call" element={<RequireDomain path="/campus/hostel/roll-call"><RollCallPage /></RequireDomain>} />
         <Route path="/campus/hostel/buildings" element={<RequireDomain path="/campus/hostel/buildings"><HostelBuildingsPage /></RequireDomain>} />
         <Route path="/campus/hostel/gate" element={<RequireDomain path="/campus/hostel/gate"><HostelGatePage /></RequireDomain>} />
         <Route path="/campus/transport" element={<RequireDomain path="/campus/transport"><TransportPage /></RequireDomain>} />
@@ -186,5 +213,6 @@ export default function App() {
         <Route path="*" element={<NotFoundPage />} />
       </Route>
     </Routes>
+    </PageLoad>
   );
 }

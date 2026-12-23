@@ -99,19 +99,19 @@ func TestPhase4Counts(t *testing.T) {
 			}
 		}
 	}
-	if len(paths) != 281 {
-		t.Errorf("paths = %d, want 281", len(paths))
+	if len(paths) != 283 {
+		t.Errorf("paths = %d, want 283", len(paths))
 	}
-	if ops != 407 {
-		t.Errorf("operations = %d, want 407", ops)
+	if ops != 409 {
+		t.Errorf("operations = %d, want 409", ops)
 	}
-	if phase4 != 161 {
-		t.Errorf("Phase 4 operations = %d, want 161", phase4)
+	if phase4 != 163 {
+		t.Errorf("Phase 4 operations = %d, want 163", phase4)
 	}
-	if len(schemas) != 398 {
-		t.Errorf("schemas = %d, want 398", len(schemas))
+	if len(schemas) != 404 {
+		t.Errorf("schemas = %d, want 404", len(schemas))
 	}
-	t.Logf("paths 281, operations 407, Phase 4 operations 161, schemas 398")
+	t.Logf("paths 283, operations 409, Phase 4 operations 163, schemas 404")
 }
 
 func TestRequiredPhase4PathsExist(t *testing.T) {
@@ -341,8 +341,8 @@ func TestPhase4OperationsAreFullySpecified(t *testing.T) {
 			}
 		}
 	}
-	if phase4 != 161 {
-		t.Fatalf("Phase 4 operations found = %d, want 161", phase4)
+	if phase4 != 163 {
+		t.Fatalf("Phase 4 operations found = %d, want 163", phase4)
 	}
 	t.Logf("Phase 4 operations fully specified: %d", phase4)
 }

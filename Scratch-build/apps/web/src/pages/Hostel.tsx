@@ -11,6 +11,7 @@ import { api } from '../lib/api';
 import { useAuth } from '../lib/auth';
 import { formatCount, formatDate, formatDateTime, formatPercent } from '../lib/format';
 import { hasPermission } from '../lib/permissions';
+import { NeedBedCard } from './HostelBeds';
 import type { HostelOutPass, HostelRollCall, HostelSummary, HostelTicket, HostelVisitor, ListResponse, StaffMember } from '../lib/types';
 
 // The server limits every hostel list to the hostels this person looks
@@ -36,10 +37,9 @@ function Loaded<T>({ query, testId, children }: { query: ReturnType<typeof useAp
 const beds = (h: HostelSummary) => <TickBar legend={false} segments={[{ label: 'Occupied', value: h.occupied_beds, tone: 'money' }]} total={h.total_beds} />;
 
 function HostelsCard({ area }: { area: string }) {
-  const { me } = useAuth();
   const query = useHostels();
   return (
-    <DataCard testId="hostel-occupancy" area={area} title="Beds" to={hasPermission(me, 'hostel.structure.manage') ? '/campus/hostel/buildings' : undefined} linkLabel="Open hostels and rooms">
+    <DataCard testId="hostel-occupancy" area={area} title="Beds" to="/campus/hostel/beds" linkLabel="Open the bed plan">
       <Loaded query={query} testId="loading-skeleton">
         {({ data }) => data.length === 0 ? <Quiet>No hostel is assigned to you. Ask an administrator to add you to one.</Quiet> : (
           <div className="form-stack">
@@ -159,7 +159,7 @@ function RollCallsCard({ area }: { area: string }) {
   const hostels = useHostels();
   const name = (id: string) => hostels.data?.data.find((h) => h.building_id === id)?.name ?? 'Hostel';
   return (
-    <DataCard testId="rollcall-status" area={area} title="Roll calls">
+    <DataCard testId="rollcall-status" area={area} title="Roll calls" to="/campus/hostel/roll-call" linkLabel="Take roll call">
       <Loaded query={query}>
         {({ data }) => (
           <RowList empty="No roll calls recorded yet." rows={data.slice(0, 5).map((r) => ({ id: r.id, title: name(r.building_id), sub: `${formatDate(r.roll_call_date)}, ${r.session}`, trailing: `${r.present_count} in, ${r.absent_count} absent` }))} />
@@ -182,9 +182,9 @@ export function WardenHome() {
   const absent = latest.reduce((n, r) => n + r.absent_count, 0);
   const tickets = sum('open_tickets');
   const kpis: Kpi[] = [
-    { testId: 'kpi-occupancy', label: all.length === 1 ? all[0].name : 'Beds filled', value: sum('total_beds') > 0 ? formatPercent(sum('occupied_beds') / sum('total_beds')) : '—', sub: `${formatCount(sum('occupied_beds'))} of ${formatCount(sum('total_beds'))} beds`, to: '/campus/hostel' },
+    { testId: 'kpi-occupancy', label: all.length === 1 ? all[0].name : 'Beds filled', value: sum('total_beds') > 0 ? formatPercent(sum('occupied_beds') / sum('total_beds')) : '—', sub: `${formatCount(sum('occupied_beds'))} of ${formatCount(sum('total_beds'))} beds`, to: '/campus/hostel/beds' },
     { testId: 'kpi-outpass-pending', label: 'Out now', value: formatCount(sum('out_now')), sub: 'Students outside', to: '/campus/hostel/gate' },
-    { testId: 'kpi-night-roll', label: 'Absent at last roll call', value: latest.length ? formatCount(absent) : '—', chip: absent > 0 ? { text: 'Check now', tone: 'alert' } : undefined, sub: latest[0] ? `${formatDate(latest[0].roll_call_date)}, ${latest[0].session}` : 'No roll call recorded yet', to: '/campus/hostel' },
+    { testId: 'kpi-night-roll', label: 'Absent at last roll call', value: latest.length ? formatCount(absent) : '—', chip: absent > 0 ? { text: 'Check now', tone: 'alert' } : undefined, sub: latest[0] ? `${formatDate(latest[0].roll_call_date)}, ${latest[0].session}` : 'No roll call recorded yet', to: '/campus/hostel/roll-call' },
     { testId: 'kpi-complaints', label: 'Open complaints', value: formatCount(tickets), chip: tickets > 0 ? { text: 'Waiting', tone: 'wait' } : { text: 'All clear', tone: 'good' }, sub: 'From students', to: '/campus/hostel' },
   ];
   return (
@@ -193,6 +193,7 @@ export function WardenHome() {
       <div className="bento">
         <WaitingCard area="bento-wide" />
         <OutNowCard area="bento-side" />
+        <NeedBedCard />
         <ComplaintsCard area="bento-half" />
         <VisitorsCard area="bento-half" />
       </div>
@@ -209,6 +210,7 @@ export function HostelPage() {
         <HostelsCard area="bento-half" />
         <RollCallsCard area="bento-half" />
         <WaitingCard only={['hostel']} title="Asking for a place" />
+        <NeedBedCard />
         <OutPassesCard area="bento-full" />
         <ComplaintsCard area="bento-half" />
         <VisitorsCard area="bento-half" />

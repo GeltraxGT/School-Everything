@@ -9,10 +9,13 @@ import { AuthProvider } from './lib/auth'
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      retry: 1,
+      retry: false, // lib/api.ts already retries
       staleTime: 30_000,
       refetchOnWindowFocus: false,
     },
+    // Offline, a save fails at once and says so. The default would hold it
+    // and send it later, when nobody is looking.
+    mutations: { networkMode: 'always' },
   },
 })
 
@@ -27,3 +30,8 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </StrictMode>,
 )
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  // After load, so it never competes with the first screen.
+  window.addEventListener('load', () => void navigator.serviceWorker.register('/sw.js').catch(() => undefined))
+}

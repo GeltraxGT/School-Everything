@@ -48,6 +48,9 @@ func (s *Service) CreateApplication(ctx context.Context, auth *identity.AuthCont
 	if !validUUID(req.AcademicYearID) {
 		return nil, errValidation("academic_year_id is not a valid UUID")
 	}
+	if err := s.ownStudent(ctx, auth, tenant, req.StudentID); err != nil {
+		return nil, err
+	}
 	if req.PreferredRoomType != "" && !validRoomType(req.PreferredRoomType) {
 		return nil, errValidation("preferred_room_type is invalid")
 	}
@@ -223,11 +226,11 @@ func (s *Service) ApproveApplication(ctx context.Context, auth *identity.AuthCon
 				next = applicationApproved
 				decided = true
 			}
-		case applicationUnderReview:
+		case applicationUnderReview, applicationWaitlisted:
 			next = applicationApproved
 			decided = true
 		default:
-			return errConflict("hostel.application_not_decidable", "Only a submitted or under-review application can be approved.")
+			return errConflict("hostel.application_not_decidable", "Only a request that is waiting for a decision can be approved.")
 		}
 		note := a.DecisionNote
 		if strings.TrimSpace(req.DecisionNote) != "" {
@@ -282,9 +285,9 @@ func (s *Service) RejectApplication(ctx context.Context, auth *identity.AuthCont
 			return fmt.Errorf("hostel: find application: %w", err)
 		}
 		switch a.Status {
-		case applicationSubmitted, applicationUnderReview:
+		case applicationSubmitted, applicationUnderReview, applicationWaitlisted:
 		default:
-			return errConflict("hostel.application_not_decidable", "Only a submitted or under-review application can be rejected.")
+			return errConflict("hostel.application_not_decidable", "Only a request that is waiting for a decision can be rejected.")
 		}
 		note := a.DecisionNote
 		if strings.TrimSpace(req.DecisionNote) != "" {
@@ -336,8 +339,11 @@ func (s *Service) WithdrawApplication(ctx context.Context, auth *identity.AuthCo
 			}
 			return fmt.Errorf("hostel: find application: %w", err)
 		}
+		if err := s.ownStudent(ctx, auth, tenant, a.StudentID); err != nil {
+			return errNotFound("Application")
+		}
 		switch a.Status {
-		case applicationSubmitted, applicationUnderReview:
+		case applicationSubmitted, applicationUnderReview, applicationWaitlisted:
 		default:
 			return errConflict("hostel.application_not_withdrawable", "Only a submitted or under-review application can be withdrawn.")
 		}
@@ -432,6 +438,20 @@ func checkAllocationPrereqs(ctx context.Context, tx pgx.Tx, tenant, studentID, b
 	if !approved {
 		return "", "", errConflict("hostel.application_not_approved", "Allocating a bed requires an approved application for the student and academic year.")
 	}
+	// The write locks the student row, so two requests at once cannot
+	// both pass the one-bed check below.
+	if err := setResidencyTx(ctx, tx, tenant, studentID, "hosteller"); err != nil {
+		return "", "", err
+	}
+	housed, err := existsRow(ctx, tx,
+		`SELECT count(*) FROM hostel_allocations
+		 WHERE tenant_id = $1 AND student_id = $2 AND status = 'active'`, tenant, studentID)
+	if err != nil {
+		return "", "", fmt.Errorf("hostel: check current bed: %w", err)
+	}
+	if housed {
+		return "", "", errConflict("hostel.student_has_bed", "This student already has a bed. Move them instead.")
+	}
 	var bedStatus string
 	var capacity int
 	err = tx.QueryRow(ctx,
@@ -456,6 +476,9 @@ func checkAllocationPrereqs(ctx context.Context, tx pgx.Tx, tenant, studentID, b
 	if !ok {
 		return "", "", errNotFound("Bed")
 	}
+	if err := checkBuildingOpenTx(ctx, tx, tenant, buildingID); err != nil {
+		return "", "", err
+	}
 	var active int
 	if err := tx.QueryRow(ctx,
 		`SELECT count(*) FROM hostel_allocations
@@ -476,6 +499,14 @@ func (s *Service) CreateAllocation(ctx context.Context, auth *identity.AuthConte
 	tenant, err := requirePermission(auth, permAllocationManage)
 	if err != nil {
 		return nil, err
+	}
+	if req.Direct {
+		if _, err := requirePermission(auth, permApplicationCreate); err != nil {
+			return nil, err
+		}
+		if _, limited := hostelScope(auth); limited {
+			return nil, errForbidden(permApplicationCreate)
+		}
 	}
 	if !validUUID(req.StudentID) {
 		return nil, errValidation("student_id is not a valid UUID")
@@ -504,6 +535,11 @@ func (s *Service) CreateAllocation(ctx context.Context, auth *identity.AuthConte
 		}
 		if !ok {
 			return errNotFound("Academic year")
+		}
+		if req.Direct {
+			if err := s.approveForBedTx(ctx, tx, auth, tenant, correlationID, req); err != nil {
+				return err
+			}
 		}
 		roomID, buildingID, err := checkAllocationPrereqs(ctx, tx, tenant, req.StudentID, req.BedID, req.AcademicYearID)
 		if err != nil {
@@ -678,6 +714,9 @@ func (s *Service) CheckOutAllocation(ctx context.Context, auth *identity.AuthCon
 		if err := freeBedTx(ctx, tx, tenant, updated.BedID); err != nil {
 			return fmt.Errorf("hostel: free bed: %w", err)
 		}
+		if err := endStayTx(ctx, tx, tenant, updated); err != nil {
+			return err
+		}
 		return appendEvent(ctx, s.outbox, tx, eventResidentCheckedOut, tenant, correlationID, map[string]any{
 			"allocation_id": updated.ID,
 			"bed_id":        updated.BedID,
@@ -751,6 +790,9 @@ func (s *Service) TransferAllocation(ctx context.Context, auth *identity.AuthCon
 		}
 		if !ok {
 			return errNotFound("Bed")
+		}
+		if err := checkBuildingOpenTx(ctx, tx, tenant, buildingID); err != nil {
+			return err
 		}
 		var active int
 		if err := tx.QueryRow(ctx,
@@ -828,6 +870,9 @@ func (s *Service) VacateAllocation(ctx context.Context, auth *identity.AuthConte
 		if err := freeBedTx(ctx, tx, tenant, updated.BedID); err != nil {
 			return fmt.Errorf("hostel: free bed: %w", err)
 		}
+		if err := endStayTx(ctx, tx, tenant, updated); err != nil {
+			return err
+		}
 		return nil
 	})
 	if err != nil {
@@ -860,6 +905,9 @@ func (s *Service) CreateWaitlistEntry(ctx context.Context, auth *identity.AuthCo
 	}
 	if !validUUID(req.StudentID) {
 		return nil, errValidation("student_id is not a valid UUID")
+	}
+	if err := s.ownStudent(ctx, auth, tenant, req.StudentID); err != nil {
+		return nil, err
 	}
 	if req.PreferredRoomType != "" && !validRoomType(req.PreferredRoomType) {
 		return nil, errValidation("preferred_room_type is invalid")
@@ -1004,6 +1052,9 @@ func (s *Service) CancelWaitlistEntry(ctx context.Context, auth *identity.AuthCo
 				return errNotFound("Waitlist entry")
 			}
 			return fmt.Errorf("hostel: find waitlist entry: %w", err)
+		}
+		if err := s.ownStudent(ctx, auth, tenant, w.StudentID); err != nil {
+			return errNotFound("Waitlist entry")
 		}
 		switch w.Status {
 		case waitlistWaiting, waitlistOffered:

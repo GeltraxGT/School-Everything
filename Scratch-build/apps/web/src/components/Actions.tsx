@@ -69,7 +69,7 @@ interface Queue {
 const MONEY = (r: Pending) => `${formatMoney(r.amount ?? 0, r.currency)}. ${r.reason ?? ''}`;
 export const QUEUES = {
   outpass: { label: 'Out-passes', one: 'Out-pass', perm: 'hostel.leave.approve', path: '/api/v1/hostel/out-passes', statuses: ['requested'], sub: (r) => `${r.reason}. ${formatDateTime(r.leave_at)} to ${formatDateTime(r.expected_return_at)}` },
-  hostel: { label: 'Hostel places', one: 'Hostel place', perm: 'hostel.allocation.manage', path: '/api/v1/hostel/applications', statuses: ['submitted', 'under_review'], sub: (r) => `Asked on ${formatDate(r.created_at)}` },
+  hostel: { label: 'Hostel places', one: 'Hostel place', perm: 'hostel.allocation.manage', path: '/api/v1/hostel/applications', statuses: ['submitted', 'under_review', 'waitlisted'], sub: (r) => `Asked on ${formatDate(r.created_at)}${r.status === 'waitlisted' ? '. On the waiting list' : ''}` },
   admission: { label: 'Admissions', one: 'Admission', perm: 'admissions.application.review', path: '/api/v1/admissions/applications', statuses: ['submitted', 'under_review'], sub: (r) => `Applied ${formatDate(r.created_at)}`, decide: true },
   refund: { label: 'Refunds', one: 'Refund', perm: 'finance.payment.refund', path: '/api/v1/finance/refunds', statuses: ['requested'], sub: MONEY, money: true },
   waiver: { label: 'Waivers', one: 'Waiver', perm: 'finance.payment.refund', path: '/api/v1/finance/waivers', statuses: ['requested'], sub: MONEY, money: true },

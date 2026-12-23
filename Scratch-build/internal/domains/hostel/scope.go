@@ -21,6 +21,11 @@ func hostelScope(auth *identity.AuthContext) (ids []string, limited bool) {
 		return nil, false
 	}
 	for _, role := range auth.ActiveMembership.Roles {
+		// A warden who is also a parent is still a warden of their own
+		// hostels only: a parent role reaches their children, no hostel.
+		if identity.MembershipIsOwnScoped(identity.Membership{Roles: []identity.RoleAssignment{role}}) {
+			continue
+		}
 		grants := false
 		for _, p := range identity.PermissionsFor(role) {
 			grants = grants || strings.HasPrefix(p, "hostel.")

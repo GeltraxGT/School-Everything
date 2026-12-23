@@ -10,9 +10,9 @@ test.describe('warden dashboard', () => {
 
   test('every KPI opens a screen the warden may use', async ({ page }) => {
     for (const [kpi, url] of [
-      ['kpi-occupancy', /\/campus\/hostel$/],
+      ['kpi-occupancy', /\/campus\/hostel\/beds$/],
       ['kpi-outpass-pending', /\/campus\/hostel\/gate$/],
-      ['kpi-night-roll', /\/campus\/hostel$/],
+      ['kpi-night-roll', /\/campus\/hostel\/roll-call$/],
       ['kpi-complaints', /\/campus\/hostel$/],
     ] as const) {
       await page.goto('/home');
@@ -22,7 +22,7 @@ test.describe('warden dashboard', () => {
   });
 
   test('the menu holds hostel work only, and other pages refuse', async ({ page }) => {
-    for (const item of ['nav-dashboard', 'nav-students', 'nav-hostel', 'nav-hostel-gate']) await expectNavVisible(page, item);
+    for (const item of ['nav-dashboard', 'nav-students', 'nav-hostel', 'nav-hostel-beds', 'nav-hostel-roll', 'nav-hostel-gate']) await expectNavVisible(page, item);
     for (const item of ['nav-hostel-buildings', 'nav-staff', 'nav-guardians', 'nav-admissions', 'nav-attendance', 'nav-results', 'nav-invoices', 'nav-transport', 'nav-library', 'nav-facilities', 'nav-notification-rules']) await expectNavHidden(page, item);
     await page.goto('/academics/results');
     await expectNoPermission(page);

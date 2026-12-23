@@ -33,11 +33,11 @@ test.describe('login on brand', () => {
 
   test('/login renders the Display title and a primary pill button', async ({ page }) => {
     await page.goto('/login');
-    const title = page.getByRole('heading', { name: 'School Platform', level: 1 });
+    const title = page.getByRole('heading', { name: 'Come on in', level: 1 });
     await expect(title).toBeVisible();
     const fontSize = await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
     expect(fontSize).toBeGreaterThanOrEqual(30);
     const radius = await page.getByTestId('login-submit').evaluate((el) => getComputedStyle(el).borderRadius);
-    expect(radius).toBe('26px');
+    expect(radius).toBe('999px');
   });
 });

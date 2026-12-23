@@ -5864,6 +5864,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "direct": {
+            "description": "Give the bed without a request; the approved application is recorded in the same step. Requires hostel.application.create across the school.",
+            "type": "boolean"
+          },
           "student_id": {
             "description": "Resident student.",
             "format": "uuid",
@@ -6343,6 +6347,162 @@
         "required": [
           "data",
           "pagination"
+        ],
+        "type": "object"
+      },
+      "HostelBedMapResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "beds": {
+            "items": {
+              "$ref": "#/components/schemas/HostelBedPlace"
+            },
+            "type": "array"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/HostelBedRequest"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "beds",
+          "waiting"
+        ],
+        "type": "object"
+      },
+      "HostelBedPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "allocation_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bed_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "bed_number": {
+            "type": "string"
+          },
+          "block_name": {
+            "type": "string"
+          },
+          "building_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "class_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "floor_number": {
+            "type": "integer"
+          },
+          "room_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "room_number": {
+            "type": "string"
+          },
+          "room_type": {
+            "type": "string"
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string"
+          },
+          "student_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "student_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bed_id",
+          "bed_number",
+          "status",
+          "room_id",
+          "room_number",
+          "room_type",
+          "floor_number",
+          "block_name",
+          "building_id",
+          "allocation_id",
+          "student_id",
+          "student_name",
+          "class_name",
+          "since"
+        ],
+        "type": "object"
+      },
+      "HostelBedRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "academic_year_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "accepted_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "building_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "class_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preferred_room_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "student_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "student_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "student_name",
+          "class_name",
+          "academic_year_id",
+          "building_id",
+          "preferred_room_type",
+          "accepted_at"
         ],
         "type": "object"
       },
@@ -6834,6 +6994,86 @@
         "required": [
           "data",
           "pagination"
+        ],
+        "type": "object"
+      },
+      "HostelFamilyChild": {
+        "additionalProperties": false,
+        "properties": {
+          "academic_year_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "application_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "application_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "bed_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hostel_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "room_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "student_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "name",
+          "academic_year_id",
+          "application_id",
+          "application_status",
+          "hostel_name",
+          "room_number",
+          "bed_number"
+        ],
+        "type": "object"
+      },
+      "HostelFamilyResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "children": {
+            "items": {
+              "$ref": "#/components/schemas/HostelFamilyChild"
+            },
+            "type": "array"
+          },
+          "hostels": {
+            "items": {
+              "$ref": "#/components/schemas/HostelOpenPlace"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "children",
+          "hostels"
         ],
         "type": "object"
       },
@@ -7395,6 +7635,31 @@
         "required": [
           "data",
           "pagination"
+        ],
+        "type": "object"
+      },
+      "HostelOpenPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "building_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "building_type": {
+            "type": "string"
+          },
+          "free_beds": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "building_id",
+          "name",
+          "building_type",
+          "free_beds"
         ],
         "type": "object"
       },
@@ -36562,6 +36827,70 @@
         "x-required-permission": "hostel.application.create"
       }
     },
+    "/api/v1/hostel/beds": {
+      "get": {
+        "description": "Every bed of the open hostels the caller may see, who has it, and the accepted students still without one. Requires permission hostel.allocation.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "operationId": "listHostelBeds",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostelBedMapResponse"
+                }
+              }
+            },
+            "description": "List hostel beds and who has them."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission hostel.allocation.read is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission hostel.allocation.read is required."
+          }
+        },
+        "summary": "List hostel beds and who has them",
+        "tags": [
+          "Hostel"
+        ],
+        "x-domain": "hostel",
+        "x-phase": 4,
+        "x-required-permission": "hostel.allocation.read"
+      }
+    },
     "/api/v1/hostel/beds/{bedId}": {
       "get": {
         "description": "Reads one HostelBed of the session tenant. Requires permission hostel.structure.read. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
@@ -38034,6 +38363,70 @@
         "x-domain": "hostel",
         "x-phase": 4,
         "x-required-permission": "hostel.structure.read"
+      }
+    },
+    "/api/v1/hostel/family": {
+      "get": {
+        "description": "Hostel requests and beds of the caller's own children, and the hostels a family can ask for. Never another family. Requires permission hostel.application.create. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "operationId": "getHostelFamily",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostelFamilyResponse"
+                }
+              }
+            },
+            "description": "Get the hostel places of a family."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission hostel.application.create is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission hostel.application.create is required."
+          }
+        },
+        "summary": "Get the hostel places of a family",
+        "tags": [
+          "Hostel"
+        ],
+        "x-domain": "hostel",
+        "x-phase": 4,
+        "x-required-permission": "hostel.application.create"
       }
     },
     "/api/v1/hostel/floors/{floorId}": {

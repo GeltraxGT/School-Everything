@@ -1,7 +1,7 @@
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
-import { canSeeSchoolWide, dashboardForRoles, dashboardKind, onlyHasRoles } from '../lib/permissions';
-import { eventName, dueLabel, formatCount, formatDate, formatDateTime, formatMoney, formatPercent, todayIso } from '../lib/format';
+import { canSeeSchoolWide, dashboardForRoles, dashboardKind, onlyHasRoles, sessionRoleNames } from '../lib/permissions';
+import { eventName, dueLabel, formatCount, formatDate, formatDateTime, formatMoney, formatPercent, isoDay, todayIso } from '../lib/format';
 import { useApiQuery, PageHeader, ErrorState, Skeleton, EmptyState, buttonStyle } from '../components/ui';
 import { KpiRow, type Kpi } from '../components/KpiCard';
 import { AttendanceTrend, ClassBars, CollectionGauge, ShareBarsCard, StepDownChart } from '../components/Charts';
@@ -11,6 +11,7 @@ import { ITEM_DESCRIPTIONS, useRoleOverride } from '../components/Shell';
 import { visibleNavGroups } from '../components/nav';
 import { WaitingCard, useWaiting } from '../components/Actions';
 import { WardenHome } from './Hostel';
+import { FamilyHostelCard } from './HostelBeds';
 import { ApiError } from '../lib/api';
 import { prettyFilterValue, tableCellStyle, tableHeadStyle } from '../components/ListChrome';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -373,7 +374,7 @@ function AttendanceHeatmap({
   for (let i = 4; i >= 0; i -= 1) {
     const d = new Date();
     d.setDate(d.getDate() - i);
-    days.push({ iso: d.toISOString().slice(0, 10), label: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) });
+    days.push({ iso: isoDay(d), label: d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' }) });
   }
   // A grade that holds sections is marked section by section, never itself.
   const rows = structures.data?.data ?? [];
@@ -464,6 +465,8 @@ function StaffHome() {
 }
 
 function FamilyDashboard() {
+  // A student signs in to the same screen, about themselves.
+  const whose = sessionRoleNames(useAuth().me).some((r) => r.includes('student')) ? 'Your' : 'Your child’s';
   // Scoped to the parent's own children only: the students list the
   // server returns for this session is already family-scoped.
   const students = useApiQuery<ListResponse<Student>>(['students', 'mine'], '/api/v1/students', { page_size: '5' });
@@ -495,8 +498,8 @@ function FamilyDashboard() {
     // CHANGES §4.3 item 4, same rule as the principal KPI: with
     // zero sessions there is no rate to show.
     { testId: 'kpi-my-attendance', label: 'Attendance this month', value: att ? (att.total_sessions === 0 ? 'No sessions marked yet' : formatPercent(att.attendance_percentage / 100)) : '—', chip: att && att.absent > 0 ? { text: `${att.absent} absent`, tone: 'alert' } : undefined, sub: child.first_name, to: `/academics/attendance?student_id=${child.id}` },
-    { testId: 'kpi-my-fees', label: 'Fees to pay', value: invoices.data ? formatMoney(due, bills[0]?.currency) : '—', chip: overdueBills > 0 ? { text: `${overdueBills} overdue`, tone: 'alert' } : undefined, sub: 'Your child’s invoices', to: `/finance/invoices?student_id=${child.id}` },
-    { testId: 'kpi-my-timetable', label: 'Timetable', value: 'Today', sub: 'Your child’s classes', to: '/academics/timetable' },
+    { testId: 'kpi-my-fees', label: 'Fees to pay', value: invoices.data ? formatMoney(due, bills[0]?.currency) : '—', chip: overdueBills > 0 ? { text: `${overdueBills} overdue`, tone: 'alert' } : undefined, sub: `${whose} invoices`, to: `/finance/invoices?student_id=${child.id}` },
+    { testId: 'kpi-my-timetable', label: 'Timetable', value: 'Today', sub: `${whose} classes`, to: '/academics/timetable' },
     { testId: 'kpi-my-messages', label: 'Messages', value: formatCount(unreadCount), chip: unreadCount > 0 ? { text: 'To read', tone: 'wait' } : undefined, sub: 'Unread', to: '/messages' },
   ];
   return (
@@ -513,6 +516,7 @@ function FamilyDashboard() {
             <RowList empty="No invoices yet." rows={bills.slice(0, 4).map((i) => ({ id: i.id, title: i.invoice_number, sub: i.outstanding_amount > 0 ? dueLabel(i.due_date) : 'Nothing to pay', to: `/finance/invoices/${i.id}`, trailing: <StatusPill status={i.status} /> }))} />
           )}
         </DataCard>
+        <FamilyHostelCard />
       </div>
       <Quiet>
         Viewing <Link to={`/students/${child.id}`}>{child.first_name} {child.last_name}</Link> (admission {child.admission_number}).

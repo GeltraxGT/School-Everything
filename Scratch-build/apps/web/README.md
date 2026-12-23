@@ -1,4 +1,4 @@
-# School Platform — web dashboard (`apps/web`)
+# EduConnect — web dashboard (`apps/web`)
 
 The second surface of the one connected product (brief §5): the React
 web dashboard for staff, warden, accountant and family roles, themed

@@ -225,6 +225,9 @@ type HostelAllocationCreateRequest struct {
 	StudentID      string `json:"student_id"`
 	BedID          string `json:"bed_id"`
 	AcademicYearID string `json:"academic_year_id"`
+	// Direct gives a bed without a request: the approved application
+	// is recorded in the same step. Needs hostel.application.create.
+	Direct bool `json:"direct,omitempty"`
 }
 
 // HostelAllocationTransferRequest is the POST .../transfer body.

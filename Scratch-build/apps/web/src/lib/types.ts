@@ -322,6 +322,42 @@ export interface HostelOutPass {
   created_at: string;
 }
 
+export type RollStatus = 'present' | 'absent' | 'on_leave';
+
+export interface HostelBedPlace {
+  bed_id: string;
+  bed_number: string;
+  status: string;
+  room_id: string;
+  room_number: string;
+  room_type: string;
+  floor_number: number;
+  block_name: string;
+  building_id: string;
+  allocation_id: string | null;
+  student_id: string | null;
+  student_name: string | null;
+  class_name: string | null;
+  since: string | null;
+}
+
+export interface HostelBedRequest {
+  student_id: string;
+  student_name: string;
+  class_name: string | null;
+  academic_year_id: string;
+  building_id: string | null;
+  preferred_room_type: string | null;
+  accepted_at: string;
+}
+
+export interface HostelBedMap { beds: HostelBedPlace[]; waiting: HostelBedRequest[] }
+
+export interface HostelFamily {
+  children: { student_id: string; name: string; academic_year_id: string; application_id: string | null; application_status: string | null; hostel_name: string | null; room_number: string | null; bed_number: string | null }[];
+  hostels: { building_id: string; name: string; building_type: string; free_beds: number }[];
+}
+
 export interface HostelRollCall {
   id: string;
   building_id: string;
@@ -329,6 +365,7 @@ export interface HostelRollCall {
   session: string;
   present_count: number;
   absent_count: number;
+  records: { student_id: string; status: RollStatus }[];
   created_at: string;
 }
 

@@ -50,9 +50,9 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
   // no-permission line instead of a generic error icon.
   const illustrationSrc =
     error instanceof ApiError && error.status === 0
-      ? '/illustrations/line-offline.png'
+      ? '/illustrations/small/offline.webp'
       : error instanceof ApiError && error.status === 403
-        ? '/illustrations/line-no-permission.png'
+        ? '/illustrations/small/no-permission.webp'
         : undefined;
   return (
     <div data-testid="error-state" role="alert" style={panelStyle}>
@@ -91,7 +91,7 @@ export function EmptyState({ title, body, action, illustrationSrc }: { title: st
 export function NoPermission() {
   return (
     <div data-testid="no-permission" style={panelStyle}>
-      <img src="/illustrations/line-no-permission.png" alt="" style={{ filter: 'grayscale(1)', height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
+      <img src="/illustrations/small/no-permission.webp" alt="" style={{ filter: 'grayscale(1)', height: 120, width: 'auto', maxWidth: '100%', objectFit: 'contain', display: 'block', marginBottom: 'var(--spacing-md)' }} />
       <p style={{ margin: 0, fontWeight: 600 }}>Not available for your role</p>
       <p style={{ color: 'var(--color-textTextSecondary)', margin: 'var(--spacing-sm) 0' }}>
         This section is not part of your role. The items you can use are in the Explore menu.

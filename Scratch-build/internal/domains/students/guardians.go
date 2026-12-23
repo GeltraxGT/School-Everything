@@ -255,6 +255,17 @@ func (s *Service) visibleGuardianIDs(ctx context.Context, tenant string, auth *i
 	if canManage(auth) {
 		return nil, false, nil
 	}
+	if students, limited, err := s.hostelStudentIDs(ctx, tenant, auth); err != nil {
+		return nil, false, err
+	} else if limited {
+		rows, err := s.db.Pool().Query(ctx, `
+			SELECT DISTINCT guardian_id::text FROM guardian_relationships WHERE tenant_id = $1 AND student_id::text = ANY($2)`, tenant, students)
+		if err != nil {
+			return nil, false, fmt.Errorf("guardians: guardians of hostel students: %w", err)
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		return ids, true, err
+	}
 	if auth == nil || auth.ActiveMembership == nil || !identity.MembershipIsOwnScoped(*auth.ActiveMembership) {
 		return nil, false, nil
 	}

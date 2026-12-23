@@ -185,6 +185,9 @@ func (s *Service) visibleStudentIDs(ctx context.Context, tenant string, auth *id
 	if canManage(auth) {
 		return nil, false, nil
 	}
+	if ids, limited, err := s.hostelStudentIDs(ctx, tenant, auth); err != nil || limited {
+		return ids, limited, err
+	}
 	if auth == nil || auth.ActiveMembership == nil || !identity.MembershipIsOwnScoped(*auth.ActiveMembership) {
 		return nil, false, nil
 	}
@@ -231,6 +234,57 @@ func (s *Service) visibleStudentIDs(ctx context.Context, tenant string, auth *id
 		out = append(out, id)
 	}
 	return out, true, nil
+}
+
+// hostelStudentIDs narrows a warden of named hostels to the students of
+// those hostels: whoever last had a bed there, and whoever is asking
+// for one. limited is false when another role reads students widely.
+// A warden who is also a parent keeps their own children.
+func (s *Service) hostelStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error) {
+	if auth == nil || auth.ActiveMembership == nil {
+		return nil, false, nil
+	}
+	buildings, warden := []string{}, false
+	for _, role := range auth.ActiveMembership.Roles {
+		if role.ScopeType == "hostel_building" {
+			warden = true
+			buildings = append(buildings, role.ScopeID)
+			continue
+		}
+		if identity.MembershipIsOwnScoped(identity.Membership{Roles: []identity.RoleAssignment{role}}) {
+			continue
+		}
+		for _, p := range identity.PermissionsFor(role) {
+			if p == permStudentRead {
+				return nil, false, nil
+			}
+		}
+	}
+	if !warden {
+		return nil, false, nil
+	}
+	rows, err := s.db.Pool().Query(ctx, `
+		SELECT student_id::text FROM (
+			SELECT DISTINCT ON (student_id) student_id, building_id FROM hostel_allocations
+			WHERE tenant_id = $1 ORDER BY student_id, (status = 'active') DESC, created_at DESC) latest
+		WHERE building_id::text = ANY($2)
+		UNION
+		SELECT p.student_id::text FROM hostel_applications p
+		WHERE p.tenant_id = $1 AND p.building_id::text = ANY($2) AND p.status IN ('submitted', 'under_review', 'approved', 'waitlisted')
+		  AND NOT EXISTS (SELECT 1 FROM hostel_allocations a WHERE a.tenant_id = $1 AND a.student_id = p.student_id AND a.status = 'active')
+		UNION
+		SELECT id::text FROM students WHERE tenant_id = $1 AND user_id = $3
+		UNION
+		SELECT gr.student_id::text FROM guardian_relationships gr JOIN guardians g ON g.id = gr.guardian_id
+		WHERE gr.tenant_id = $1 AND g.tenant_id = $1 AND g.user_id = $3`, tenant, buildings, auth.User.ID)
+	if err != nil {
+		return nil, false, fmt.Errorf("students: hostel students: %w", err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, false, fmt.Errorf("students: hostel student rows: %w", err)
+	}
+	return ids, true, nil
 }
 
 // VisibleStudentIDs returns the student ids the caller may see,
