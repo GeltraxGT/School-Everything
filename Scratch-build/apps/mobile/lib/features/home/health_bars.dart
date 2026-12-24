@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/glass.dart';
 import '../../theme/app_theme.dart';
 import '../../core/ui/motion.dart';
 import '../../theme/theme_mode.dart';
@@ -147,7 +148,7 @@ class HealthBars extends StatelessWidget {
           height: barHeight,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: colors.surfaceChip,
+              color: schoolTrack(colors),
               borderRadius: BorderRadius.circular(SchoolRadius.pill),
             ),
             child: Align(

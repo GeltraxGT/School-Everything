@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
+import '../../core/ui/pickers.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
 import '../../core/models/models.dart';
@@ -21,9 +22,14 @@ import 'campus_widgets.dart';
 /// buttons and lets the server decide, showing a 403 reason when
 /// the account may not record.
 class TransportPage extends StatefulWidget {
-  const TransportPage({super.key, required this.apiClient});
+  const TransportPage({
+    super.key,
+    required this.apiClient,
+    this.initialChildId,
+  });
 
   final ApiClient apiClient;
+  final String? initialChildId;
 
   @override
   State<TransportPage> createState() => _TransportPageState();
@@ -34,7 +40,7 @@ class _TransportPageState extends State<TransportPage> {
   late final AcademicRepository _academics;
 
   List<StudentRecord> _students = const [];
-  String? _selectedStudentId;
+  late String? _selectedStudentId = widget.initialChildId;
   List<AcademicYear> _years = const [];
   List<TransportRoute> _routes = const [];
   final Map<String, List<TransportStop>> _stopsByRoute = {};
@@ -64,9 +70,9 @@ class _TransportPageState extends State<TransportPage> {
       final selectedId = students.isEmpty
           ? null
           : (_selectedStudentId != null &&
-                      students.any((s) => s.id == _selectedStudentId)
-                  ? _selectedStudentId
-                  : students.first.id);
+                    students.any((s) => s.id == _selectedStudentId)
+                ? _selectedStudentId
+                : students.first.id);
       if (!mounted) return;
       setState(() {
         _students = students;
@@ -124,9 +130,9 @@ class _TransportPageState extends State<TransportPage> {
 
   void _showErrorSnack(Object e) {
     final message = e is ApiError ? e.message : e.toString();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _runAction(Future<void> Function() action) async {
@@ -181,7 +187,8 @@ class _TransportPageState extends State<TransportPage> {
     if (_students.isEmpty) {
       return ScreenStates.empty(
         title: 'No students linked',
-        body: 'No student record is visible to this account yet. '
+        body:
+            'No student record is visible to this account yet. '
             'Ask your institution to link a student to this account.',
       );
     }
@@ -189,36 +196,47 @@ class _TransportPageState extends State<TransportPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
         children: [
+          // The picker brings its own 16 gutter.
           StudentPicker(
             students: _students,
             selectedId: _selectedStudentId,
             onSelected: _selectStudent,
           ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            onPressed: _submitting ? null : _showRequestDialog,
-            icon: const Icon(CupertinoIcons.add),
-            label: const Text('Request a route assignment'),
-          ),
-          const SizedBox(height: 12),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(
-                _error!.message,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  onPressed: _submitting ? null : _showRequestDialog,
+                  icon: const Icon(CupertinoIcons.add),
+                  label: const Text('Request a route assignment'),
+                ),
+                const SizedBox(height: 16),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: Text(
+                      _error!.message,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                if (items.isEmpty)
+                  const SectionPlaceholder(
+                    title: 'No transport assignment',
+                    body: 'No route is assigned to this student yet.',
+                    state: SectionState.empty,
+                  )
+                else
+                  for (final assignment in items) _assignmentCard(assignment),
+              ],
             ),
-          if (items.isEmpty)
-            const SectionPlaceholder(
-              title: 'No transport assignment',
-              body: 'No route is assigned to this student yet.',
-              state: SectionState.empty,
-            )
-          else
-            for (final assignment in items) _assignmentCard(assignment),
+          ),
         ],
       ),
     );
@@ -237,8 +255,8 @@ class _TransportPageState extends State<TransportPage> {
               children: [
                 Expanded(
                   child: Text(
-                    route?.displayName ?? 'Route ${assignment.routeId}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    route?.displayName ?? 'Route',
+                    style: cardTitleStyle(context),
                   ),
                 ),
                 StatusChip(
@@ -257,47 +275,54 @@ class _TransportPageState extends State<TransportPage> {
               value: stop == null
                   ? 'Stop ${assignment.stopId}'
                   : '${stop.name} (#${stop.sequence})'
-                      '${stop.pickupTime == null ? '' : ' at ${stop.pickupTime}'}',
+                        '${stop.pickupTime == null ? '' : ' at ${stop.pickupTime}'}',
             ),
-            DetailRow(label: 'Pickup', value: assignment.pickupStatus),
-            DetailRow(label: 'Drop', value: assignment.dropStatus),
+            DetailRow(
+              label: 'Pickup',
+              value: humanizeStatus(assignment.pickupStatus),
+            ),
+            DetailRow(
+              label: 'Drop',
+              value: humanizeStatus(assignment.dropStatus),
+            ),
             if (assignment.isActive) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   if (assignment.pickupPending)
                     FilledButton(
                       onPressed: _submitting
                           ? null
                           : () => _runAction(
-                                () => _repo.recordPickup(
-                                  assignmentId: assignment.id,
-                                  status: 'picked_up',
-                                  recordedAt: DateTime.now(),
-                                ),
+                              () => _repo.recordPickup(
+                                assignmentId: assignment.id,
+                                status: 'picked_up',
+                                recordedAt: DateTime.now(),
                               ),
+                            ),
                       child: const Text('Record pickup'),
                     ),
                   if (assignment.dropPending)
-                    FilledButton(
+                    OutlinedButton(
                       onPressed: _submitting
                           ? null
                           : () => _runAction(
-                                () => _repo.recordDrop(
-                                  assignmentId: assignment.id,
-                                  status: 'dropped',
-                                  recordedAt: DateTime.now(),
-                                ),
+                              () => _repo.recordDrop(
+                                assignmentId: assignment.id,
+                                status: 'dropped',
+                                recordedAt: DateTime.now(),
                               ),
+                            ),
                       child: const Text('Record drop'),
                     ),
-                  TextButton(
+                  OutlinedButton(
                     onPressed: _submitting
                         ? null
                         : () => _runAction(
-                              () => _repo.cancelAssignment(assignment.id),
-                            ),
+                            () => _repo.cancelAssignment(assignment.id),
+                          ),
                     child: const Text('Cancel assignment'),
                   ),
                 ],
@@ -321,8 +346,9 @@ class _TransportPageState extends State<TransportPage> {
       );
       return;
     }
-    String yearId =
-        _years.firstWhere((y) => y.isActive, orElse: () => _years.first).id;
+    String yearId = _years
+        .firstWhere((y) => y.isActive, orElse: () => _years.first)
+        .id;
     String routeId = _routes.first.id;
     String? stopId;
     final submitted = await showDialog<bool>(
@@ -334,45 +360,29 @@ class _TransportPageState extends State<TransportPage> {
             title: const Text('Request a route assignment'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
+              spacing: 12,
               children: [
-                DropdownButtonFormField<String>(
-                  initialValue: yearId,
-                  decoration:
-                      const InputDecoration(labelText: 'Academic year'),
-                  items: [
-                    for (final y in _years)
-                      DropdownMenuItem(value: y.id, child: Text(y.name)),
-                  ],
+                SheetDropdown<String>(
+                  label: 'Academic year',
+                  value: yearId,
+                  options: [for (final y in _years) (y.id, y.name)],
+                  onChanged: (v) => setDialogState(() => yearId = v),
+                ),
+                SheetDropdown<String>(
+                  label: 'Route',
+                  value: routeId,
+                  options: [for (final r in _routes) (r.id, r.displayName)],
                   onChanged: (v) {
-                    if (v != null) setDialogState(() => yearId = v);
+                    setDialogState(() {
+                      routeId = v;
+                      stopId = null;
+                    });
                   },
                 ),
-                DropdownButtonFormField<String>(
-                  initialValue: routeId,
-                  decoration: const InputDecoration(labelText: 'Route'),
-                  items: [
-                    for (final r in _routes)
-                      DropdownMenuItem(
-                        value: r.id,
-                        child: Text(r.displayName),
-                      ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      setDialogState(() {
-                        routeId = v;
-                        stopId = null;
-                      });
-                    }
-                  },
-                ),
-                DropdownButtonFormField<String>(
-                  initialValue: stopId,
-                  decoration: const InputDecoration(labelText: 'Stop'),
-                  items: [
-                    for (final s in stops)
-                      DropdownMenuItem(value: s.id, child: Text(s.name)),
-                  ],
+                SheetDropdown<String>(
+                  label: 'Stop',
+                  value: stopId,
+                  options: [for (final s in stops) (s.id, s.name)],
                   onChanged: (v) => setDialogState(() => stopId = v),
                 ),
               ],

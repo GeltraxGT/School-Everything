@@ -25,10 +25,13 @@ String greetingFor(DateTime now) => now.hour < 12
 /// Title at the left of the shell's top bar, level with the round
 /// buttons: the tab name, or on Home a greeting over the first name.
 class ShellTitle extends StatelessWidget {
-  const ShellTitle(this.title, {super.key, this.eyebrow});
+  const ShellTitle(this.title, {super.key, this.eyebrow, this.color});
 
   final String title;
   final String? eyebrow;
+
+  /// White on the sky; null keeps the page's text colours.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +44,7 @@ class ShellTitle extends StatelessWidget {
           Text(
             eyebrow!,
             style: SchoolType.caption.copyWith(
-              color: colors.textTextSecondary,
+              color: color ?? colors.textTextSecondary,
               fontWeight: FontWeight.w500,
             ),
             textScaler: MediaQuery.textScalerOf(
@@ -55,9 +58,9 @@ class ShellTitle extends StatelessWidget {
           style: SchoolType.display.copyWith(
             fontSize: 26,
             height: 1.15,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w500,
             letterSpacing: -0.6,
-            color: colors.textTextPrimary,
+            color: color ?? colors.textTextPrimary,
           ),
           textScaler: MediaQuery.textScalerOf(
             context,

@@ -91,7 +91,7 @@ func main() {
 		reg.Register(students.ModuleWithService(studentsSvc, identitySvc))
 		reg.Register(admissions.ModuleWithService(admissions.NewService(db), identitySvc))
 		reg.Register(academics.ModuleWithService(academics.NewService(db.Pool(), identitySvc)))
-		reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()), identitySvc))
+		reg.Register(timetable.ModuleWithService(timetable.NewService(db.Pool()).WithStudentScope(studentsSvc), identitySvc))
 		reg.Register(attendance.ModuleWithService(attendance.NewService(db.Pool()).WithSlotReader(timetable.NewService(db.Pool())).WithStudentScope(studentsSvc), identitySvc))
 		reg.Register(assessment.ModuleWithService(assessment.NewService(db, identitySvc).WithStudentScope(studentsSvc)))
 		reg.Register(hostel.ModuleWithService(hostel.NewService(db, identitySvc).WithStudentScope(studentsSvc)))

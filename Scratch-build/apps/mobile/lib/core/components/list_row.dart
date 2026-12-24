@@ -15,12 +15,8 @@ String formatIndianRupees(int paise) {
   final negative = paise < 0;
   final rupees = (paise.abs() / 100).floor();
   final digits = rupees.toString();
-  final tail = digits.length > 3
-      ? digits.substring(digits.length - 3)
-      : digits;
-  var head = digits.length > 3
-      ? digits.substring(0, digits.length - 3)
-      : '';
+  final tail = digits.length > 3 ? digits.substring(digits.length - 3) : digits;
+  var head = digits.length > 3 ? digits.substring(0, digits.length - 3) : '';
   final groups = <String>[];
   while (head.length > 2) {
     groups.insert(0, head.substring(head.length - 2));
@@ -93,7 +89,11 @@ class MoneyAmount extends StatelessWidget {
 enum PillKind { neutral, success, warning, danger, info }
 
 class StatusPill extends StatelessWidget {
-  const StatusPill({super.key, required this.label, this.kind = PillKind.neutral});
+  const StatusPill({
+    super.key,
+    required this.label,
+    this.kind = PillKind.neutral,
+  });
 
   final String label;
   final PillKind kind;
@@ -184,7 +184,10 @@ class SubjectChip extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           SizedBox(width: SchoolSpacing.xs),
-          Text(label, style: SchoolType.caption.copyWith(color: colors.textTextPrimary)),
+          Text(
+            label,
+            style: SchoolType.caption.copyWith(color: colors.textTextPrimary),
+          ),
         ],
       ),
     );
@@ -312,13 +315,18 @@ class ListRow extends StatelessWidget {
         ],
       ),
     );
-    if (onTap == null) return row;
-    return InkWell(
-      onTap: enabled ? onTap : null,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: schoolMinTarget(context)),
-        child: row,
+    // 56 high at least, with the content centred.
+    final sized = ConstrainedBox(
+      constraints: const BoxConstraints(
+        minHeight: SchoolSpacing.xxxl + SchoolSpacing.sm,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [row],
       ),
     );
+    if (onTap == null) return sized;
+    return InkWell(onTap: enabled ? onTap : null, child: sized);
   }
 }

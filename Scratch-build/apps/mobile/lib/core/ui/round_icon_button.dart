@@ -2,15 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
-import 'glass.dart';
 import 'motion.dart';
+import 'sky.dart';
 
 /// Round icon button (phoneUI §1 Parent Home, ref 8 top-right
 /// controls).
 ///
-/// A [SchoolTouch.minTarget] [Glass] circle, icon in the token primary
-/// text colour. The accent variant tints the glass with [SchoolColors.brandPrimary]
-/// and tints the icon [SchoolColors.brandOnPrimary]; it is for the
+/// A [SchoolTouch.minTarget] circle: solid [SchoolColors.skyRow] with an
+/// ink icon, or, with [onSky], a clear white-tinted circle with a
+/// [SchoolColors.skyOn] icon. The accent variant is solid
+/// [SchoolColors.brandPrimary] with [SchoolColors.brandOnPrimary]; it is for the
 /// single primary round action on a screen, not for every button.
 /// Presses use [Pressable] (scale 0.97, or opacity only under
 /// reduced motion).
@@ -30,6 +31,7 @@ class RoundIconButton extends StatelessWidget {
     required this.onPressed,
     this.tooltip,
     this.accent = false,
+    this.onSky = false,
     this.size,
     this.semanticsLabel,
   });
@@ -38,6 +40,9 @@ class RoundIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final String? tooltip;
   final bool accent;
+
+  /// Sits on the sky: clear circle, white icon.
+  final bool onSky;
   final double? size;
   final String? semanticsLabel;
 
@@ -48,23 +53,45 @@ class RoundIconButton extends StatelessWidget {
     final enabled = onPressed != null;
     final foreground = accent
         ? colors.brandOnPrimary
+        : onSky
+        ? colors.skyOn
         : enabled
         ? colors.textTextPrimary
         : colors.textTextMuted;
+    final face = SizedBox(
+      width: diameter,
+      height: diameter,
+      child: Icon(icon, size: 20, color: foreground),
+    );
+    final highContrast = schoolModeOf(context) == SchoolThemeMode.highContrast;
     return Tooltip(
       message: tooltip ?? '',
       child: Pressable(
         onTap: onPressed,
         semanticsLabel: semanticsLabel ?? tooltip ?? 'Action',
-        child: Glass(
-          shape: const CircleBorder(),
-          tint: accent ? colors.brandPrimary : null,
-          child: SizedBox(
-            width: diameter,
-            height: diameter,
-            child: Icon(icon, size: 20, color: foreground),
-          ),
-        ),
+        child: onSky && !accent
+            ? DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: highContrast
+                      ? colors.skyTop
+                      : colors.skyOn.withValues(alpha: 0.16),
+                  border: Border.all(
+                    color: highContrast
+                        ? colors.skyOn
+                        : colors.skyOn.withValues(alpha: 0.28),
+                  ),
+                ),
+                child: face,
+              )
+            : DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: accent ? colors.brandPrimary : colors.skyRow,
+                  border: skyEdge(context),
+                ),
+                child: face,
+              ),
       ),
     );
   }

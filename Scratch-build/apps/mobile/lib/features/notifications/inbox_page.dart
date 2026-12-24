@@ -6,7 +6,6 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/notifications/notification_service.dart';
-import '../../core/ui/illustrations.dart';
 import '../../core/ui/ui.dart';
 import '../../theme/app_theme.dart';
 import '../home/section_placeholder.dart';
@@ -127,9 +126,9 @@ class _InboxPageState extends State<InboxPage> {
       });
     } on ApiError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
       return;
     }
@@ -161,11 +160,17 @@ class _InboxPageState extends State<InboxPage> {
       await _load();
     } on ApiError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
+  }
+
+  static String _eyebrow(String? category) {
+    if (category == null || category.isEmpty) return 'Notice';
+    final text = category.replaceAll('_', ' ');
+    return '${text[0].toUpperCase()}${text.substring(1)}';
   }
 
   @override
@@ -181,9 +186,7 @@ class _InboxPageState extends State<InboxPage> {
     if (_result?.notImplemented == true) {
       return const SectionPlaceholder(
         title: 'Notifications are not available yet',
-        body: 'The server reports the inbox as not implemented. '
-            'Nothing here is hidden: the inbox will appear once the '
-            'backend serves it.',
+        body: 'Notices will show up here once your school turns them on.',
         state: SectionState.notImplemented,
       );
     }
@@ -192,13 +195,12 @@ class _InboxPageState extends State<InboxPage> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          // The gear sits 12 inside its button, so 4 puts it at 16.
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 0),
           child: Row(
             children: [
               Text(
-                unread > 0
-                    ? '$unread unread'
-                    : 'All caught up',
+                unread > 0 ? '$unread unread' : 'All caught up',
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const Spacer(),
@@ -210,15 +212,16 @@ class _InboxPageState extends State<InboxPage> {
               IconButton(
                 icon: const Icon(CupertinoIcons.gear),
                 tooltip: 'Notification preferences',
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (context) => NotificationPreferencesPage(
-                      apiClient: widget.apiClient,
-                      notificationService: widget.notificationService,
-                      biometric: widget.biometric,
+                onPressed: () =>
+                    Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute<void>(
+                        builder: (context) => NotificationPreferencesPage(
+                          apiClient: widget.apiClient,
+                          notificationService: widget.notificationService,
+                          biometric: widget.biometric,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
               ),
             ],
           ),
@@ -227,31 +230,29 @@ class _InboxPageState extends State<InboxPage> {
           child: items.isEmpty
               ? ScreenStates.empty(
                   title: 'No notifications',
-                  body: 'When your institution sends you a notice, it will show up here.',
+                  body:
+                      'When your institution sends you a notice, it will show up here.',
                 )
               : RefreshIndicator(
                   onRefresh: _load,
                   child: ListView.separated(
-                    padding: const EdgeInsets.all(SchoolSpacing.lg),
+                    padding: const EdgeInsets.fromLTRB(
+                      SchoolSpacing.lg,
+                      SchoolSpacing.sm,
+                      SchoolSpacing.lg,
+                      120,
+                    ),
                     itemCount: items.length,
                     separatorBuilder: (_, _) =>
-                        const SizedBox(height: SchoolSpacing.md),
+                        const SizedBox(height: SchoolSpacing.sm),
                     itemBuilder: (context, index) {
                       final item = items[index];
                       if (index == 0) {
                         // The newest notice leads as a hero (phoneUI ref 10).
-                        final banner =
-                            SchoolIllustrations.heroBannerForNotice(item.title);
                         return HeroPromoCard(
-                          eyebrow: item.category ?? 'Notice',
+                          eyebrow: _eyebrow(item.category),
                           headline: item.title,
                           linkLabel: 'Read',
-                          trailingImage: banner == null
-                              ? null
-                              : SchoolIllustrations.image(
-                                  banner,
-                                  semanticsLabel: item.category ?? 'Notice',
-                                ),
                           onTap: () => _openNotification(item),
                         );
                       }

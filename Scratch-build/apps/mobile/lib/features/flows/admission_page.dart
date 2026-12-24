@@ -7,6 +7,7 @@ import '../../core/models/campus_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/illustrations.dart';
+import '../../core/ui/choice_tile.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/tint_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
@@ -136,8 +137,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
       _lastName.text.trim().isNotEmpty &&
       _dob != null;
 
-  bool get _applyingForValid =>
-      _structureId != null && _academicYearId != null;
+  bool get _applyingForValid => _structureId != null && _academicYearId != null;
 
   bool get _canContinue =>
       _submitted == null &&
@@ -157,8 +157,8 @@ class _AdmissionPageState extends State<AdmissionPage> {
         state: _step > 0
             ? VerticalStepState.complete
             : _step == 0
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Applying for',
@@ -166,8 +166,8 @@ class _AdmissionPageState extends State<AdmissionPage> {
         state: _step > 1
             ? VerticalStepState.complete
             : _step == 1
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Review',
@@ -175,14 +175,19 @@ class _AdmissionPageState extends State<AdmissionPage> {
         state: _submitted != null
             ? VerticalStepState.complete
             : _step == 2
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
     ];
   }
 
-  void _pickGrade(String optionKey, String structureId,
-      String? academicYearId, String gradeLabel, String yearLabel) {
+  void _pickGrade(
+    String optionKey,
+    String structureId,
+    String? academicYearId,
+    String gradeLabel,
+    String yearLabel,
+  ) {
     setState(() {
       _gradeOptionKey = optionKey;
       _structureId = structureId;
@@ -290,27 +295,20 @@ class _AdmissionPageState extends State<AdmissionPage> {
         TextField(
           controller: _firstName,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Applicant first name',
-          ),
+          decoration: const InputDecoration(labelText: 'Applicant first name'),
           onChanged: (_) => setState(() {}),
         ),
-        SizedBox(height: SchoolSpacing.md),
+        SizedBox(height: SchoolSpacing.lg),
         TextField(
           controller: _lastName,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Applicant last name',
-          ),
+          decoration: const InputDecoration(labelText: 'Applicant last name'),
           onChanged: (_) => setState(() {}),
         ),
-        SizedBox(height: SchoolSpacing.md),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
+        SizedBox(height: SchoolSpacing.lg),
+        PickerTile(
           title: const Text('Date of birth'),
-          subtitle: Text(
-            _dob == null ? 'Pick a date' : shortDate(_dob!),
-          ),
+          subtitle: Text(_dob == null ? 'Pick a date' : shortDate(_dob!)),
           trailing: const Icon(CupertinoIcons.calendar),
           onTap: _pickDob,
         ),
@@ -357,11 +355,13 @@ class _AdmissionPageState extends State<AdmissionPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final structure in _structures)
-                  RadioListTile<String>(
+                  ChoiceTile<String>(
                     title: Text(structure.name),
                     subtitle: structure.code == null
-                        ? Text(structure.kind)
-                        : Text('${structure.kind} · ${structure.code}'),
+                        ? Text(humanizeStatus(structure.kind))
+                        : Text(
+                            '${humanizeStatus(structure.kind)} · ${structure.code}',
+                          ),
                     value: 'server:${structure.id}',
                   ),
               ],
@@ -371,9 +371,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
           SizedBox(height: SchoolSpacing.sm),
           Text(
             'Or the same grade as one of your children',
-            style: SchoolType.body.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.body.copyWith(color: colors.textTextSecondary),
           ),
           RadioGroup<String>(
             groupValue: _gradeOptionKey,
@@ -397,7 +395,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final child in childOptions)
-                  RadioListTile<String>(
+                  ChoiceTile<String>(
                     title: Text('Same grade as ${child.displayName}'),
                     value: 'child:${child.id}',
                   ),
@@ -409,9 +407,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
           SizedBox(height: SchoolSpacing.sm),
           Text(
             _structuresNote!,
-            style: SchoolType.caption.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
           ),
         ],
         if (!canPick)
@@ -426,9 +422,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
           SizedBox(height: SchoolSpacing.lg),
           Text(
             'Academic year',
-            style: SchoolType.title.copyWith(
-              color: colors.textTextPrimary,
-            ),
+            style: SchoolType.title.copyWith(color: colors.textTextPrimary),
           ),
           SizedBox(height: SchoolSpacing.sm),
           RadioGroup<String>(
@@ -443,7 +437,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final year in _years)
-                  RadioListTile<String>(
+                  ChoiceTile<String>(
                     title: Text(year.name),
                     subtitle: _yearRange(year) == null
                         ? null
@@ -461,9 +455,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
           SizedBox(height: SchoolSpacing.sm),
           Text(
             _yearsNote!,
-            style: SchoolType.caption.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
           ),
         ],
       ],
@@ -539,17 +531,13 @@ class _AdmissionPageState extends State<AdmissionPage> {
           Text(
             'Application submitted for ${submitted.applicantName}.',
             textAlign: TextAlign.center,
-            style: SchoolType.title.copyWith(
-              color: colors.textTextPrimary,
-            ),
+            style: SchoolType.title.copyWith(color: colors.textTextPrimary),
           ),
           SizedBox(height: SchoolSpacing.sm),
           Text(
             'The school reviews applications in the admissions queue. You can follow its status there.',
             textAlign: TextAlign.center,
-            style: SchoolType.body.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.body.copyWith(color: colors.textTextSecondary),
           ),
           const Spacer(),
           FilledButton(

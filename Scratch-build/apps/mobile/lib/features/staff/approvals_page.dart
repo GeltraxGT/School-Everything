@@ -7,9 +7,11 @@ import '../../core/format/dates.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/glass.dart';
+import '../../core/ui/motion.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
+import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
 
 /// Staff approvals: the pending queues that have an endpoint.
@@ -66,8 +68,9 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  /// [quiet] refreshes behind the page instead of blanking it.
+  Future<void> _load({bool quiet = false}) async {
+    if (!quiet) setState(() => _loading = true);
     List<AttendanceCorrection> corrections = const [];
     List<SubstitutionItem> substitutions = const [];
     List<AssessmentItem> assessments = const [];
@@ -168,22 +171,44 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     );
   }
 
-  Future<void> _decide(String label, Future<void> Function() action) async {
-    if (!await _stepUp()) return;
+  /// The item being sent; its buttons wait, so one tap sends once.
+  Object? _sending;
+
+  /// The decided item, folding away before the list refreshes.
+  Object? _decided;
+
+  Future<void> _decide(
+    String label,
+    Object item,
+    Future<void> Function() action,
+  ) async {
+    if (_sending != null) return;
+    setState(() => _sending = item);
     try {
+      if (!await _stepUp()) return;
       await action();
-      await _load();
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$label decided.')));
-      }
+      if (!mounted) return;
+      final fold = motionDur(context, _foldTime);
+      setState(() => _decided = item);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('$label decided.')));
+      await Future<void>.delayed(fold);
+      if (mounted) await _load(quiet: true);
     } on ApiError catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(e.message)));
       }
+    } on TransportException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    } finally {
+      if (mounted) setState(() => _sending = null);
     }
   }
 
@@ -200,14 +225,14 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
         children: [
           _section<AttendanceCorrection>(
             title: 'Attendance corrections',
             items: _corrections,
             error: _correctionsError,
             emptyText: 'No corrections awaiting a decision.',
-            icon: CupertinoIcons.person_crop_circle_badge_checkmark,
+            icon: CupertinoIcons.checkmark_circle,
             hue: (c) => c.brandPrimary,
             label: (c) => (
               _names[c.studentId] ?? 'A student',
@@ -216,6 +241,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             ),
             onDecide: (correction, decision) => _decide(
               'Correction',
+              correction,
               () => _repo.decideCorrection(
                 correctionId: correction.id,
                 decision: decision,
@@ -232,6 +258,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             label: (s) => ('Substitute teacher', formatIsoDate(s.date)),
             onDecide: (substitution, decision) => _decide(
               'Substitution',
+              substitution,
               () => _repo.decideSubstitution(
                 substitutionId: substitution.id,
                 decision: decision,
@@ -245,11 +272,14 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             emptyText: 'No moderated assessments awaiting approval.',
             icon: CupertinoIcons.doc_text_fill,
             hue: (c) => c.subjectsScience,
-            label: (a) =>
-                (a.title ?? a.kind, '${a.heldOn} · out of ${a.maxMarks}'),
+            label: (a) => (
+              a.title ?? humanizeStatus(a.kind),
+              '${formatIsoDate(a.heldOn)} · out of ${formatMarks(a.maxMarks)}',
+            ),
             approveOnly: true,
             onDecide: (assessment, decision) => _decide(
               'Assessment',
+              assessment,
               () => _repo.approveAssessment(assessment.id),
             ),
           ),
@@ -265,6 +295,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             decideValues: ('accepted', 'rejected'),
             onDecide: (application, decision) => _decide(
               'Application',
+              application,
               () => _repo.decideApplication(
                 applicationId: application.id,
                 decision: decision,
@@ -305,7 +336,7 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, SchoolSpacing.sm),
+            padding: const EdgeInsets.only(bottom: SchoolSpacing.sm),
             child: Row(
               children: [
                 Expanded(
@@ -337,71 +368,100 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
               ),
             )
           else
-            for (final (i, item) in items.indexed) ...[
-              if (i > 0) const SizedBox(height: SchoolSpacing.md),
-              Card(
-                margin: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(SchoolSpacing.lg),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        children: [
-                          IconBadge(icon: icon, color: hue(colors), size: 40),
-                          const SizedBox(width: SchoolSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  label(item).$1,
-                                  style: SchoolType.headline.copyWith(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                    color: colors.textTextPrimary,
-                                  ),
-                                ),
-                                Text(
-                                  label(item).$2,
-                                  style: SchoolType.caption.copyWith(
-                                    fontSize: 14,
-                                    color: colors.textTextSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: SchoolSpacing.lg),
-                      Row(
-                        children: [
-                          if (!approveOnly) ...[
+            for (final (i, item) in items.indexed)
+              _Fold(
+                folded: item == _decided,
+                child: Card(
+                  margin: EdgeInsets.only(top: i > 0 ? SchoolSpacing.sm : 0),
+                  child: Padding(
+                    padding: const EdgeInsets.all(SchoolSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            IconBadge(icon: icon, color: hue(colors), size: 40),
+                            const SizedBox(width: SchoolSpacing.md),
                             Expanded(
-                              child: OutlinedButton(
-                                onPressed: () =>
-                                    onDecide(item, decideValues.$2),
-                                child: Text(decideLabels.$2),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    label(item).$1,
+                                    style: SchoolType.headline.copyWith(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w600,
+                                      color: colors.textTextPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    label(item).$2,
+                                    style: SchoolType.caption.copyWith(
+                                      fontSize: 14,
+                                      color: colors.textTextSecondary,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            const SizedBox(width: SchoolSpacing.md),
                           ],
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: () => onDecide(item, decideValues.$1),
-                              child: Text(decideLabels.$1),
+                        ),
+                        const SizedBox(height: SchoolSpacing.lg),
+                        Row(
+                          children: [
+                            if (!approveOnly) ...[
+                              Expanded(
+                                child: OutlinedButton(
+                                  onPressed: _sending == item
+                                      ? null
+                                      : () => onDecide(item, decideValues.$2),
+                                  child: Text(decideLabels.$2),
+                                ),
+                              ),
+                              const SizedBox(width: SchoolSpacing.md),
+                            ],
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: _sending == item
+                                    ? null
+                                    : () => onDecide(item, decideValues.$1),
+                                child: Text(decideLabels.$1),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ],
         ],
       ),
     );
   }
+}
+
+const _foldTime = Duration(milliseconds: 280);
+
+/// Closes over a decided card, so the next one moves up under the thumb.
+class _Fold extends StatelessWidget {
+  const _Fold({required this.folded, required this.child});
+
+  final bool folded;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+    child: AnimatedAlign(
+      alignment: Alignment.topCenter,
+      heightFactor: folded ? 0 : 1,
+      duration: motionDur(context, _foldTime),
+      curve: kMotionEasing,
+      child: AnimatedOpacity(
+        opacity: folded ? 0 : 1,
+        duration: motionDur(context, _foldTime ~/ 2),
+        child: child,
+      ),
+    ),
+  );
 }

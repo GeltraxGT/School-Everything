@@ -12,7 +12,11 @@ import '../errors/api_error.dart';
 /// A decoded successful response, with the correlation ID the server
 /// echoed (or the one the client sent) for support and tracing.
 class ApiResponse {
-  const ApiResponse({required this.statusCode, required this.body, required this.correlationId});
+  const ApiResponse({
+    required this.statusCode,
+    required this.body,
+    required this.correlationId,
+  });
 
   final int statusCode;
 
@@ -47,8 +51,8 @@ class ApiClient {
     http.Client? httpClient,
     this.maxAttempts = 3,
     this.onUnauthorized,
-  })  : _baseUrl = baseUrl,
-        _http = httpClient ?? http.Client();
+  }) : _baseUrl = baseUrl,
+       _http = httpClient ?? http.Client();
 
   final Uri _baseUrl;
   final http.Client _http;
@@ -105,42 +109,61 @@ class ApiClient {
 
   Uri uri(String path, [Map<String, String>? query]) {
     final clean = path.startsWith('/') ? path.substring(1) : path;
-    return _baseUrl.resolve(clean).replace(
-      queryParameters: query == null || query.isEmpty ? null : query,
-    );
+    return _baseUrl
+        .resolve(clean)
+        .replace(
+          queryParameters: query == null || query.isEmpty ? null : query,
+        );
   }
 
-  Future<ApiResponse> get(String path, {Map<String, String>? query, bool allowAuthRetry = true}) =>
-      _send('GET', path, query: query, allowAuthRetry: allowAuthRetry);
+  Future<ApiResponse> get(
+    String path, {
+    Map<String, String>? query,
+    bool allowAuthRetry = true,
+  }) => _send('GET', path, query: query, allowAuthRetry: allowAuthRetry);
 
   Future<ApiResponse> post(
     String path, {
     Object? jsonBody,
     String? idempotencyKey,
     bool allowAuthRetry = true,
-  }) =>
-      _send('POST', path, jsonBody: jsonBody, idempotencyKey: idempotencyKey, allowAuthRetry: allowAuthRetry);
+  }) => _send(
+    'POST',
+    path,
+    jsonBody: jsonBody,
+    idempotencyKey: idempotencyKey,
+    allowAuthRetry: allowAuthRetry,
+  );
 
   Future<ApiResponse> patch(
     String path, {
     Object? jsonBody,
     String? idempotencyKey,
     bool allowAuthRetry = true,
-  }) =>
-      _send('PATCH', path, jsonBody: jsonBody, idempotencyKey: idempotencyKey, allowAuthRetry: allowAuthRetry);
+  }) => _send(
+    'PATCH',
+    path,
+    jsonBody: jsonBody,
+    idempotencyKey: idempotencyKey,
+    allowAuthRetry: allowAuthRetry,
+  );
 
   Future<ApiResponse> delete(
     String path, {
     Map<String, String>? query,
     bool allowAuthRetry = true,
-  }) =>
-      _send('DELETE', path, query: query, allowAuthRetry: allowAuthRetry);
+  }) => _send('DELETE', path, query: query, allowAuthRetry: allowAuthRetry);
 
   /// Sends a request with an explicit `Authorization` header, used
   /// only by POST /api/v1/identity/auth/refresh, the one endpoint
   /// that accepts the refresh bearer token.
   Future<ApiResponse> postWithBearer(String path, String bearerToken) {
-    return _send('POST', path, bearerOverride: 'Bearer $bearerToken', allowAuthRetry: false);
+    return _send(
+      'POST',
+      path,
+      bearerOverride: 'Bearer $bearerToken',
+      allowAuthRetry: false,
+    );
   }
 
   /// True when the server set a refresh cookie this run. Used by
@@ -167,17 +190,23 @@ class ApiClient {
         'Accept': 'application/json',
       };
       if (_cookies.isNotEmpty) {
-        headers['Cookie'] = _cookies.entries.map((e) => '${e.key}=${e.value}').join('; ');
+        headers['Cookie'] = _cookies.entries
+            .map((e) => '${e.key}=${e.value}')
+            .join('; ');
       }
       if (bearerOverride != null) {
         headers['Authorization'] = bearerOverride;
       }
-      final cacheKey = method == 'GET' && bearerOverride == null ? uri(path, query).toString() : null;
+      final cacheKey = method == 'GET' && bearerOverride == null
+          ? uri(path, query).toString()
+          : null;
       final cached = cacheKey == null ? null : etagCache.get(cacheKey);
       if (cached != null) headers['If-None-Match'] = cached.etag;
       if (method != 'GET') {
         headers['Content-Type'] = 'application/json';
-        if (csrfToken != null && csrfToken!.isNotEmpty && bearerOverride == null) {
+        if (csrfToken != null &&
+            csrfToken!.isNotEmpty &&
+            bearerOverride == null) {
           headers['X-CSRF-Token'] = csrfToken!;
         }
         if (idempotencyKey != null) {
@@ -192,20 +221,28 @@ class ApiClient {
         if (jsonBody != null) {
           request.body = jsonEncode(jsonBody);
         }
-        final streamed = await _http.send(request).timeout(const Duration(seconds: 30));
+        final streamed = await _http
+            .send(request)
+            .timeout(const Duration(seconds: 30));
         response = await http.Response.fromStream(streamed);
       } on TimeoutException catch (e) {
         if (attempt < maxAttempts) {
           await Future<void>.delayed(_backoff(attempt));
           continue;
         }
-        throw TransportException('Request timed out after $maxAttempts attempts', cause: e);
+        throw TransportException(
+          'Request timed out after $maxAttempts attempts',
+          cause: e,
+        );
       } on SocketException catch (e) {
         if (attempt < maxAttempts) {
           await Future<void>.delayed(_backoff(attempt));
           continue;
         }
-        throw TransportException('Could not reach the server. Check your connection.', cause: e);
+        throw TransportException(
+          'Could not reach the server. Check your connection.',
+          cause: e,
+        );
       } on http.ClientException catch (e) {
         if (attempt < maxAttempts) {
           await Future<void>.delayed(_backoff(attempt));
@@ -243,10 +280,19 @@ class ApiClient {
 
       if (cacheKey != null) {
         if (response.statusCode == 304 && cached != null) {
-          response = http.Response.bytes(utf8.encode(cached.body), 200, headers: response.headers);
+          response = http.Response.bytes(
+            utf8.encode(cached.body),
+            200,
+            headers: response.headers,
+          );
         } else if (response.statusCode == 200) {
           final etag = response.headers['etag'];
-          if (etag != null) etagCache.put(cacheKey, etag, utf8.decode(response.bodyBytes, allowMalformed: true));
+          if (etag != null)
+            etagCache.put(
+              cacheKey,
+              etag,
+              utf8.decode(response.bodyBytes, allowMalformed: true),
+            );
         }
       }
       return _decode(response, echoed);
@@ -259,13 +305,19 @@ class ApiClient {
     // the server omits a charset, garbling non-ASCII names.
     if (response.bodyBytes.isNotEmpty) {
       try {
-        body = jsonDecode(utf8.decode(response.bodyBytes, allowMalformed: true));
+        body = jsonDecode(
+          utf8.decode(response.bodyBytes, allowMalformed: true),
+        );
       } on FormatException {
         body = null;
       }
     }
     if (response.statusCode >= 200 && response.statusCode < 300) {
-      return ApiResponse(statusCode: response.statusCode, body: body, correlationId: correlationId);
+      return ApiResponse(
+        statusCode: response.statusCode,
+        body: body,
+        correlationId: correlationId,
+      );
     }
     final parsed = ApiError.tryParse(
       body,

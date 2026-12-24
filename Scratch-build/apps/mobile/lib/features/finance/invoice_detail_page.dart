@@ -5,17 +5,18 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/components/list_row.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/preview_with_sheet.dart';
 import '../../core/ui/settings_row.dart';
+import '../../core/ui/sky.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
 import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
+import 'fee_notice.dart';
 import 'finance_repository.dart';
 
 /// Parses a typed amount into integer minor units without float
@@ -42,44 +43,14 @@ Money? parseMoney(String text, String currency) {
   return Money(minor, currency);
 }
 
-/// Payment methods the pay screen records, in the order the
-/// picker offers them. The method travels with the Pay button as
-/// a query parameter; the pay screen still lets the payer change
-/// it before anything is recorded.
-const _methods = [
-  'upi',
-  'cash',
-  'bank_transfer',
-  'cheque',
-  'card',
-  'gateway',
-];
-
-String _methodLabel(String method) => switch (method) {
-  'upi' => 'UPI',
-  'cash' => 'Cash',
-  'bank_transfer' => 'Bank transfer',
-  'cheque' => 'Cheque',
-  'card' => 'Card',
-  'gateway' => 'Gateway',
-  _ => method,
-};
-
 /// Invoice preview with its bottom sheet (CHANGES.md §3.2, ref 5):
 /// the invoice as a paper card on the tint, with a draggable white
-/// sheet of settings rows (Student, Instalment stepper, Pay with,
-/// Receipt email) and the full-width Pay button. The button opens
-/// the pay screen with the chosen method and the instalment
-/// amount prefilled; the pay screen is still the one place a
-/// payment is recorded, with its idempotency key. No card data is
-/// ever collected; a gateway payment carries only its reference.
+/// sheet saying where to pay the rest. Fees are paid at the school,
+/// so nothing here takes money.
 ///
-/// The student name and the instalment count are best-effort
-/// enrichment on the same reads the Fees page already makes: a
-/// failed read leaves the row without a name, or the stepper at
-/// one instalment, instead of failing the preview. The receipt
-/// email is the signed-in user's address, display only: no
-/// endpoint changes where a receipt goes.
+/// The student name is best-effort: a failed read leaves the row
+/// without a name instead of failing the preview. The receipt email
+/// is the signed-in user's address, display only.
 class InvoiceDetailPage extends StatefulWidget {
   const InvoiceDetailPage({
     super.key,
@@ -106,9 +77,6 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
   bool _loading = true;
   ApiError? _error;
   String? _studentName;
-  int? _instalmentCount;
-  int _instalment = 1;
-  String _method = 'upi';
 
   @override
   void initState() {
@@ -141,10 +109,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
     }
   }
 
-  /// Student name and instalment count, best-effort. A 403 (the
-  /// parent preset holds no `finance.fee.read`, so the plans read
-  /// fails for a parent) or any other failure leaves the field
-  /// unset instead of failing the preview.
+  /// Student name, best-effort.
   Future<void> _loadEnrichment() async {
     try {
       final students = await _academics.fetchMyStudents();
@@ -157,106 +122,22 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
     } catch (_) {
       // No name: the Student row renders without one.
     }
-    try {
-      final planId = _invoice.feePlanId;
-      if (planId != null) {
-        final plans = await _repo.fetchFeePlans();
-        final plan = plans.where((p) => p.id == planId).firstOrNull;
-        if (mounted && plan != null) {
-          setState(() => _instalmentCount = plan.instalmentCount);
-        }
-      }
-    } catch (_) {
-      // No plan: the stepper stays at one instalment.
-    }
   }
 
-  /// The amount the Pay button prefills: the outstanding split
-  /// across the plan's instalments, one share per selected
-  /// instalment, capped at the outstanding. With no plan known,
-  /// the whole outstanding. The pay screen still lets the payer
-  /// edit the amount before anything is recorded.
-  int _payAmountMinor() {
-    final outstanding = _invoice.outstanding.minorUnits;
-    final count = _instalmentCount;
-    if (count == null || count <= 1 || _instalment <= 1) {
-      return outstanding;
-    }
-    final share = (outstanding * _instalment / count).round();
-    return share.clamp(1, outstanding);
-  }
-
-  Future<void> _pickMethod() async {
-    final colors = schoolColorsOf(context);
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: colors.surfaceSurface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(SchoolRadius.sheet),
-        ),
-      ),
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SizedBox(height: SchoolSpacing.sm),
-            Center(
-              child: Container(
-                width: SchoolSpacing.xxxl,
-                height: SchoolSpacing.xs,
-                decoration: BoxDecoration(
-                  color: colors.surfaceChip,
-                  borderRadius: BorderRadius.circular(SchoolRadius.pill),
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                SchoolSpacing.lg,
-                SchoolSpacing.sm,
-                SchoolSpacing.lg,
-                SchoolSpacing.sm,
-              ),
-              child: Text('Pay with', style: SchoolType.title),
-            ),
-            for (final method in _methods)
-              ListTile(
-                title: Text(_methodLabel(method)),
-                trailing: method == _method
-                    ? Icon(CupertinoIcons.checkmark, color: colors.brandPrimary)
-                    : null,
-                onTap: () => Navigator.of(sheetContext).pop(method),
-              ),
-            SizedBox(height: SchoolSpacing.sm),
-          ],
-        ),
-      ),
-    );
-    if (picked != null && mounted) {
-      setState(() => _method = picked);
-    }
-  }
-
-  void _pay() {
-    context.go(
-      '/fees/invoices/${_invoice.id}/pay'
-      '?method=$_method&amount_minor=${_payAmountMinor()}',
-    );
-  }
+  // The number is on the paper invoice below.
+  PreferredSizeWidget _appBar() => AppBar(
+    leading: BackButton(onPressed: () => context.pop()),
+    title: const Text('Invoice'),
+  );
 
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return Scaffold(
-        appBar: AppBar(title: Text('Invoice ${_invoice.invoiceNumber}')),
-        body: ScreenStates.loading(),
-      );
+      return Scaffold(appBar: _appBar(), body: ScreenStates.loading());
     }
     if (_error != null) {
       return Scaffold(
-        appBar: AppBar(title: Text('Invoice ${_invoice.invoiceNumber}')),
+        appBar: _appBar(),
         body: ScreenStates.error(
           _error!,
           title: 'Could not load invoice',
@@ -265,32 +146,32 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
       );
     }
     final colors = schoolColorsOf(context);
-    final count = _instalmentCount;
     return Scaffold(
-      backgroundColor: colors.surfaceBg,
+      backgroundColor: colors.skyCanvas,
+      appBar: _appBar(),
       body: PreviewWithSheet(
         preview: ListView(
-          // Clear the safe area plus the floating back / Done row.
-          padding: EdgeInsets.fromLTRB(
+          padding: const EdgeInsets.fromLTRB(
             SchoolSpacing.lg,
-            MediaQuery.paddingOf(context).top +
-                SchoolSpacing.xxxl +
-                SchoolSpacing.xl,
+            SchoolSpacing.lg,
             SchoolSpacing.lg,
             SchoolSpacing.xxxl * 3,
           ),
           children: [_paperInvoice(context)],
         ),
-        title: 'Invoice ${_invoice.invoiceNumber}',
-        primaryLabel:
-            'Pay ${formatIndianRupees(_payAmountMinor())}',
-        onPrimary: _invoice.isPayable ? _pay : null,
-        onBack: () => context.pop(),
-        onDone: () => context.pop(),
         sheetContent: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_invoice.isPayable) ...[
+              FeeNotice(
+                balance: OutstandingBalance.fromInvoices(
+                  studentId: _invoice.studentId,
+                  invoices: [_invoice],
+                ),
+              ),
+              SizedBox(height: SchoolSpacing.md),
+            ],
             SettingsRow(
               label: 'Student',
               value: _studentName,
@@ -298,34 +179,11 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                   ? null
                   : () => context.push('/students/${_invoice.studentId}'),
             ),
-            SettingsRow(
-              label: 'Amount',
-              value: formatIndianRupees(_payAmountMinor()),
-            ),
-            SettingsRow(
-              label: 'Instalment',
-              stepperValue: _instalment,
-              onDecrement: _instalment > 1
-                  ? () => setState(() => _instalment -= 1)
-                  : null,
-              onIncrement:
-                  count != null && _instalment < count
-                  ? () => setState(() => _instalment += 1)
-                  : null,
-            ),
-            SettingsRow(
-              label: 'Pay with',
-              value: _methodLabel(_method),
-              onTap: _pickMethod,
-            ),
-            SettingsRow(
-              label: 'Receipt email',
-              value: widget.receiptEmail,
-            ),
+            SettingsRow(label: 'Receipt email', value: widget.receiptEmail),
             if (!_invoice.isPayable) ...[
               SizedBox(height: SchoolSpacing.md),
               Text(
-                'This invoice is ${_invoice.status} and cannot take '
+                'This invoice is ${humanizeStatus(_invoice.status).toLowerCase()} and cannot take '
                 'a payment.',
                 style: SchoolType.body.copyWith(
                   color: colors.textTextSecondary,
@@ -334,9 +192,8 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
             ],
             SizedBox(height: SchoolSpacing.md),
             TextButton.icon(
-              onPressed: () => context.go(
-                '/fees/invoices/${_invoice.id}/receipt',
-              ),
+              onPressed: () =>
+                  context.push('/fees/invoices/${_invoice.id}/receipt'),
               icon: const Icon(CupertinoIcons.doc_text),
               label: const Text('View receipts'),
             ),
@@ -350,10 +207,12 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
   /// total, paid, outstanding, and due date.
   Widget _paperInvoice(BuildContext context) {
     final colors = schoolColorsOf(context);
-    return Material(
-      color: colors.surfaceSurface,
-      elevation: SchoolElevation.row,
-      borderRadius: BorderRadius.circular(SchoolRadius.card),
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.surfaceSurface,
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+        border: skyEdge(context),
+      ),
       child: Padding(
         padding: EdgeInsets.all(SchoolSpacing.lg),
         child: Column(
@@ -398,7 +257,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                         ),
                       ),
                       Text(
-                        line.amount.display,
+                        line.amount.rupees,
                         style: SchoolType.body.copyWith(
                           color: colors.textTextPrimary,
                         ),
@@ -408,18 +267,15 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
                 ),
             SizedBox(height: SchoolSpacing.sm),
             Divider(color: colors.surfaceDivider),
-            DetailRow(label: 'Total', value: _invoice.total.display),
-            DetailRow(label: 'Paid', value: _invoice.paid.display),
+            DetailRow(label: 'Total', value: _invoice.total.rupees),
+            DetailRow(label: 'Paid', value: _invoice.paid.rupees),
+            DetailRow(label: 'Outstanding', value: _invoice.outstanding.rupees),
             DetailRow(
-              label: 'Outstanding',
-              value: _invoice.outstanding.display,
+              label: 'Due date',
+              value: formatIsoDate(_invoice.dueDate),
             ),
-            DetailRow(label: 'Due date', value: formatIsoDate(_invoice.dueDate)),
             if (_invoice.issuedAt != null)
-              DetailRow(
-                label: 'Issued',
-                value: shortDate(_invoice.issuedAt!),
-              ),
+              DetailRow(label: 'Issued', value: shortDate(_invoice.issuedAt!)),
           ],
         ),
       ),

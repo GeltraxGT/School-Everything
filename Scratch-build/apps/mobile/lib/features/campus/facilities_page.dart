@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
+import '../../core/ui/pickers.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
 import '../../core/network/api_client.dart';
@@ -105,9 +106,9 @@ class _FacilitiesPageState extends State<FacilitiesPage>
 
   void _showErrorSnack(Object e) {
     final message = e is ApiError ? e.message : e.toString();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _runAction(Future<void> Function() action) async {
@@ -148,8 +149,12 @@ class _FacilitiesPageState extends State<FacilitiesPage>
     }
     return Column(
       children: [
+        const SizedBox(height: 16),
         TabBar(
           controller: _tabs,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: [for (final s in _sections) Tab(text: s)],
         ),
         Expanded(
@@ -193,7 +198,7 @@ class _FacilitiesPageState extends State<FacilitiesPage>
             icon: const Icon(CupertinoIcons.add),
             label: const Text('Book a room or lab'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (_bookings.isEmpty)
             const SectionPlaceholder(
               title: 'No bookings',
@@ -217,10 +222,7 @@ class _FacilitiesPageState extends State<FacilitiesPage>
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    booking.purpose,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  child: Text(booking.purpose, style: cardTitleStyle(context)),
                 ),
                 StatusChip(
                   label: booking.status,
@@ -229,30 +231,34 @@ class _FacilitiesPageState extends State<FacilitiesPage>
               ],
             ),
             const SizedBox(height: 8),
-            DetailRow(label: 'Facility', value: _facilityName(booking.facilityId)),
+            DetailRow(
+              label: 'Facility',
+              value: _facilityName(booking.facilityId),
+            ),
             DetailRow(label: 'Room', value: _roomName(booking.roomId)),
             DetailRow(label: 'Starts', value: shortDateTime(booking.startsAt)),
             DetailRow(label: 'Ends', value: shortDateTime(booking.endsAt)),
-            const SizedBox(height: 8),
+            if (booking.isDecidable || booking.isCancellable)
+              const SizedBox(height: 12),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
                 if (booking.isDecidable)
-                  TextButton(
+                  OutlinedButton(
                     onPressed: _submitting
                         ? null
                         : () => _runAction(
-                              () => _repo.approveBooking(bookingId: booking.id),
-                            ),
+                            () => _repo.approveBooking(bookingId: booking.id),
+                          ),
                     child: const Text('Approve (staff)'),
                   ),
                 if (booking.isCancellable)
-                  TextButton(
+                  OutlinedButton(
                     onPressed: _submitting
                         ? null
-                        : () => _runAction(
-                              () => _repo.cancelBooking(booking.id),
-                            ),
+                        : () =>
+                              _runAction(() => _repo.cancelBooking(booking.id)),
                     child: const Text('Cancel booking'),
                   ),
               ],
@@ -288,16 +294,13 @@ class _FacilitiesPageState extends State<FacilitiesPage>
             title: const Text('Book a room or lab'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
+              spacing: 12,
               children: [
-                DropdownButtonFormField<String>(
-                  initialValue: facilityId,
-                  decoration: const InputDecoration(labelText: 'Facility'),
-                  items: [
-                    for (final f in _facilities)
-                      DropdownMenuItem(value: f.id, child: Text(f.name)),
-                  ],
+                SheetDropdown<String>(
+                  label: 'Facility',
+                  value: facilityId,
+                  options: [for (final f in _facilities) (f.id, f.name)],
                   onChanged: (v) async {
-                    if (v == null) return;
                     setDialogState(() {
                       facilityId = v;
                       roomId = null;
@@ -305,18 +308,12 @@ class _FacilitiesPageState extends State<FacilitiesPage>
                     await _loadRooms(v);
                   },
                 ),
-                DropdownButtonFormField<String>(
-                  initialValue: roomId,
-                  decoration: const InputDecoration(
-                    labelText: 'Room (optional)',
-                  ),
-                  items: [
-                    const DropdownMenuItem(
-                      value: null,
-                      child: Text('Any room'),
-                    ),
-                    for (final r in rooms)
-                      DropdownMenuItem(value: r.id, child: Text(r.name)),
+                SheetDropdown<String?>(
+                  label: 'Room (optional)',
+                  value: roomId,
+                  options: [
+                    (null, 'Any room'),
+                    for (final r in rooms) (r.id, r.name),
                   ],
                   onChanged: (v) => setDialogState(() => roomId = v),
                 ),
@@ -395,7 +392,7 @@ class _FacilitiesPageState extends State<FacilitiesPage>
             icon: const Icon(CupertinoIcons.add),
             label: const Text('Report a maintenance issue'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (_maintenance.isEmpty)
             const SectionPlaceholder(
               title: 'No maintenance requests',
@@ -419,10 +416,7 @@ class _FacilitiesPageState extends State<FacilitiesPage>
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    request.title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  child: Text(request.title, style: cardTitleStyle(context)),
                 ),
                 StatusChip(
                   label: request.status,
@@ -431,17 +425,23 @@ class _FacilitiesPageState extends State<FacilitiesPage>
               ],
             ),
             const SizedBox(height: 8),
-            DetailRow(label: 'Facility', value: _facilityName(request.facilityId)),
-            DetailRow(label: 'Priority', value: request.priority),
+            DetailRow(
+              label: 'Facility',
+              value: _facilityName(request.facilityId),
+            ),
+            DetailRow(
+              label: 'Priority',
+              value: humanizeStatus(request.priority),
+            ),
             DetailRow(label: 'Details', value: request.description),
             if (request.isOpen) ...[
-              const SizedBox(height: 8),
-              TextButton(
+              const SizedBox(height: 12),
+              OutlinedButton(
                 onPressed: _submitting
                     ? null
                     : () => _runAction(
-                          () => _repo.resolveMaintenance(request.id),
-                        ),
+                        () => _repo.resolveMaintenance(request.id),
+                      ),
                 child: const Text('Resolve (staff)'),
               ),
             ],
@@ -473,30 +473,24 @@ class _FacilitiesPageState extends State<FacilitiesPage>
           title: const Text('Report a maintenance issue'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            spacing: 12,
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: facilityId,
-                decoration: const InputDecoration(labelText: 'Facility'),
-                items: [
-                  for (final f in _facilities)
-                    DropdownMenuItem(value: f.id, child: Text(f.name)),
-                ],
-                onChanged: (v) {
-                  if (v != null) setDialogState(() => facilityId = v);
-                },
+              SheetDropdown<String>(
+                label: 'Facility',
+                value: facilityId,
+                options: [for (final f in _facilities) (f.id, f.name)],
+                onChanged: (v) => setDialogState(() => facilityId = v),
               ),
-              DropdownButtonFormField<String>(
-                initialValue: priority,
-                decoration: const InputDecoration(labelText: 'Priority'),
-                items: const [
-                  DropdownMenuItem(value: 'low', child: Text('Low')),
-                  DropdownMenuItem(value: 'medium', child: Text('Medium')),
-                  DropdownMenuItem(value: 'high', child: Text('High')),
-                  DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
+              SheetDropdown<String>(
+                label: 'Priority',
+                value: priority,
+                options: const [
+                  ('low', 'Low'),
+                  ('medium', 'Medium'),
+                  ('high', 'High'),
+                  ('urgent', 'Urgent'),
                 ],
-                onChanged: (v) {
-                  if (v != null) setDialogState(() => priority = v);
-                },
+                onChanged: (v) => setDialogState(() => priority = v),
               ),
               TextField(
                 controller: titleController,
@@ -566,20 +560,16 @@ class _FacilitiesPageState extends State<FacilitiesPage>
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          DropdownButtonFormField<String>(
-            initialValue: facilityId,
-            decoration: const InputDecoration(labelText: 'Facility'),
-            items: [
-              for (final f in _facilities)
-                DropdownMenuItem(value: f.id, child: Text(f.name)),
-            ],
+          SheetDropdown<String>(
+            label: 'Facility',
+            value: facilityId,
+            options: [for (final f in _facilities) (f.id, f.name)],
             onChanged: (v) async {
-              if (v == null) return;
               setState(() => _roomsFacilityId = v);
               await _loadRooms(v);
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (rooms.isEmpty)
             const SectionPlaceholder(
               title: 'No rooms',
@@ -590,7 +580,7 @@ class _FacilitiesPageState extends State<FacilitiesPage>
             for (final room in rooms)
               Card(
                 child: ListTile(
-                  title: Text(room.name),
+                  title: Text(room.name, style: cardTitleStyle(context)),
                   subtitle: Text(
                     room.capacity == null
                         ? 'Capacity not listed'

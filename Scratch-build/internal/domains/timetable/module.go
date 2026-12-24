@@ -64,6 +64,9 @@ func moduleWithHandler(h *handler) registry.Module {
 			mux.HandleFunc("GET /api/v1/timetable", func(w http.ResponseWriter, r *http.Request) {
 				h.listSlots(w, r)
 			})
+			mux.HandleFunc("GET /api/v1/timetable/students/{studentId}", func(w http.ResponseWriter, r *http.Request) {
+				h.studentTimetable(w, r)
+			})
 			mux.HandleFunc("POST /api/v1/timetable/slots", func(w http.ResponseWriter, r *http.Request) {
 				h.createSlot(w, r)
 			})

@@ -7,6 +7,9 @@ import '../../core/network/api_client.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/storage/outbox.dart';
 import '../../core/components/states.dart';
+import '../../core/ui/sky.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../home/screen_states.dart';
 import 'chat_controller.dart';
 import 'conversations_repository.dart';
@@ -94,16 +97,16 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
         _conversationError = e is ApiError
             ? e
             : e is TransportException
-                ? ApiError(
-                    code: 'platform.offline',
-                    module: 'platform',
-                    message: e.message,
-                  )
-                : ApiError(
-                    code: 'platform.error',
-                    module: 'platform',
-                    message: '$e',
-                  );
+            ? ApiError(
+                code: 'platform.offline',
+                module: 'platform',
+                message: e.message,
+              )
+            : ApiError(
+                code: 'platform.error',
+                module: 'platform',
+                message: '$e',
+              );
         _conversationLoading = false;
       });
     }
@@ -138,9 +141,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
       setState(() => _replyTo = null);
     } on ApiError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -168,9 +171,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                           await _chat.toggleReaction(message, emoji);
                         } on ApiError catch (e) {
                           if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(e.message)),
-                            );
+                            ScaffoldMessenger.of(
+                              context,
+                            ).showSnackBar(SnackBar(content: Text(e.message)));
                           }
                         }
                       },
@@ -189,9 +192,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
             ),
             ListTile(
               leading: Icon(
-                message.isPinned
-                    ? CupertinoIcons.pin
-                    : CupertinoIcons.pin,
+                message.isPinned ? CupertinoIcons.pin : CupertinoIcons.pin,
               ),
               title: Text(message.isPinned ? 'Unpin' : 'Pin'),
               onTap: () async {
@@ -200,9 +201,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                   await _chat.togglePin(message);
                 } on ApiError catch (e) {
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(e.message)),
-                    );
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(e.message)));
                   }
                 }
               },
@@ -226,9 +227,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                     await _chat.deleteMessage(message);
                   } on ApiError catch (e) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(e.message)),
-                      );
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(e.message)));
                     }
                   }
                 },
@@ -244,15 +245,17 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
-                          content: Text('Reported. A moderator will review it.'),
+                          content: Text(
+                            'Reported. A moderator will review it.',
+                          ),
                         ),
                       );
                     }
                   } on ApiError catch (e) {
                     if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(e.message)),
-                      );
+                      ScaffoldMessenger.of(
+                        context,
+                      ).showSnackBar(SnackBar(content: Text(e.message)));
                     }
                   }
                 },
@@ -273,9 +276,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
           controller: editor,
           autofocus: true,
           maxLines: 4,
-          decoration: const InputDecoration(
-            hintText: 'Message text',
-          ),
+          decoration: const InputDecoration(hintText: 'Message text'),
         ),
         actions: [
           TextButton(
@@ -294,9 +295,9 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
       await _chat.editMessage(message, next.trim());
     } on ApiError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
   }
@@ -327,21 +328,23 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
     }
     return Scaffold(
       appBar: AppBar(
-        title: Text(_conversation?.displayTitle() ?? 'Conversation'),
-        actions: [
-          ListenableBuilder(
-            listenable: _chat,
-            builder: (context, _) => Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Chip(
-                label: Text(
-                  _chat.socketLive ? 'Live' : 'Reconnecting',
-                ),
-                visualDensity: VisualDensity.compact,
+        // The connection note sits under the title, so it never
+        // takes width from it, and shows only while reconnecting.
+        title: ListenableBuilder(
+          listenable: _chat,
+          builder: (context, _) => Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _conversation?.displayTitle() ?? 'Conversation',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
+              if (widget.socket != null && !_chat.socketLive)
+                Text('Reconnecting', style: _meta),
+            ],
           ),
-        ],
+        ),
       ),
       body: ListenableBuilder(
         listenable: _chat,
@@ -362,32 +365,32 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
-                    vertical: 6,
-                    horizontal: 16,
+                    vertical: SchoolSpacing.sm,
+                    horizontal: SchoolSpacing.lg,
                   ),
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  color: schoolColorsOf(context).skyRow,
                   child: Text(
                     '${_chat.pending.length} message(s) waiting to send — they will send when you reconnect.',
                     textAlign: TextAlign.center,
                   ),
                 ),
               Expanded(
-                child: _chat.messages.isEmpty &&
-                        _chat.pending.isEmpty
+                child: _chat.messages.isEmpty && _chat.pending.isEmpty
                     ? ScreenStates.empty(
                         title: 'No messages yet',
-                        body: 'Say hello — the first message starts the conversation.',
+                        body:
+                            'Say hello — the first message starts the conversation.',
                       )
                     : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _chat.messages.length +
-                            _chat.pending.length,
+                        // Each bubble adds 4 above and below.
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                        itemCount: _chat.messages.length + _chat.pending.length,
                         itemBuilder: (context, index) {
                           if (index < _chat.messages.length) {
                             return _messageRow(_chat.messages[index]);
                           }
-                          final pending = _chat
-                              .pending[index - _chat.messages.length];
+                          final pending =
+                              _chat.pending[index - _chat.messages.length];
                           return _pendingRow(pending);
                         },
                       ),
@@ -412,10 +415,10 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
+                    horizontal: SchoolSpacing.lg,
+                    vertical: SchoolSpacing.sm,
                   ),
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  color: schoolColorsOf(context).skyRow,
                   child: Row(
                     children: [
                       Expanded(
@@ -432,44 +435,85 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                     ],
                   ),
                 ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _composer,
-                          decoration: const InputDecoration(
-                            hintText: 'Message',
-                          ),
-                          maxLines: 4,
-                          minLines: 1,
-                          onChanged: (_) => _chat.sendTyping(),
-                          onSubmitted: (_) => _send(),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filled(
-                        icon: _sending
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(CupertinoIcons.paperplane),
-                        onPressed: _send,
-                        tooltip: 'Send',
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              _composerBar(),
             ],
           );
         },
+      ),
+    );
+  }
+
+  /// White bar, pill field, round black send button.
+  Widget _composerBar() {
+    final colors = schoolColorsOf(context);
+    final highContrast = schoolModeOf(context) == SchoolThemeMode.highContrast;
+    final field = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(SchoolSpacing.xl),
+      borderSide: highContrast
+          ? BorderSide(color: colors.surfaceBorder)
+          : BorderSide.none,
+    );
+    return Material(
+      color: colors.surfaceSurface,
+      shape: highContrast
+          ? Border(top: BorderSide(color: colors.surfaceBorder))
+          : null,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SchoolSpacing.lg,
+            SchoolSpacing.sm,
+            SchoolSpacing.lg,
+            SchoolSpacing.sm,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _composer,
+                  decoration: InputDecoration(
+                    hintText: 'Message',
+                    filled: true,
+                    fillColor: colors.skyRow,
+                    border: field,
+                    enabledBorder: field,
+                    focusedBorder: field.copyWith(
+                      borderSide: BorderSide(
+                        color: colors.brandPrimary,
+                        width: 2,
+                      ),
+                    ),
+                  ),
+                  maxLines: 4,
+                  minLines: 1,
+                  onChanged: (_) => _chat.sendTyping(),
+                  onSubmitted: (_) => _send(),
+                ),
+              ),
+              const SizedBox(width: SchoolSpacing.sm),
+              IconButton.filled(
+                style: IconButton.styleFrom(
+                  fixedSize: const Size.square(44),
+                  backgroundColor: colors.brandPrimary,
+                  foregroundColor: colors.brandOnPrimary,
+                ),
+                icon: _sending
+                    ? SizedBox(
+                        width: SchoolSpacing.lg,
+                        height: SchoolSpacing.lg,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.brandOnPrimary,
+                        ),
+                      )
+                    : const Icon(CupertinoIcons.paperplane),
+                onPressed: _send,
+                tooltip: 'Send',
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -479,8 +523,8 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
     final reply = message.replyToMessageId == null
         ? null
         : _chat.messages
-            .where((m) => m.id == message.replyToMessageId)
-            .firstOrNull;
+              .where((m) => m.id == message.replyToMessageId)
+              .firstOrNull;
     return GestureDetector(
       onLongPress: () => _showMessageActions(message),
       child: Align(
@@ -489,69 +533,93 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
           constraints: BoxConstraints(
             maxWidth: MediaQuery.of(context).size.width * 0.75,
           ),
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: mine
-                ? Theme.of(context).colorScheme.primaryContainer
-                : Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (message.isPinned)
-                const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(CupertinoIcons.pin_fill, size: 12),
-                    SizedBox(width: 4),
-                    Text('Pinned', style: TextStyle(fontSize: 11)),
-                  ],
-                ),
-              if (reply != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    '↩ ${reply.displayBody}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              Text(message.displayBody),
-              if (message.distinctEmojis.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Wrap(
-                    spacing: 4,
+          margin: const EdgeInsets.symmetric(vertical: SchoolSpacing.xs),
+          padding: _bubblePadding,
+          decoration: _bubble(mine),
+          child: _ink(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (message.isPinned)
+                  const Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      for (final emoji in message.distinctEmojis)
-                        Chip(
-                          label: Text(
-                            '$emoji ${message.reactionCount(emoji)}',
-                          ),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                      Icon(CupertinoIcons.pin_fill, size: 12),
+                      SizedBox(width: 4),
+                      Text('Pinned', style: TextStyle(fontSize: 11)),
                     ],
                   ),
+                if (reply != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      '↩ ${reply.displayBody}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: _meta,
+                    ),
+                  ),
+                Text(message.displayBody),
+                if (message.distinctEmojis.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Wrap(
+                      spacing: 4,
+                      children: [
+                        for (final emoji in message.distinctEmojis)
+                          Chip(
+                            label: Text(
+                              '$emoji ${message.reactionCount(emoji)}',
+                            ),
+                            backgroundColor: schoolColorsOf(context).skyRow,
+                            visualDensity: VisualDensity.compact,
+                          ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: SchoolSpacing.xs),
+                Text(
+                  [
+                    _formatTime(message.createdAt),
+                    if (message.isEdited) 'edited',
+                    if (mine && message.status != null) message.status!,
+                  ].join(' · '),
+                  style: _meta,
                 ),
-              const SizedBox(height: 2),
-              Text(
-                [
-                  _formatTime(message.createdAt),
-                  if (message.isEdited) 'edited',
-                  if (message.status != null) message.status!,
-                ].join(' · '),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  static const _bubblePadding = EdgeInsets.symmetric(
+    horizontal: SchoolSpacing.lg,
+    vertical: SchoolSpacing.md,
+  );
+
+  /// Mine is tinted, theirs is a plain card; both carry ink text.
+  BoxDecoration _bubble(bool mine) {
+    final colors = schoolColorsOf(context);
+    return BoxDecoration(
+      color: mine ? colors.skyPressed : colors.surfaceSurface,
+      borderRadius: BorderRadius.circular(SchoolRadius.card),
+      border: skyEdge(context),
+    );
+  }
+
+  Widget _ink(Widget child) => DefaultTextStyle.merge(
+    style: SchoolType.body.copyWith(
+      color: schoolColorsOf(context).textTextPrimary,
+    ),
+    child: child,
+  );
+
+  TextStyle get _meta => SchoolType.caption.copyWith(
+    color: schoolColorsOf(context).textTextSecondary,
+  );
 
   Widget _pendingRow(PendingChatMessage pending) {
     return Align(
@@ -560,35 +628,34 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
         constraints: BoxConstraints(
           maxWidth: MediaQuery.of(context).size.width * 0.75,
         ),
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(pending.body),
-            const SizedBox(height: 2),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  pending.failed ? 'Send failed' : 'Waiting to send…',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-                if (pending.failed) ...[
-                  const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: () => _chat.retryPending(pending),
-                    child: const Text('Retry'),
+        margin: const EdgeInsets.symmetric(vertical: SchoolSpacing.xs),
+        padding: _bubblePadding,
+        decoration: _bubble(true),
+        child: _ink(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(pending.body),
+              const SizedBox(height: SchoolSpacing.xs),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    pending.failed ? 'Send failed' : 'Waiting to send…',
+                    style: _meta,
                   ),
+                  if (pending.failed) ...[
+                    const SizedBox(width: 8),
+                    TextButton(
+                      onPressed: () => _chat.retryPending(pending),
+                      child: const Text('Retry'),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -601,7 +668,6 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
     return '$hour:$minute';
   }
 }
-
 
 /// Skeleton for a thread while the conversation itself loads:
 /// blocks shaped like message rows, never a bare spinner.
@@ -631,8 +697,12 @@ class _SkeletonBubble extends StatelessWidget {
     return Align(
       alignment: right ? Alignment.centerRight : Alignment.centerLeft,
       child: const Padding(
-        padding: EdgeInsets.symmetric(vertical: 6),
-        child: Skeleton(width: 220, height: 48, borderRadius: 12),
+        padding: EdgeInsets.symmetric(vertical: SchoolSpacing.xs),
+        child: Skeleton(
+          width: 220,
+          height: 48,
+          borderRadius: SchoolRadius.card,
+        ),
       ),
     );
   }

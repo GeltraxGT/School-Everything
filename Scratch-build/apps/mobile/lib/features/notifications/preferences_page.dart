@@ -7,6 +7,9 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/notifications/notification_service.dart';
+import '../../core/ui/choice_tile.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../home/screen_states.dart';
 import 'inbox_repository.dart';
 
@@ -118,9 +121,7 @@ class _NotificationPreferencesPageState
     }
   }
 
-  Future<void> _save(
-    Future<NotificationPreferences> Function() update,
-  ) async {
+  Future<void> _save(Future<NotificationPreferences> Function() update) async {
     setState(() => _saving = true);
     try {
       final prefs = await update();
@@ -132,9 +133,9 @@ class _NotificationPreferencesPageState
     } on ApiError catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
@@ -236,9 +237,9 @@ class _NotificationPreferencesPageState
       });
     } on ApiError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
   }
@@ -250,193 +251,203 @@ class _NotificationPreferencesPageState
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(
-                  _error!,
-                  title: 'Could not load preferences',
-                  onRetry: _load,
-                )
-              : _prefs == null
-                  ? ScreenStates.empty(
-                      title: 'No preferences',
-                      body: 'Your notification preferences could not be loaded.',
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
+          ? ScreenStates.error(
+              _error!,
+              title: 'Could not load preferences',
+              onRetry: _load,
+            )
+          : _prefs == null
+          ? ScreenStates.empty(
+              title: 'No preferences',
+              body: 'Your notification preferences could not be loaded.',
+            )
+          : ListView(
+              padding: const EdgeInsets.all(SchoolSpacing.lg),
+              children: [
+                _heading('Channels', top: 0),
+                _card([
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Push notifications'),
+                    value: _prefs!.pushEnabled,
+                    onChanged: _saving
+                        ? null
+                        : (value) => _save(
+                            () => _repo.updatePreferences(pushEnabled: value),
+                          ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Email'),
+                    value: _prefs!.emailEnabled,
+                    onChanged: _saving
+                        ? null
+                        : (value) => _save(
+                            () => _repo.updatePreferences(emailEnabled: value),
+                          ),
+                  ),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('SMS'),
+                    value: _prefs!.smsEnabled,
+                    onChanged: _saving
+                        ? null
+                        : (value) => _save(
+                            () => _repo.updatePreferences(smsEnabled: value),
+                          ),
+                  ),
+                ]),
+                _heading('Lock-screen privacy'),
+                _card([
+                  RadioGroup<String>(
+                    groupValue: _prefs!.lockScreenPrivacy,
+                    onChanged: (value) {
+                      if (_saving || value == null) return;
+                      _save(
+                        () => _repo.updatePreferences(lockScreenPrivacy: value),
+                      );
+                    },
+                    child: const Column(
                       children: [
-                        const Text(
-                          'Channels',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ChoiceTile<String>(
+                          title: Text('Minimal'),
+                          subtitle: Text('Only that a notification arrived.'),
+                          value: 'minimal',
                         ),
-                        SwitchListTile.adaptive(
-                          title: const Text('Push notifications'),
-                          value: _prefs!.pushEnabled,
-                          onChanged: _saving
-                              ? null
-                              : (value) => _save(
-                                    () => _repo.updatePreferences(
-                                      pushEnabled: value,
-                                    ),
-                                  ),
+                        ChoiceTile<String>(
+                          title: Text('Full'),
+                          subtitle: Text('Title and body on the lock screen.'),
+                          value: 'full',
                         ),
-                        SwitchListTile.adaptive(
-                          title: const Text('Email'),
-                          value: _prefs!.emailEnabled,
-                          onChanged: _saving
-                              ? null
-                              : (value) => _save(
-                                    () => _repo.updatePreferences(
-                                      emailEnabled: value,
-                                    ),
-                                  ),
-                        ),
-                        SwitchListTile.adaptive(
-                          title: const Text('SMS'),
-                          value: _prefs!.smsEnabled,
-                          onChanged: _saving
-                              ? null
-                              : (value) => _save(
-                                    () => _repo.updatePreferences(
-                                      smsEnabled: value,
-                                    ),
-                                  ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Lock-screen privacy',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        RadioGroup<String>(
-                          groupValue: _prefs!.lockScreenPrivacy,
-                          onChanged: (value) {
-                            if (_saving || value == null) return;
-                            _save(
-                              () => _repo.updatePreferences(
-                                lockScreenPrivacy: value,
-                              ),
-                            );
-                          },
-                          child: const Column(
-                            children: [
-                              RadioListTile<String>(
-                                title: Text('Minimal'),
-                                subtitle: Text(
-                                  'Only that a notification arrived.',
-                                ),
-                                value: 'minimal',
-                              ),
-                              RadioListTile<String>(
-                                title: Text('Full'),
-                                subtitle: Text('Title and body on the lock screen.'),
-                                value: 'full',
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'Quiet hours',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const Text(
-                          'Notifications are held during quiet hours. '
-                          'Leave both times empty to turn quiet hours off.',
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: _quietStart,
-                                decoration: const InputDecoration(
-                                  labelText: 'Start (HH:MM)',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                controller: _quietEnd,
-                                decoration: const InputDecoration(
-                                  labelText: 'End (HH:MM)',
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _quietTimezone,
-                          decoration: const InputDecoration(
-                            labelText: 'Timezone (IANA, e.g. Asia/Kolkata)',
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        FilledButton(
-                          onPressed: _saving ? null : _saveQuietHours,
-                          child: const Text('Save quiet hours'),
-                        ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Categories',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const Text(
-                          'Turn a category off to stop its notifications. '
-                          'Categories not listed here use the institution default.',
-                        ),
-                        for (final category in notificationCategories)
-                          SwitchListTile.adaptive(
-                            title: Text(category),
-                            value: _prefs!.categoryEnabled(category),
-                            onChanged: _saving
-                                ? null
-                                : (value) => _save(
-                                      () => _repo.updatePreferences(
-                                        categories: {category: value},
-                                      ),
-                                    ),
-                          ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Devices',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        const Text(
-                          'Devices registered for push delivery. '
-                          'The server-side push adapter is a fake for now: '
-                          'no real FCM credentials exist, so delivery is '
-                          'traced but not sent to a real provider.',
-                        ),
-                        const SizedBox(height: 8),
-                        FilledButton(
-                          onPressed: _registerThisDevice,
-                          child: const Text('Register this device'),
-                        ),
-                        if (_deviceMessage != null) ...[
-                          const SizedBox(height: 8),
-                          Text(_deviceMessage!),
-                        ],
-                        for (final device in _devices)
-                          ListTile(
-                            title: Text(
-                              '${device.platform} — ${device.deviceModel ?? 'unknown model'}',
-                            ),
-                            subtitle: Text(
-                              device.isRevoked
-                                  ? 'Revoked'
-                                  : 'Active since ${device.createdAt.toLocal()}',
-                            ),
-                            trailing: device.isRevoked
-                                ? null
-                                : TextButton(
-                                    onPressed: () => _revokeDevice(device),
-                                    child: const Text('Revoke'),
-                                  ),
-                          ),
-                        if (_devices.isEmpty)
-                          const Text('No devices registered yet.'),
                       ],
                     ),
+                  ),
+                ]),
+                _heading('Quiet hours'),
+                _card([
+                  const Text(
+                    'Notifications are held during quiet hours. '
+                    'Leave both times empty to turn quiet hours off.',
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _quietStart,
+                          decoration: const InputDecoration(
+                            labelText: 'Start (HH:MM)',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _quietEnd,
+                          decoration: const InputDecoration(
+                            labelText: 'End (HH:MM)',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: SchoolSpacing.lg),
+                  TextField(
+                    controller: _quietTimezone,
+                    decoration: const InputDecoration(
+                      labelText: 'Time zone',
+                      hintText: 'Asia/Kolkata',
+                    ),
+                  ),
+                  const SizedBox(height: SchoolSpacing.lg),
+                  FilledButton(
+                    onPressed: _saving ? null : _saveQuietHours,
+                    child: const Text('Save quiet hours'),
+                  ),
+                ]),
+                _heading('Categories'),
+                _card([
+                  const Text(
+                    'Turn a category off to stop its notifications. '
+                    'Categories not listed here use the institution default.',
+                  ),
+                  for (final category in notificationCategories)
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(category),
+                      value: _prefs!.categoryEnabled(category),
+                      onChanged: _saving
+                          ? null
+                          : (value) => _save(
+                              () => _repo.updatePreferences(
+                                categories: {category: value},
+                              ),
+                            ),
+                    ),
+                ]),
+                _heading('Devices'),
+                _card([
+                  const Text(
+                    'Devices registered for push delivery. '
+                    'The server-side push adapter is a fake for now: '
+                    'no real FCM credentials exist, so delivery is '
+                    'traced but not sent to a real provider.',
+                  ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: _registerThisDevice,
+                    child: const Text('Register this device'),
+                  ),
+                  if (_deviceMessage != null) ...[
+                    const SizedBox(height: 8),
+                    Text(_deviceMessage!),
+                  ],
+                  for (final device in _devices)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        '${device.platform} — ${device.deviceModel ?? 'unknown model'}',
+                      ),
+                      subtitle: Text(
+                        device.isRevoked
+                            ? 'Revoked'
+                            : 'Active since ${device.createdAt.toLocal()}',
+                      ),
+                      trailing: device.isRevoked
+                          ? null
+                          : TextButton(
+                              onPressed: () => _revokeDevice(device),
+                              child: const Text('Revoke'),
+                            ),
+                    ),
+                  if (_devices.isEmpty)
+                    const Text('No devices registered yet.'),
+                ]),
+              ],
+            ),
     );
   }
+
+  Widget _heading(String text, {double top = SchoolSpacing.xl}) => Padding(
+    padding: EdgeInsets.only(top: top, bottom: SchoolSpacing.sm),
+    child: Text(
+      text,
+      style: SchoolType.headline.copyWith(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: schoolColorsOf(context).textTextPrimary,
+      ),
+    ),
+  );
+
+  Widget _card(List<Widget> children) => Card(
+    margin: EdgeInsets.zero,
+    child: Padding(
+      padding: const EdgeInsets.all(SchoolSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    ),
+  );
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'glass.dart';
 import 'tint_scaffold.dart';
 import 'vertical_stepper.dart';
 
@@ -81,7 +82,8 @@ class StepperFlowScaffold extends StatelessWidget {
     final pillHeight = SchoolSpacing.xxxl + SchoolSpacing.xs;
     final pill = pillHeight < minTarget ? minTarget : pillHeight;
     final header = <Widget>[
-      if (title.isNotEmpty) ...[
+      // A tab body has no app bar of its own, so its title stays here.
+      if (embedded && title.isNotEmpty) ...[
         Semantics(
           header: true,
           child: Text(
@@ -92,20 +94,24 @@ class StepperFlowScaffold extends StatelessWidget {
             ),
           ),
         ),
-        SizedBox(height: SchoolSpacing.sm),
+        const SizedBox(height: SchoolSpacing.lg),
       ],
+      _StepProgress(steps: steps),
+      const SizedBox(height: SchoolSpacing.sm),
       Text(
         instruction,
         style: SchoolType.body.copyWith(color: colors.textTextSecondary),
       ),
-      SizedBox(height: SchoolSpacing.md),
-      _StepProgress(steps: steps),
-      SizedBox(height: SchoolSpacing.lg),
+      const SizedBox(height: SchoolSpacing.xl),
     ];
     final Widget content;
     if (scrollAll) {
       content = Expanded(
         child: SingleChildScrollView(
+          // Each step starts at its top.
+          key: ValueKey(
+            steps.indexWhere((s) => s.state == VerticalStepState.active),
+          ),
           padding: EdgeInsets.only(bottom: SchoolSpacing.md),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -135,9 +141,13 @@ class StepperFlowScaffold extends StatelessWidget {
     // paint their ink on the sheet.
     final sheet = Material(
       color: colors.surfaceSurface,
-      elevation: 1.5,
-      shadowColor: Colors.black.withValues(alpha: 0.35),
-      borderRadius: BorderRadius.circular(SchoolRadius.sheet),
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+        side: schoolModeOf(context) == SchoolThemeMode.highContrast
+            ? BorderSide(color: colors.surfaceBorder)
+            : BorderSide.none,
+      ),
       child: Padding(
         padding: EdgeInsets.all(SchoolSpacing.lg),
         child: Column(
@@ -148,14 +158,13 @@ class StepperFlowScaffold extends StatelessWidget {
               padding: EdgeInsets.only(top: SchoolSpacing.sm),
               child: Row(
                 children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onBack,
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: Size.fromHeight(pill),
-                      ),
-                      child: const Text('Back'),
+                  // Back hugs its label; a long Continue label gets the rest.
+                  OutlinedButton(
+                    onPressed: onBack,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: Size(96, pill),
                     ),
+                    child: const Text('Back'),
                   ),
                   SizedBox(width: SchoolSpacing.md),
                   Expanded(
@@ -165,6 +174,10 @@ class StepperFlowScaffold extends StatelessWidget {
                           : null,
                       style: FilledButton.styleFrom(
                         minimumSize: Size.fromHeight(pill),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: SchoolSpacing.lg,
+                          vertical: SchoolSpacing.sm,
+                        ),
                       ),
                       child: isSubmitting
                           ? SizedBox(
@@ -193,7 +206,7 @@ class StepperFlowScaffold extends StatelessWidget {
       return Padding(
         padding: EdgeInsets.fromLTRB(
           SchoolSpacing.lg,
-          SchoolSpacing.sm,
+          SchoolSpacing.lg,
           SchoolSpacing.lg,
           MediaQuery.paddingOf(context).bottom + SchoolSpacing.lg,
         ),
@@ -201,9 +214,10 @@ class StepperFlowScaffold extends StatelessWidget {
       );
     }
     return TintScaffold(
+      title: title,
       onBack: onBack,
       body: Padding(
-        padding: EdgeInsets.symmetric(vertical: SchoolSpacing.sm),
+        padding: const EdgeInsets.symmetric(vertical: SchoolSpacing.lg),
         child: sheet,
       ),
     );
@@ -271,14 +285,14 @@ class _StepProgress extends StatelessWidget {
           child: Row(
             children: [
               for (var i = 0; i < steps.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
+                if (i > 0) const SizedBox(width: SchoolSpacing.xs),
                 Expanded(
                   child: Container(
-                    height: 5,
+                    height: 4,
                     decoration: ShapeDecoration(
                       color: i <= current
                           ? colors.brandPrimary
-                          : colors.surfaceChip,
+                          : schoolTrack(colors),
                       shape: const StadiumBorder(),
                     ),
                   ),
@@ -287,7 +301,7 @@ class _StepProgress extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: SchoolSpacing.sm),
+        const SizedBox(height: SchoolSpacing.md),
         Text(
           'Step ${current + 1} of ${steps.length} · ${steps[current].title}',
           style: SchoolType.caption.copyWith(

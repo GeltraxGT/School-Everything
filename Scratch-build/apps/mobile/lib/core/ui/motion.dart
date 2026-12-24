@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'glass.dart';
 
 /// Shared motion gate and primitives (phoneUI §3).
 ///
@@ -30,8 +31,8 @@ Duration motionDur(BuildContext c, Duration d) =>
 
 /// Press feedback for any tappable surface.
 ///
-/// Scales to 0.97 over [SchoolMotion.press] on press and eases back
-/// on release. Under reduced motion there is no scale, but the 0.85
+/// Scales to 0.97 at once on press and springs back on release. A quick
+/// tap still plays the whole press, so every touch is answered. Under reduced motion there is no scale, but the 0.85
 /// opacity feedback stays. Taps fire a selection click. A null
 /// [onTap] renders the child with no feedback and no semantics
 /// button.
@@ -59,11 +60,29 @@ class _PressableState extends State<Pressable> {
   static const double _pressedScale = 0.97;
   static const double _pressedOpacity = 0.85;
 
-  bool _pressed = false;
+  static const _down = Duration(milliseconds: 90);
+  static const _up = Duration(milliseconds: 260);
 
-  void _set(bool value) {
-    if (_pressed == value || widget.onTap == null) return;
-    setState(() => _pressed = value);
+  bool _pressed = false;
+  bool _held = false;
+
+  /// The press has played to its end.
+  bool _landed = false;
+
+  void _press() => setState(() {
+    _pressed = _held = true;
+    _landed = false;
+  });
+
+  void _release() {
+    _held = false;
+    if (_landed || reduceMotion(context)) setState(() => _pressed = false);
+  }
+
+  void _onEnd() {
+    if (!_pressed) return;
+    _landed = true;
+    if (!_held) setState(() => _pressed = false);
   }
 
   void _handleTap() {
@@ -74,22 +93,24 @@ class _PressableState extends State<Pressable> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
+    final pressed = _pressed && enabled;
     final reduce = reduceMotion(context);
-    final duration = motionDur(context, SchoolMotion.press);
+    final duration = motionDur(context, pressed ? _down : _up);
 
     Widget body = widget.child;
     if (!reduce) {
       body = AnimatedScale(
-        scale: _pressed ? _pressedScale : 1,
+        scale: pressed ? _pressedScale : 1,
         duration: duration,
-        curve: kMotionEasing,
+        curve: pressed ? kMotionEasing : Curves.easeOutBack,
         child: body,
       );
     }
     body = AnimatedOpacity(
-      opacity: _pressed ? _pressedOpacity : 1,
+      opacity: pressed ? _pressedOpacity : 1,
       duration: duration,
       curve: kMotionEasing,
+      onEnd: _onEnd,
       child: body,
     );
 
@@ -112,9 +133,9 @@ class _PressableState extends State<Pressable> {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTapDown: enabled ? (_) => _set(true) : null,
-          onTapUp: enabled ? (_) => _set(false) : null,
-          onTapCancel: enabled ? () => _set(false) : null,
+          onTapDown: enabled ? (_) => _press() : null,
+          onTapUp: enabled ? (_) => _release() : null,
+          onTapCancel: enabled ? _release : null,
           onTap: enabled ? _handleTap : null,
           onLongPress: enabled && widget.onLongPress != null
               ? widget.onLongPress
@@ -168,7 +189,7 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
     final colors = schoolColorsOf(context);
     final controller = _controller;
     if (controller == null) {
-      return ColoredBox(color: colors.surfaceChip, child: widget.child);
+      return ColoredBox(color: schoolTrack(colors), child: widget.child);
     }
     return AnimatedBuilder(
       animation: controller,
@@ -179,9 +200,9 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
           blendMode: BlendMode.srcATop,
           shaderCallback: (bounds) => LinearGradient(
             colors: [
-              colors.surfaceChip,
+              schoolTrack(colors),
               colors.surfaceSurfaceRaised,
-              colors.surfaceChip,
+              schoolTrack(colors),
             ],
             stops: const [0.35, 0.5, 0.65],
             transform: _SlideGradient(shift),

@@ -291,7 +291,8 @@ func validateRoles(roles []RoleAssignment) error {
 // membershipsFor loads every membership of a user, newest first.
 func (s *Service) membershipsFor(ctx context.Context, userID string) ([]Membership, error) {
 	rows, err := s.db.Pool().Query(ctx,
-		`SELECT id::text, user_id::text, tenant_id::text, roles, status
+		`SELECT id::text, user_id::text, tenant_id::text,
+			COALESCE((SELECT t.legal_name FROM tenants t WHERE t.id = tenant_id), ''), roles, status
 		 FROM user_tenant_memberships WHERE user_id = $1 ORDER BY created_at ASC`, userID)
 	if err != nil {
 		return nil, fmt.Errorf("identity: list memberships: %w", err)
@@ -301,7 +302,7 @@ func (s *Service) membershipsFor(ctx context.Context, userID string) ([]Membersh
 	for rows.Next() {
 		var m Membership
 		var raw []byte
-		if err := rows.Scan(&m.ID, &m.UserID, &m.TenantID, &raw, &m.Status); err != nil {
+		if err := rows.Scan(&m.ID, &m.UserID, &m.TenantID, &m.TenantName, &raw, &m.Status); err != nil {
 			return nil, fmt.Errorf("identity: scan membership: %w", err)
 		}
 		m.Roles = parseRoles(raw)
@@ -603,7 +604,8 @@ func (s *Service) ListMemberships(ctx context.Context, auth *AuthContext, page, 
 		return MembershipListResponse{}, fmt.Errorf("identity: count memberships: %w", err)
 	}
 	rows, err := s.db.Pool().Query(ctx,
-		`SELECT id::text, user_id::text, tenant_id::text, roles, status
+		`SELECT id::text, user_id::text, tenant_id::text,
+			COALESCE((SELECT t.legal_name FROM tenants t WHERE t.id = tenant_id), ''), roles, status
 		 FROM user_tenant_memberships WHERE user_id = $1
 		 ORDER BY created_at ASC LIMIT $2 OFFSET $3`,
 		auth.User.ID, pageSize, (page-1)*pageSize)
@@ -615,7 +617,7 @@ func (s *Service) ListMemberships(ctx context.Context, auth *AuthContext, page, 
 	for rows.Next() {
 		var m Membership
 		var raw []byte
-		if err := rows.Scan(&m.ID, &m.UserID, &m.TenantID, &raw, &m.Status); err != nil {
+		if err := rows.Scan(&m.ID, &m.UserID, &m.TenantID, &m.TenantName, &raw, &m.Status); err != nil {
 			return MembershipListResponse{}, fmt.Errorf("identity: scan membership: %w", err)
 		}
 		m.Roles = parseRoles(raw)

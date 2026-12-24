@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
+import 'package:school_platform/core/ui/floating_pill_nav.dart';
+import 'package:school_platform/theme/app_theme.dart';
+import 'package:school_platform/theme/theme_mode.dart';
 import 'package:school_platform/core/auth/auth_repository.dart';
 import 'package:school_platform/core/auth/auth_state.dart';
 import 'package:school_platform/core/auth/biometric_unlock.dart';
@@ -70,7 +73,7 @@ Map<String, dynamic> invoiceJson({String id = 'INV-2026-0114'}) => {
   'paid_amount': 4000,
   'outstanding_amount': 6000,
   'currency': 'INR',
-  'due_date': '2026-12-20',
+  'due_date': '2099-01-10',
   'lines': [],
   'tenant_id': 't-1',
   'created_at': '2026-12-06T10:00:00Z',
@@ -105,6 +108,24 @@ class LenientFakeClient extends http.BaseClient {
   }
 }
 
+/// The weekly timetable of one child, a class at 08:00 every day.
+http.Response studentTimetableResponse(Uri _) => jsonResponse({
+  'student_id': 'child-1',
+  'class_name': 'Grade 8-A',
+  'data': [
+    for (var day = 1; day <= 7; day++)
+      {
+        'id': 'slot-$day',
+        'day_of_week': day,
+        'starts_at': '08:00',
+        'ends_at': '08:45',
+        'subject_name': 'Social Studies',
+        'teacher_name': 'Tara Teacher',
+        'room': 'Room 8-A',
+      },
+  ],
+}, 200);
+
 Map<String, dynamic> timetableSlotJson() => {
   'id': 'slot-1',
   'structure_id': 'struct-1',
@@ -123,6 +144,8 @@ Map<String, http.Response Function(Uri)> pageHandlers() {
       pageOf([studentJson(), studentJson(id: 'child-2', firstName: 'Aarav')]),
       200,
     ),
+    '/api/v1/timetable/students/child-1': studentTimetableResponse,
+    '/api/v1/timetable/students/child-2': studentTimetableResponse,
     '/api/v1/timetable': (_) =>
         jsonResponse(pageOf([timetableSlotJson()]), 200),
     '/api/v1/attendance/summary': (_) => jsonResponse({
@@ -249,7 +272,7 @@ void main() {
       expect(tabsForRole(AppRole.family).map((t) => t.label).toList(), [
         'Home',
         'Learning',
-        'Pay',
+        'Fees',
         'Messages',
       ]);
     });
@@ -440,37 +463,43 @@ void main() {
   });
 
   group('tab back stacks', () {
-    testWidgets('a detail pushed in Learning survives a tab switch and back', (
+    testWidgets('a detail covers the nav, slides, and swipes back', (
       tester,
     ) async {
       final router = await routerFor(['parent']);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp.router(
+          theme: schoolThemeDataFor(SchoolThemeMode.lavender),
+          routerConfig: router,
+        ),
+      );
       await tester.pumpAndSettle();
       expect(currentLocation(router), '/home?child=child-1');
 
       router.go('/learning/attendance');
       await tester.pumpAndSettle();
       expect(find.byType(AttendancePage), findsOneWidget);
-      expect(find.byType(BackButton), findsOneWidget);
+      expect(find.byType(FloatingPillNav), findsNothing);
 
-      // The shell back arrow pops the Learning branch stack.
+      // The back arrow returns to the Learning tab.
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
       expect(find.byType(AttendancePage), findsNothing);
+      expect(find.byType(FloatingPillNav), findsOneWidget);
       expect(currentLocation(router), '/learning?child=child-1');
 
+      // A drag from the left edge does the same. This fails when a route
+      // falls back to go_router's page without a transition.
       router.go('/learning/attendance');
       await tester.pumpAndSettle();
-      expect(find.byType(AttendancePage), findsOneWidget);
-
-      await tester.tap(find.bySemanticsLabel('Pay'));
+      await tester.timedDragFrom(
+        const Offset(2, 300),
+        const Offset(600, 0),
+        const Duration(milliseconds: 300),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(AttendancePage), findsNothing);
-
-      await tester.tap(find.bySemanticsLabel('Learning'));
-      await tester.pumpAndSettle();
-      expect(find.byType(AttendancePage), findsOneWidget);
-      expect(currentLocation(router), '/learning/attendance?child=child-1');
+      expect(currentLocation(router), '/learning?child=child-1');
     });
   });
 
@@ -510,7 +539,7 @@ void main() {
       expect(find.bySemanticsLabel('Classes'), findsOneWidget);
       expect(find.bySemanticsLabel('Approvals'), findsOneWidget);
       expect(find.bySemanticsLabel('Learning'), findsNothing);
-      expect(find.bySemanticsLabel('Pay'), findsNothing);
+      expect(find.bySemanticsLabel('Fees'), findsNothing);
     });
 
     testWidgets('a warden shell shows Hostel, a driver shell shows Route', (

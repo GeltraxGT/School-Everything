@@ -2,14 +2,11 @@ import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/components/list_row.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/feed_card.dart';
-import '../../core/ui/hero_promo_card.dart';
-import '../../core/ui/illustrations.dart';
 import '../../core/ui/large_title.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
@@ -19,6 +16,7 @@ import '../campus/campus_widgets.dart';
 import '../home/home_models.dart';
 import '../home/section_placeholder.dart';
 import '../home/screen_states.dart';
+import '../finance/fee_notice.dart';
 import '../finance/finance_repository.dart';
 import '../finance/receipt_detail_page.dart';
 
@@ -29,7 +27,7 @@ import '../finance/receipt_detail_page.dart';
 /// Pay flow (CHANGES.md §3.2): the outstanding total renders as a
 /// Display number with a status chip, then one invoice [FeedCard]
 /// per invoice; tapping a card pushes the invoice preview with its
-/// bottom sheet, whose Pay button opens the pay screen. The
+/// bottom sheet. Fees are paid at the school, not here. The
 /// balance is computed from the parent's own invoices
 /// ([OutstandingBalance.fromInvoices], §3.3 fix 4): the ledger
 /// balance endpoint needs `finance.ledger.read`, which the parent
@@ -41,9 +39,16 @@ import '../finance/receipt_detail_page.dart';
 /// an empty list. Money is shown from integer minor units (see
 /// [Money]); no float ever formats an amount here.
 class FeesPage extends StatefulWidget {
-  const FeesPage({super.key, required this.apiClient});
+  const FeesPage({
+    super.key,
+    required this.apiClient,
+    this.initialChildId,
+    this.onSelectChild,
+  });
 
   final ApiClient apiClient;
+  final String? initialChildId;
+  final ValueChanged<String>? onSelectChild;
 
   @override
   State<FeesPage> createState() => _FeesPageState();
@@ -56,7 +61,7 @@ class _FeesPageState extends State<FeesPage>
   late final TabController _tabs;
 
   List<StudentRecord> _students = const [];
-  String? _selectedStudentId;
+  late String? _selectedStudentId = widget.initialChildId;
   OutstandingBalance? _balance;
   List<FeeHead> _heads = const [];
   List<FeePlan> _plans = const [];
@@ -68,7 +73,12 @@ class _FeesPageState extends State<FeesPage>
   final Map<String, ApiError> _sectionErrors = {};
   bool _loading = true;
 
-  static const _sections = ['Invoices', 'Receipts', 'Fee structure', 'Payments'];
+  static const _sections = [
+    'Invoices',
+    'Receipts',
+    'Fee structure',
+    'Payments',
+  ];
 
   @override
   void initState() {
@@ -85,6 +95,16 @@ class _FeesPageState extends State<FeesPage>
     super.dispose();
   }
 
+  @override
+  void didUpdateWidget(FeesPage old) {
+    super.didUpdateWidget(old);
+    // The child was changed on another page.
+    final id = widget.initialChildId;
+    if (id != old.initialChildId && _students.any((s) => s.id == id)) {
+      _selectStudent(id);
+    }
+  }
+
   String? get _studentId => _selectedStudentId;
 
   Future<void> _load() async {
@@ -97,9 +117,9 @@ class _FeesPageState extends State<FeesPage>
       final selectedId = students.isEmpty
           ? null
           : (_selectedStudentId != null &&
-                      students.any((s) => s.id == _selectedStudentId)
-                  ? _selectedStudentId
-                  : students.first.id);
+                    students.any((s) => s.id == _selectedStudentId)
+                ? _selectedStudentId
+                : students.first.id);
       if (!mounted) return;
       setState(() {
         _students = students;
@@ -134,9 +154,13 @@ class _FeesPageState extends State<FeesPage>
   /// read lands. The other sections load in parallel after it.
   Future<void> _loadSections() async {
     final studentId = _studentId;
+    // A slow answer for the child shown before must not land on this one.
+    bool current() => mounted && studentId == _studentId;
     await _guard('invoices', () async {
-      _invoices = await _repo.fetchInvoices(studentId: studentId);
+      final invoices = await _repo.fetchInvoices(studentId: studentId);
+      if (current()) _invoices = invoices;
     });
+    if (!current()) return;
     if (_sectionErrors.containsKey('invoices')) {
       _balance = null;
     } else {
@@ -149,10 +173,12 @@ class _FeesPageState extends State<FeesPage>
     }
     await Future.wait([
       _guard('receipts', () async {
-        _receipts = await _repo.fetchReceipts(studentId: studentId);
+        final receipts = await _repo.fetchReceipts(studentId: studentId);
+        if (current()) _receipts = receipts;
       }),
       _guard('payments', () async {
-        _payments = await _repo.fetchPayments(studentId: studentId);
+        final payments = await _repo.fetchPayments(studentId: studentId);
+        if (current()) _payments = payments;
       }),
       _guard('structure', () async {
         _heads = await _repo.fetchFeeHeads();
@@ -183,14 +209,15 @@ class _FeesPageState extends State<FeesPage>
   }
 
   Future<void> _selectStudent(String? studentId) async {
-    if (studentId == null) return;
+    if (studentId == null || studentId == _selectedStudentId) return;
+    widget.onSelectChild?.call(studentId);
     setState(() {
       _selectedStudentId = studentId;
       _balance = null;
       _loading = true;
     });
     await _loadSections();
-    if (mounted) setState(() => _loading = false);
+    if (mounted && studentId == _studentId) setState(() => _loading = false);
   }
 
   @override
@@ -209,20 +236,21 @@ class _FeesPageState extends State<FeesPage>
     if (_students.isEmpty) {
       return ScreenStates.empty(
         title: 'No students linked',
-        body: 'No student record is visible to this account yet. '
+        body:
+            'No student record is visible to this account yet. '
             'Ask your institution to link a student to this account.',
       );
     }
     return Column(
       children: [
-        const PageLargeTitle('Pay'),
+        const PageLargeTitle('Fees'),
         StudentPicker(
           students: _students,
           selectedId: _selectedStudentId,
           onSelected: _selectStudent,
         ),
         _payHeader(),
-        SizedBox(height: SchoolSpacing.sm),
+        const SizedBox(height: SchoolSpacing.lg),
         TabBar(
           padding: const EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
           controller: _tabs,
@@ -255,30 +283,22 @@ class _FeesPageState extends State<FeesPage>
     if (balance == null) return const SizedBox.shrink();
     final colors = schoolColorsOf(context);
     final outstanding = balance.totalOutstanding.minorUnits;
-    final overdue = balance.overdue.minorUnits > 0;
-    final (label, tone) = outstanding <= 0
-        ? ('Paid up', ChipTone.good)
-        : overdue
-            ? ('Overdue', ChipTone.bad)
-            : ('Due', ChipTone.warn);
-    final oldest = balance.oldestDueDate;
     final subline = Text(
       balance.invoiceCount == 0
           ? 'No open invoices'
-          : '${balance.invoiceCount} open '
-                '${balance.invoiceCount == 1 ? 'invoice' : 'invoices'}'
-                '${oldest == null ? '' : ' · oldest due ${formatIsoDate(oldest)}'}',
+          : '${balance.totalOutstanding.rupees} owed in all · '
+                '${balance.invoiceCount} open '
+                '${balance.invoiceCount == 1 ? 'invoice' : 'invoices'}',
       style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
     );
     final padding = EdgeInsets.fromLTRB(
       SchoolSpacing.lg,
-      SchoolSpacing.sm,
+      _students.length > 1 ? SchoolSpacing.sm : SchoolSpacing.lg,
       SchoolSpacing.lg,
-      SchoolSpacing.sm,
+      0,
     );
     if (outstanding > 0) {
-      // phoneUI §1 "Pay tab": a FEES DUE hero with the amount as
-      // the headline and a "Pay now" link to the oldest open invoice.
+      // The demand first; a tap opens the oldest open invoice.
       Invoice? firstOpen;
       for (final invoice in _invoices) {
         if (invoice.status == 'void' || invoice.status == 'paid') continue;
@@ -293,22 +313,14 @@ class _FeesPageState extends State<FeesPage>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            HeroPromoCard(
-              eyebrow: 'Fees due',
-              headline: formatIndianRupees(outstanding),
-              linkLabel: 'Pay now',
+            FeeNotice(
+              balance: balance,
               onTap: target == null
                   ? null
                   : () => context.push('/fees/invoices/${target.id}'),
             ),
-            SizedBox(height: SchoolSpacing.sm),
-            Row(
-              children: [
-                StatusChip(label: label, tone: tone),
-                SizedBox(width: SchoolSpacing.sm),
-                Expanded(child: subline),
-              ],
-            ),
+            SizedBox(height: SchoolSpacing.md),
+            subline,
           ],
         ),
       );
@@ -320,9 +332,7 @@ class _FeesPageState extends State<FeesPage>
         children: [
           Text(
             'Outstanding',
-            style: SchoolType.label.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
           ),
           SizedBox(height: SchoolSpacing.xs),
           Row(
@@ -330,27 +340,20 @@ class _FeesPageState extends State<FeesPage>
             children: [
               Expanded(
                 child: Text(
-                  formatIndianRupees(outstanding),
+                  Money(outstanding, balance.currency).rupees,
                   style: SchoolType.display.copyWith(
                     color: colors.textTextPrimary,
                   ),
                 ),
               ),
               SizedBox(width: SchoolSpacing.md),
-              StatusChip(label: label, tone: tone),
+              const StatusChip(label: 'Paid up', tone: ChipTone.good),
             ],
           ),
           SizedBox(height: SchoolSpacing.xs),
           subline,
         ],
       ),
-    );
-  }
-
-  Widget _invoiceImage() {
-    return SchoolIllustrations.image(
-      SchoolIllustrations.fees,
-      semanticsLabel: 'Fee invoice illustration',
     );
   }
 
@@ -370,8 +373,8 @@ class _FeesPageState extends State<FeesPage>
   }
 
   /// One invoice as a feed card (§3.2): number, outstanding
-  /// with the overdue/due state (§3.3 fix 2), a "Pay now" link
-  /// while it can take a payment. Tapping pushes the invoice
+  /// with the overdue/due state (§3.3 fix 2), a "See invoice"
+  /// link while money is owed. Tapping pushes the invoice
   /// preview with its bottom sheet through the router, so back
   /// returns to this list.
   Widget _openInvoice(Invoice invoice) {
@@ -385,13 +388,12 @@ class _FeesPageState extends State<FeesPage>
     final statusLabel = paidOff
         ? 'Paid'
         : overdue
-            ? 'Overdue'
-            : 'Due ${formatIsoDate(invoice.dueDate)}';
+        ? 'Overdue'
+        : 'Due ${formatIsoDate(invoice.dueDate)}';
     return FeedCard(
       title: 'Invoice ${invoice.invoiceNumber}',
-      subtitle: '${invoice.outstanding.display} · $statusLabel',
-      linkLabel: invoice.isPayable ? 'Pay now' : null,
-      trailingImage: _invoiceImage(),
+      subtitle: '${invoice.outstanding.rupees} · $statusLabel',
+      linkLabel: invoice.isPayable ? 'See invoice' : null,
       onTap: () async {
         await context.push('/fees/invoices/${invoice.id}');
         await _loadSections();
@@ -409,7 +411,7 @@ class _FeesPageState extends State<FeesPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
         children: [
           if (items.isEmpty)
             const SectionPlaceholder(
@@ -420,8 +422,7 @@ class _FeesPageState extends State<FeesPage>
           else
             for (var i = 0; i < items.length; i++) ...[
               _openInvoice(items[i]),
-              if (i < items.length - 1)
-                SizedBox(height: SchoolSpacing.md),
+              if (i < items.length - 1) SizedBox(height: SchoolSpacing.sm),
             ],
         ],
       ),
@@ -438,12 +439,13 @@ class _FeesPageState extends State<FeesPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
         children: [
           if (items.isEmpty)
             const SectionPlaceholder(
               title: 'No receipts',
-              body: 'No receipt has been issued for this student yet. '
+              body:
+                  'No receipt has been issued for this student yet. '
                   'A receipt is issued when a payment is recorded.',
               state: SectionState.empty,
             )
@@ -454,9 +456,9 @@ class _FeesPageState extends State<FeesPage>
                   title: Text('Receipt ${receipt.receiptNumber}'),
                   subtitle: Text(
                     'Issued ${shortDate(receipt.issuedAt)} · '
-                    '${receipt.amount.display}',
+                    '${receipt.amount.rupees}',
                   ),
-                  onTap: () => Navigator.of(context).push(
+                  onTap: () => Navigator.of(context, rootNavigator: true).push(
                     MaterialPageRoute(
                       builder: (context) => ReceiptDetailPage(
                         apiClient: widget.apiClient,
@@ -485,10 +487,9 @@ class _FeesPageState extends State<FeesPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
         children: [
-          Text('Fee heads', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          _sectionTitle('Fee heads'),
           if (_heads.isEmpty)
             const Text('No fee heads configured.')
           else
@@ -497,14 +498,13 @@ class _FeesPageState extends State<FeesPage>
                 child: ListTile(
                   title: Text(head.name),
                   subtitle: Text(
-                    '${head.category} · ${head.code}'
+                    '${humanizeStatus(head.category)} · ${head.code}'
                     '${head.isActive ? '' : ' · inactive'}',
                   ),
                 ),
               ),
-          const SizedBox(height: 16),
-          Text('Fee plans', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          const SizedBox(height: SchoolSpacing.lg),
+          _sectionTitle('Fee plans'),
           if (_plans.isEmpty)
             const Text('No fee plans configured.')
           else
@@ -513,18 +513,14 @@ class _FeesPageState extends State<FeesPage>
                 child: ListTile(
                   title: Text(plan.name),
                   subtitle: Text(
-                    '${plan.amount.display} · up to '
+                    '${plan.amount.rupees} · up to '
                     '${plan.instalmentCount} instalment(s)'
                     '${plan.isActive ? '' : ' · inactive'}',
                   ),
                 ),
               ),
-          const SizedBox(height: 16),
-          Text(
-            'Fee schedules',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: SchoolSpacing.lg),
+          _sectionTitle('Fee schedules'),
           if (_schedules.isEmpty)
             const Text('No fee schedules configured.')
           else
@@ -533,7 +529,7 @@ class _FeesPageState extends State<FeesPage>
                 child: ListTile(
                   title: Text(schedule.name),
                   subtitle: Text(
-                    '${schedule.amount.display} · due ${formatIsoDate(schedule.dueDate)} · '
+                    '${schedule.amount.rupees} · due ${formatIsoDate(schedule.dueDate)} · '
                     'step ${schedule.sequence}'
                     '${schedule.isActive ? '' : ' · inactive'}',
                   ),
@@ -543,6 +539,18 @@ class _FeesPageState extends State<FeesPage>
       ),
     );
   }
+
+  Widget _sectionTitle(String title) => Padding(
+    padding: const EdgeInsets.only(bottom: SchoolSpacing.sm),
+    child: Text(
+      title,
+      style: SchoolType.headline.copyWith(
+        fontSize: 18,
+        fontWeight: FontWeight.w600,
+        color: schoolColorsOf(context).textTextPrimary,
+      ),
+    ),
+  );
 
   Widget _paymentsSection() {
     if (_sectionErrors.containsKey('payments')) {
@@ -554,12 +562,13 @@ class _FeesPageState extends State<FeesPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
         children: [
           if (items.isEmpty)
             const SectionPlaceholder(
               title: 'No payments',
-              body: 'No payment has been recorded for this student yet. '
+              body:
+                  'No payment has been recorded for this student yet. '
                   'Payments appear here once they are recorded '
                   'against an invoice.',
               state: SectionState.empty,
@@ -568,9 +577,9 @@ class _FeesPageState extends State<FeesPage>
             for (final payment in items)
               Card(
                 child: ListTile(
-                  title: Text(payment.amount.display),
+                  title: Text(payment.amount.rupees),
                   subtitle: Text(
-                    '${payment.method} · ${shortDate(payment.paidAt)}'
+                    '${paymentMethodLabel(payment.method)} · ${shortDate(payment.paidAt)}'
                     '${payment.gatewayReference == null ? '' : ' · ref ${payment.gatewayReference!}'}',
                   ),
                   trailing: StatusChip(

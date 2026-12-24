@@ -21,6 +21,7 @@ import '../../features/academics/student_detail_page.dart';
 import '../../features/academics/timetable_page.dart';
 import '../../features/auth/lock_screen.dart';
 import '../../features/auth/login_page.dart';
+import '../../features/auth/start_page.dart';
 import '../../features/auth/role_picker_page.dart';
 import '../../features/auth/tenant_select_page.dart';
 import '../../features/campus/campus_page.dart';
@@ -44,7 +45,6 @@ import '../../features/chat/message_thread_page.dart';
 import '../../features/finance/analytics_dashboard_page.dart';
 import '../../features/finance/invoice_detail_page.dart';
 import '../../features/finance/invoice_receipt_page.dart';
-import '../../features/finance/pay_page.dart';
 import '../../features/finance/receipt_detail_page.dart';
 import '../../features/home/dashboard_page.dart';
 import '../../features/home/home_shell.dart';
@@ -97,10 +97,9 @@ class AppRouterDeps {
 /// link, and push notification resolves through it; there is no
 /// second navigation mechanism left in the app.
 ///
-/// Branch roots are the per-role tabs. Detail routes nest under
-/// their tab's branch so each tab keeps its own back stack
-/// (StatefulShellRoute). Full-screen campus routes sit outside the
-/// shell because they are reached from Home tiles and Me, not tabs.
+/// Branch roots are the per-role tabs (StatefulShellRoute). Detail
+/// routes nest under their tab's path but open on the root navigator,
+/// so each covers the shell and back returns to its tab.
 ///
 /// Wiring (U5): every Home tile destination resolves here, and
 /// every gap the old table marked GAP now has a real screen. The
@@ -150,7 +149,7 @@ GoRouter buildAppRouter(
     }
     if (path == '/') return '/home';
     if (path == '/login' || path == '/biometric-opt-in') return '/home';
-    if (_isChildScoped(path)) {
+    if (isChildScoped(path)) {
       final childInUrl = uri.queryParameters['child'];
       final scopedChild = deps.scope.selectedChildId;
       if (childInUrl != null && childInUrl.isNotEmpty) {
@@ -180,7 +179,12 @@ GoRouter buildAppRouter(
     return null;
   }
 
+  // Details cover the whole screen: no nav pill, one app bar, and a
+  // full-width push and swipe-back.
+  final root = GlobalKey<NavigatorState>();
+
   return GoRouter(
+    navigatorKey: root,
     initialLocation: initialLocation,
     refreshListenable: Listenable.merge([deps.auth, deps.scope]),
     redirect: redirect,
@@ -204,10 +208,7 @@ GoRouter buildAppRouter(
       ),
     ),
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (context, state) => const _SplashPage(),
-      ),
+      GoRoute(path: '/', builder: (context, state) => const StartPage()),
       GoRoute(
         path: '/login',
         builder: (context, state) => LoginPage(
@@ -248,95 +249,135 @@ GoRouter buildAppRouter(
       ),
       GoRoute(
         path: '/child',
-        builder: (context, state) => ChildPickerPage(
-          apiClient: deps.apiClient,
-          scope: deps.scope,
-        ),
+        builder: (context, state) =>
+            ChildPickerPage(apiClient: deps.apiClient, scope: deps.scope),
       ),
-      GoRoute(
-        path: '/profile',
-        redirect: (context, state) => '/me',
-      ),
+      GoRoute(path: '/profile', redirect: (context, state) => '/me'),
       GoRoute(
         path: '/students/:studentId',
-        builder: (context, state) => StudentDetailPage(
-          apiClient: deps.apiClient,
-          studentId: state.pathParameters['studentId']!,
+        pageBuilder: _push(
+          (context, state) => StudentDetailPage(
+            apiClient: deps.apiClient,
+            studentId: state.pathParameters['studentId']!,
+          ),
         ),
       ),
       GoRoute(
         path: '/upload-document',
-        builder: (context, state) => const UploadDocumentPage(),
+        pageBuilder: _push((context, state) => const UploadDocumentPage()),
       ),
       // Stepper flows (CHANGES.md §3.2, ref 2). Top-level routes
       // outside the shell, like /upload-document: they are reached
       // from quick actions and empty states, not tabs.
       GoRoute(
         path: '/onboarding',
-        builder: (context, state) => OnboardingPage(
-          apiClient: deps.apiClient,
-          auth: deps.auth,
+        pageBuilder: _push(
+          (context, state) =>
+              OnboardingPage(apiClient: deps.apiClient, auth: deps.auth),
         ),
       ),
       GoRoute(
         path: '/link-child',
-        builder: (context, state) =>
-            LinkChildPage(apiClient: deps.apiClient),
+        pageBuilder: _push(
+          (context, state) => LinkChildPage(apiClient: deps.apiClient),
+        ),
       ),
       GoRoute(
         path: '/admissions/new',
-        builder: (context, state) =>
-            AdmissionPage(apiClient: deps.apiClient),
+        pageBuilder: _push(
+          (context, state) => AdmissionPage(apiClient: deps.apiClient),
+        ),
       ),
       GoRoute(
         path: '/out-pass/new',
-        builder: (context, state) =>
-            OutPassRequestPage(apiClient: deps.apiClient),
+        pageBuilder: _push(
+          (context, state) => OutPassRequestPage(apiClient: deps.apiClient),
+        ),
       ),
       GoRoute(
         path: '/leave/apply',
-        builder: (context, state) => LeavePage(apiClient: deps.apiClient),
+        pageBuilder: _push(
+          (context, state) => LeavePage(apiClient: deps.apiClient),
+        ),
       ),
       GoRoute(
         path: '/campus',
-        builder: (context, state) => _titled(
-          CampusPage(apiClient: deps.apiClient),
-          'Campus services',
+        pageBuilder: _push(
+          (context, state) =>
+              _titled(CampusPage(apiClient: deps.apiClient), 'Campus services'),
+        ),
+      ),
+      GoRoute(
+        path: '/my-timetable',
+        pageBuilder: _push(
+          (context, state) => _titled(
+            TimetablePage(
+              apiClient: deps.apiClient,
+              staffUserId: deps.auth.me?.user.id ?? '',
+            ),
+            'My timetable',
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/enter-marks',
+        pageBuilder: _push(
+          (context, state) => MarksEntryPage(
+            apiClient: deps.apiClient,
+            staffUserId: deps.auth.me?.user.id,
+          ),
         ),
       ),
       GoRoute(
         path: '/campus/library',
-        builder: (context, state) => _titled(
-          LibraryPage(apiClient: deps.apiClient),
-          'Library',
+        pageBuilder: _push(
+          (context, state) => _titled(
+            LibraryPage(
+              apiClient: deps.apiClient,
+              initialChildId: deps.scope.selectedChildId,
+            ),
+            'Library',
+          ),
         ),
       ),
       GoRoute(
         path: '/campus/transport',
-        builder: (context, state) => _titled(
-          TransportPage(apiClient: deps.apiClient),
-          'Transport',
+        pageBuilder: _push(
+          (context, state) => _titled(
+            TransportPage(
+              apiClient: deps.apiClient,
+              initialChildId: deps.scope.selectedChildId,
+            ),
+            'Transport',
+          ),
         ),
       ),
       GoRoute(
         path: '/campus/transport/trips/:tripId',
-        builder: (context, state) => TripDetailPage(
-          apiClient: deps.apiClient,
-          tripId: state.pathParameters['tripId']!,
+        pageBuilder: _push(
+          (context, state) => TripDetailPage(
+            apiClient: deps.apiClient,
+            tripId: state.pathParameters['tripId']!,
+          ),
         ),
       ),
       GoRoute(
         path: '/campus/hostel',
-        builder: (context, state) => _titled(
-          HostelPage(apiClient: deps.apiClient),
-          'Hostel',
+        pageBuilder: _push(
+          (context, state) => _titled(
+            HostelPage(
+              apiClient: deps.apiClient,
+              initialChildId: deps.scope.selectedChildId,
+            ),
+            'Hostel',
+          ),
         ),
       ),
       GoRoute(
         path: '/campus/facilities',
-        builder: (context, state) => _titled(
-          FacilitiesPage(apiClient: deps.apiClient),
-          'Facilities',
+        pageBuilder: _push(
+          (context, state) =>
+              _titled(FacilitiesPage(apiClient: deps.apiClient), 'Facilities'),
         ),
       ),
       StatefulShellRoute.indexedStack(
@@ -350,36 +391,43 @@ GoRouter buildAppRouter(
         branches: [
           for (final tab in tabs)
             StatefulShellBranch(
-              routes: [_branchRoute(tab, deps, effectiveRole)],
+              routes: [_branchRoute(tab, deps, effectiveRole, root)],
             ),
-          // Me is not a pill item (CHANGES.md §3.1): it opens
-          // from the top-right avatar. It stays a shell branch
-          // so `/me`, `/me/campus`, and `/me/analytics` keep
-          // their own back stack and the shell's detail handling.
-          // The pill never renders while this branch is active:
-          // HomeShell short-circuits on isDetailWithOwnScaffold.
-          StatefulShellBranch(
-            routes: [_branchRoute(meTab, deps, effectiveRole)],
-          ),
         ],
+      ),
+      // Me is not a pill item (CHANGES.md §3.1): the top-right avatar
+      // pushes it over the shell, so swipe-back returns to the tab.
+      GoRoute(
+        path: meTab.rootPath,
+        pageBuilder: _push((_, _) => _tabPage(AppTab.me, deps, effectiveRole)),
+        routes: _tabChildren(AppTab.me, deps, root),
       ),
     ],
   );
 }
 
-GoRoute _branchRoute(ShellTab tab, AppRouterDeps deps, AppRole role) {
+GoRoute _branchRoute(
+  ShellTab tab,
+  AppRouterDeps deps,
+  AppRole role,
+  GlobalKey<NavigatorState> root,
+) {
   return GoRoute(
     path: tab.rootPath,
     builder: (context, state) => _tabPage(tab.tab, deps, role),
-    routes: _tabChildren(tab.tab, deps),
+    routes: _tabChildren(tab.tab, deps, root),
   );
 }
 
 Widget _tabPage(AppTab tab, AppRouterDeps deps, AppRole role) {
   return switch (tab) {
     AppTab.home => _homePage(deps, role),
-    AppTab.learning => TimetablePage(apiClient: deps.apiClient),
-    AppTab.fees => FeesPage(apiClient: deps.apiClient),
+    AppTab.learning => _familyTimetable(deps),
+    AppTab.fees => FeesPage(
+      apiClient: deps.apiClient,
+      initialChildId: deps.scope.selectedChildId,
+      onSelectChild: deps.scope.selectChild,
+    ),
     AppTab.messages => ConversationsPage(
       apiClient: deps.apiClient,
       outbox: deps.outbox,
@@ -387,6 +435,7 @@ Widget _tabPage(AppTab tab, AppRouterDeps deps, AppRole role) {
       socket: deps.socket,
     ),
     AppTab.me => ProfilePage(
+      apiClient: deps.apiClient,
       auth: deps.auth,
       repository: deps.authRepository,
       biometric: deps.biometric,
@@ -407,6 +456,12 @@ Widget _tabPage(AppTab tab, AppRouterDeps deps, AppRole role) {
   };
 }
 
+Widget _familyTimetable(AppRouterDeps deps) => TimetablePage(
+  apiClient: deps.apiClient,
+  initialChildId: deps.scope.selectedChildId,
+  onSelectChild: deps.scope.selectChild,
+);
+
 Widget _homePage(AppRouterDeps deps, AppRole role) {
   if (role == AppRole.family) {
     return DashboardPage(
@@ -414,35 +469,75 @@ Widget _homePage(AppRouterDeps deps, AppRole role) {
       currentUserId: deps.auth.me?.user.id ?? '',
       initialChildId: deps.scope.selectedChildId,
       onSelectChild: deps.scope.selectChild,
+      remindLateFees: isParent(deps.auth.me),
     );
   }
   return StaffDashboardPage(apiClient: deps.apiClient);
 }
 
-List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
+/// A page that slides in and swipes back. go_router 18 looks for the
+/// `MaterialApp` of package:material_ui, does not find Flutter's, and
+/// falls back to a page with no transition, so name Flutter's page here.
+GoRouterPageBuilder _push(GoRouterWidgetBuilder build) =>
+    (context, state) =>
+        MaterialPage<void>(key: state.pageKey, child: build(context, state));
+
+/// Detail routes. Every one names [root], so it covers the shell.
+List<GoRoute> _tabChildren(
+  AppTab tab,
+  AppRouterDeps deps,
+  GlobalKey<NavigatorState> root,
+) {
   return switch (tab) {
     AppTab.learning => [
       GoRoute(
+        parentNavigatorKey: root,
         path: 'attendance',
-        builder: (context, state) =>
-            AttendancePage(apiClient: deps.apiClient),
-      ),
-      GoRoute(
-        path: 'timetable',
-        builder: (context, state) => TimetablePage(apiClient: deps.apiClient),
-      ),
-      GoRoute(
-        path: 'results',
-        builder: (context, state) => ResultsPage(apiClient: deps.apiClient),
-        routes: [
-          GoRoute(
-            path: ':resultId',
-            builder: (context, state) => ResultDetailPage(
+        pageBuilder: _push(
+          (context, state) => _titled(
+            AttendancePage(
               apiClient: deps.apiClient,
-              resultId: state.pathParameters['resultId']!,
               initialChildId:
                   state.uri.queryParameters['child'] ??
                   deps.scope.selectedChildId,
+            ),
+            'Attendance',
+          ),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: root,
+        path: 'timetable',
+        pageBuilder: _push(
+          (context, state) => _titled(_familyTimetable(deps), 'Timetable'),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: root,
+        path: 'results',
+        pageBuilder: _push(
+          (context, state) => _titled(
+            ResultsPage(
+              apiClient: deps.apiClient,
+              initialChildId:
+                  state.uri.queryParameters['child'] ??
+                  deps.scope.selectedChildId,
+            ),
+            'Results',
+          ),
+        ),
+        routes: [
+          GoRoute(
+            parentNavigatorKey: root,
+            path: ':resultId',
+            pageBuilder: _push(
+              (context, state) => ResultDetailPage(
+                apiClient: deps.apiClient,
+                resultId: state.pathParameters['resultId']!,
+                initialChildId:
+                    state.uri.queryParameters['child'] ??
+                    deps.scope.selectedChildId,
+              ),
             ),
           ),
         ],
@@ -450,129 +545,159 @@ List<GoRoute> _tabChildren(AppTab tab, AppRouterDeps deps) {
     ],
     AppTab.fees => [
       GoRoute(
+        parentNavigatorKey: root,
         path: 'invoices/:invoiceId',
-        builder: (context, state) => InvoiceDetailPage(
-          apiClient: deps.apiClient,
-          invoice: _placeholderInvoice(state.pathParameters['invoiceId']!),
-          receiptEmail: deps.auth.me?.user.email,
+        pageBuilder: _push(
+          (context, state) => InvoiceDetailPage(
+            apiClient: deps.apiClient,
+            invoice: _placeholderInvoice(state.pathParameters['invoiceId']!),
+            receiptEmail: deps.auth.me?.user.email,
+          ),
         ),
         routes: [
           GoRoute(
-            path: 'pay',
-            builder: (context, state) {
-              final method = state.uri.queryParameters['method'];
-              final amountMinor = int.tryParse(
-                state.uri.queryParameters['amount_minor'] ?? '',
-              );
-              return PayPage(
+            parentNavigatorKey: root,
+            path: 'receipt',
+            pageBuilder: _push(
+              (context, state) => InvoiceReceiptPage(
                 apiClient: deps.apiClient,
                 invoiceId: state.pathParameters['invoiceId']!,
-                initialMethod: method,
-                initialAmount: amountMinor == null
-                    ? null
-                    : Money(amountMinor, 'INR'),
-              );
-            },
-          ),
-          GoRoute(
-            path: 'receipt',
-            builder: (context, state) => InvoiceReceiptPage(
-              apiClient: deps.apiClient,
-              invoiceId: state.pathParameters['invoiceId']!,
+              ),
             ),
           ),
         ],
       ),
       GoRoute(
+        parentNavigatorKey: root,
         path: 'receipts/:receiptId',
-        builder: (context, state) => ReceiptDetailPage(
-          apiClient: deps.apiClient,
-          receipt: _placeholderReceipt(state.pathParameters['receiptId']!),
+        pageBuilder: _push(
+          (context, state) => ReceiptDetailPage(
+            apiClient: deps.apiClient,
+            receipt: _placeholderReceipt(state.pathParameters['receiptId']!),
+          ),
         ),
       ),
     ],
     AppTab.messages => [
       GoRoute(
+        parentNavigatorKey: root,
         path: 'alerts',
-        builder: (context, state) => _inboxPage(deps, context, null),
+        pageBuilder: _push(
+          (context, state) =>
+              _titled(_inboxPage(deps, context, null), 'Alerts'),
+        ),
         routes: [
           GoRoute(
+            parentNavigatorKey: root,
             path: ':alertId',
-            builder: (context, state) => _inboxPage(
-              deps,
-              context,
-              state.pathParameters['alertId'],
+            pageBuilder: _push(
+              (context, state) => _titled(
+                _inboxPage(deps, context, state.pathParameters['alertId']),
+                'Alerts',
+              ),
             ),
           ),
         ],
       ),
       GoRoute(
+        parentNavigatorKey: root,
         path: ':threadId',
-        builder: (context, state) => MessageThreadPage(
-          apiClient: deps.apiClient,
-          outbox: deps.outbox,
-          currentUserId: deps.auth.me?.user.id ?? '',
-          conversationId: state.pathParameters['threadId']!,
-          socket: deps.socket,
+        pageBuilder: _push(
+          (context, state) => MessageThreadPage(
+            apiClient: deps.apiClient,
+            outbox: deps.outbox,
+            currentUserId: deps.auth.me?.user.id ?? '',
+            conversationId: state.pathParameters['threadId']!,
+            socket: deps.socket,
+          ),
         ),
       ),
     ],
     AppTab.me => [
       GoRoute(
+        parentNavigatorKey: root,
         path: 'campus',
-        builder: (context, state) => CampusPage(apiClient: deps.apiClient),
+        pageBuilder: _push(
+          (context, state) =>
+              _titled(CampusPage(apiClient: deps.apiClient), 'Campus services'),
+        ),
       ),
       GoRoute(
+        parentNavigatorKey: root,
         path: 'analytics',
-        builder: (context, state) =>
+        pageBuilder: _push(
+          (context, state) => _titled(
             AnalyticsDashboardPage(apiClient: deps.apiClient),
+            'Analytics',
+          ),
+        ),
       ),
     ],
     AppTab.classes => [
       GoRoute(
+        parentNavigatorKey: root,
         path: ':classId/attendance',
-        builder: (context, state) => AttendanceMarkingPage(
-          apiClient: deps.apiClient,
-          biometric: deps.biometric,
-          initialStructureId: state.pathParameters['classId'],
-          initialPeriod: state.uri.queryParameters['period'],
-          initialSlotId: state.uri.queryParameters['slot'],
-          showTitle: false,
+        pageBuilder: _push(
+          (context, state) => _titled(
+            AttendanceMarkingPage(
+              apiClient: deps.apiClient,
+              biometric: deps.biometric,
+              initialStructureId: state.pathParameters['classId'],
+              initialPeriod: state.uri.queryParameters['period'],
+              initialSlotId: state.uri.queryParameters['slot'],
+              showTitle: false,
+            ),
+            'Mark attendance',
+          ),
         ),
       ),
       GoRoute(
+        parentNavigatorKey: root,
         path: ':classId/marks',
-        builder: (context, state) => MarksEntryPage(
-          apiClient: deps.apiClient,
-          classId: state.pathParameters['classId']!,
-          initialSubject: state.uri.queryParameters['subject'],
+        pageBuilder: _push(
+          (context, state) => MarksEntryPage(
+            apiClient: deps.apiClient,
+            classId: state.pathParameters['classId']!,
+            initialSubject: state.uri.queryParameters['subject'],
+          ),
         ),
       ),
     ],
     AppTab.hostel => [
       GoRoute(
+        parentNavigatorKey: root,
         path: 'rooms',
-        builder: (context, state) => RoomsPage(apiClient: deps.apiClient),
-      ),
-      GoRoute(
-        path: 'out-pass',
-        builder: (context, state) => OutPassPage(
-          apiClient: deps.apiClient,
-          initialStatus: state.uri.queryParameters['status'],
+        pageBuilder: _push(
+          (context, state) => RoomsPage(apiClient: deps.apiClient),
         ),
       ),
       GoRoute(
+        parentNavigatorKey: root,
+        path: 'out-pass',
+        pageBuilder: _push(
+          (context, state) => OutPassPage(
+            apiClient: deps.apiClient,
+            initialStatus: state.uri.queryParameters['status'],
+          ),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: root,
         path: 'roll-call',
-        builder: (context, state) =>
-            RollCallPage(apiClient: deps.apiClient),
+        pageBuilder: _push(
+          (context, state) => RollCallPage(apiClient: deps.apiClient),
+        ),
       ),
     ],
     AppTab.routes => [
       GoRoute(
+        parentNavigatorKey: root,
         path: ':routeId',
-        builder: (context, state) => RouteDetailPage(
-          apiClient: deps.apiClient,
-          routeId: state.pathParameters['routeId']!,
+        pageBuilder: _push(
+          (context, state) => RouteDetailPage(
+            apiClient: deps.apiClient,
+            routeId: state.pathParameters['routeId']!,
+          ),
         ),
       ),
     ],
@@ -595,181 +720,17 @@ InboxPage _inboxPage(
   );
 }
 
-/// A detail page that carries its own Scaffold and AppBar, so the
-/// shell must not wrap it in a second one. Tab-root pages are bare
-/// bodies and stay inside the shell Scaffold.
-bool isDetailWithOwnScaffold(String path) {
-  if (path == '/me' || path == '/incidents') return true;
-  final segments = path.split('/').where((s) => s.isNotEmpty).toList();
-  if (segments.isEmpty) return false;
-  if (segments[0] == 'students') return true;
-  if (segments.length >= 3 &&
-      segments[0] == 'fees' &&
-      (segments[1] == 'invoices' || segments[1] == 'receipts')) {
-    return true;
-  }
-  if (segments.length == 2 && segments[0] == 'messages') return true;
-  if (segments.length >= 3 &&
-      segments[0] == 'learning' &&
-      segments[1] == 'results') {
-    return true;
-  }
-  if (segments.length >= 3 &&
-      segments[0] == 'classes' &&
-      segments[2] == 'marks') {
-    return true;
-  }
-  if (segments.length >= 2 && segments[0] == 'hostel') return true;
-  if (segments.length >= 2 && segments[0] == 'routes') return true;
-  if (segments.length >= 4 &&
-      segments[0] == 'campus' &&
-      segments[1] == 'transport' &&
-      segments[2] == 'trips') {
-    return true;
-  }
-  return false;
-}
-
-/// A nested detail inside a tab branch, as opposed to a tab root.
-/// The shell shows a back arrow for these; the arrow pops the
-/// branch stack through go_router, not the root navigator.
-bool isShellDetailLocation(Uri uri) {
-  const tabRoots = {
-    '/home',
-    '/learning',
-    '/fees',
-    '/messages',
-    '/me',
-    '/classes',
-    '/approvals',
-    '/hostel',
-    '/routes',
-    '/incidents',
-  };
-  return !tabRoots.contains(uri.path);
-}
-
-/// Title naming the item for a detail location, for the shell
-/// AppBar (brief section 4.4). Tab roots return null and keep the
-/// user's name as their title.
-String? routeTitleFor(Uri uri) {
-  final segments =
-      uri.path.split('/').where((s) => s.isNotEmpty).toList();
-  if (segments.isEmpty) return null;
-  switch (segments[0]) {
-    case 'learning':
-      if (segments.length == 1) return null;
-      return switch (segments[1]) {
-        'attendance' => 'Attendance',
-        'timetable' => 'Timetable',
-        'results' => segments.length > 2
-            ? 'Result ${segments[2]}'
-            : 'Results',
-        _ => null,
-      };
-    case 'fees':
-      if (segments.length == 1) return null;
-      if (segments[1] == 'invoices' && segments.length >= 3) {
-        final id = segments[2];
-        if (segments.length == 4 && segments[3] == 'pay') {
-          return 'Pay invoice $id';
-        }
-        if (segments.length == 4 && segments[3] == 'receipt') {
-          return 'Receipt for invoice $id';
-        }
-        return 'Invoice $id';
-      }
-      if (segments[1] == 'receipts' && segments.length >= 3) {
-        return 'Receipt ${segments[2]}';
-      }
-      return null;
-    case 'messages':
-      if (segments.length == 1) return null;
-      if (segments[1] == 'alerts') {
-        return segments.length > 2
-            ? 'Notification ${segments[2]}'
-            : 'Alerts';
-      }
-      return 'Conversation ${segments[1]}';
-    case 'me':
-      if (segments.length == 2 && segments[1] == 'campus') {
-        return 'Campus services';
-      }
-      if (segments.length == 2 && segments[1] == 'analytics') {
-        return 'Analytics';
-      }
-      return null;
-    case 'students':
-      return segments.length > 1 ? 'Student ${segments[1]}' : 'Student';
-    case 'classes':
-      if (segments.length >= 3 && segments[2] == 'attendance') {
-        return 'Mark attendance';
-      }
-      if (segments.length >= 3 && segments[2] == 'marks') {
-        return 'Marks entry';
-      }
-      return null;
-    case 'hostel':
-      if (segments.length == 1) return null;
-      return switch (segments[1]) {
-        'rooms' => 'Rooms',
-        'out-pass' => 'Out-passes',
-        'roll-call' => 'Roll call',
-        _ => null,
-      };
-    case 'routes':
-      return segments.length > 1 ? 'Route ${segments[1]}' : null;
-    case 'incidents':
-      return 'Incidents';
-    case 'role':
-      return 'Choose your role';
-    case 'child':
-      return 'Choose a child';
-    case 'campus':
-      if (segments.length == 1) return 'Campus services';
-      if (segments[1] == 'transport' && segments.length >= 4) {
-        return 'Trip ${segments[3]}';
-      }
-      return switch (segments[1]) {
-        'library' => 'Library',
-        'transport' => 'Transport',
-        'hostel' => 'Hostel',
-        'facilities' => 'Facilities',
-        _ => null,
-      };
-    default:
-      return null;
-  }
-}
-
-bool _isChildScoped(String path) {
+bool isChildScoped(String path) {
   if (path == '/home') return true;
   const prefixes = ['/learning', '/fees', '/campus', '/hostel', '/routes'];
   return prefixes.any(path.startsWith);
 }
 
 Widget _titled(Widget page, String title) {
-  return Scaffold(appBar: AppBar(title: Text(title)), body: page);
-}
-
-class _SplashPage extends StatelessWidget {
-  const _SplashPage();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('EduConnect'),
-          ],
-        ),
-      ),
-    );
-  }
+  return Scaffold(
+    appBar: AppBar(title: Text(title)),
+    body: page,
+  );
 }
 
 /// The invoice detail page fetches the invoice by id on load, so a

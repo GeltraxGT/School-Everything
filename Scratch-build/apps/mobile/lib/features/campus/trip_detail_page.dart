@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
 import '../../core/network/api_client.dart';
+import '../academics/academic_repository.dart';
 import '../home/screen_states.dart';
 import 'campus_repository.dart';
 import 'campus_widgets.dart';
@@ -36,6 +37,7 @@ class _TripDetailPageState extends State<TripDetailPage> {
   TransportRoute? _route;
   List<TransportStop> _stops = const [];
   List<TransportAssignment> _assignments = const [];
+  Map<String, String> _names = const {};
   ApiError? _error;
   bool _loading = true;
   bool _tripFound = false;
@@ -67,15 +69,22 @@ class _TripDetailPageState extends State<TripDetailPage> {
         route = routes.where((r) => r.id == widget.tripId).firstOrNull;
         if (route != null) stops = await _repo.fetchRouteStops(route.id);
       }
+      final riders = match == null
+          ? const <TransportAssignment>[]
+          : assignments
+                .where((a) => a.routeId == match.routeId)
+                .toList(growable: false);
+      final names = riders.isEmpty
+          ? const <String, String>{}
+          : await AcademicRepository(
+              apiClient: widget.apiClient,
+            ).fetchStudentNames(riders.map((a) => a.studentId));
       if (!mounted) return;
       setState(() {
         _route = route;
         _stops = stops;
-        _assignments = match == null
-            ? const []
-            : assignments
-                .where((a) => a.routeId == match.routeId)
-                .toList(growable: false);
+        _assignments = riders;
+        _names = names;
         _tripFound = match != null || route != null;
         _loading = false;
       });
@@ -96,98 +105,94 @@ class _TripDetailPageState extends State<TripDetailPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : !_tripFound
-                  ? ScreenStates.empty(
-                      title: 'Trip not found',
-                      body:
-                          'No route or assignment matches this trip. The trip may belong to another day, or the link may be out of date.',
-                      actionLabel: 'Retry',
-                      onAction: _load,
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView(
-                        padding: const EdgeInsets.all(16),
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : !_tripFound
+          ? ScreenStates.empty(
+              title: 'Trip not found',
+              body:
+                  'No route or assignment matches this trip. The trip may belong to another day, or the link may be out of date.',
+              actionLabel: 'Retry',
+              onAction: _load,
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Scheduled trip',
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  DetailRow(
-                                    label: 'Route',
-                                    value:
-                                        '${route!.startPoint} to ${route.endPoint}',
-                                  ),
-                                  DetailRow(
-                                    label: 'Status',
-                                    value: route.status,
-                                  ),
-                                  if (route.estimatedDurationMinutes != null)
-                                    DetailRow(
-                                      label: 'Estimated duration',
-                                      value:
-                                          '${route.estimatedDurationMinutes} min',
-                                    ),
-                                  const SizedBox(height: 8),
-                                  const Text(
-                                    'No live map or live ETA is available: the API has no live-trip or vehicle-position endpoint. Times below are scheduled pickup times.',
-                                  ),
-                                ],
-                              ),
+                          Text(
+                            'Scheduled trip',
+                            style: cardTitleStyle(context),
+                          ),
+                          const SizedBox(height: 8),
+                          DetailRow(
+                            label: 'Route',
+                            value: '${route!.startPoint} to ${route.endPoint}',
+                          ),
+                          DetailRow(
+                            label: 'Status',
+                            value: humanizeStatus(route.status),
+                          ),
+                          if (route.estimatedDurationMinutes != null)
+                            DetailRow(
+                              label: 'Estimated duration',
+                              value: '${route.estimatedDurationMinutes} min',
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Stops',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
                           const SizedBox(height: 8),
-                          if (_stops.isEmpty)
-                            const Text('No stops listed for this route.')
-                          else
-                            for (final stop in _stops)
-                              Card(
-                                child: ListTile(
-                                  title: Text(stop.name),
-                                  subtitle: Text(
-                                    'Stop ${stop.sequence}${stop.pickupTime == null ? '' : ' · pickup ${stop.pickupTime}'}',
-                                  ),
-                                ),
-                              ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Riders on this route',
-                            style: Theme.of(context).textTheme.titleMedium,
+                          const Text(
+                            'Live location and arrival time are not available yet. Times below are scheduled pickup times.',
                           ),
-                          const SizedBox(height: 8),
-                          if (_assignments.isEmpty)
-                            const Text(
-                              'No rider assignments for this route.',
-                            )
-                          else
-                            for (final a in _assignments)
-                              Card(
-                                child: ListTile(
-                                  title: Text(a.studentId),
-                                  subtitle: Text(
-                                    'Pickup ${a.pickupStatus} · Drop ${a.dropStatus}',
-                                  ),
-                                ),
-                              ),
                         ],
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Stops', style: sectionTitleStyle(context)),
+                  const SizedBox(height: 8),
+                  if (_stops.isEmpty)
+                    const Text('No stops listed for this route.')
+                  else
+                    for (final stop in _stops)
+                      Card(
+                        child: ListTile(
+                          title: Text(
+                            stop.name,
+                            style: cardTitleStyle(context),
+                          ),
+                          subtitle: Text(
+                            'Stop ${stop.sequence}${stop.pickupTime == null ? '' : ' · pickup ${stop.pickupTime}'}',
+                          ),
+                        ),
+                      ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Riders on this route',
+                    style: sectionTitleStyle(context),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_assignments.isEmpty)
+                    const Text('No rider assignments for this route.')
+                  else
+                    for (final a in _assignments)
+                      Card(
+                        child: ListTile(
+                          title: Text(
+                            _names[a.studentId] ?? 'Student',
+                            style: cardTitleStyle(context),
+                          ),
+                          subtitle: Text(
+                            'Pickup ${humanizeStatus(a.pickupStatus)} · Drop ${humanizeStatus(a.dropStatus)}',
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
     );
   }
 }

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
-import 'glass.dart';
 import 'motion.dart';
+import 'sky.dart';
 
 /// Profile row height (phoneUI §1, Me): 56pt, airy.
 const double kCapsRowHeight = SchoolSpacing.xxxl + SchoolSpacing.sm;
@@ -32,8 +32,8 @@ class CapsListItem {
 /// [SchoolColors.brandPrimaryContainer] in
 /// [SchoolColors.brandPrimary]. Rows are tappable when [onTap] is
 /// set and press with [Pressable] (0.97 scale, 0.85 opacity; no
-/// scale under reduced motion). [rowHeight] defaults to the touch
-/// minimum; the profile passes [kCapsRowHeight] for 56pt rows.
+/// scale under reduced motion). [rowHeight] defaults to
+/// [kCapsRowHeight] and never drops below the touch minimum.
 ///
 /// States: default (uppercase rows, NEW tag where set);
 /// pressed (row scales and dims when [onTap] is set); focused
@@ -60,12 +60,14 @@ class CapsList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
     final colors = schoolColorsOf(context);
-    final minHeight = rowHeight ?? schoolMinTarget(context);
+    final minTarget = schoolMinTarget(context);
+    final wanted = rowHeight ?? kCapsRowHeight;
+    final minHeight = wanted < minTarget ? minTarget : wanted;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surfaceSurface,
         borderRadius: BorderRadius.circular(SchoolRadius.card),
-        boxShadow: cardShadow(context),
+        border: skyEdge(context),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
@@ -106,7 +108,7 @@ class CapsList extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: colors.brandPrimaryContainer,
                             borderRadius: BorderRadius.circular(
-                              SchoolRadius.control,
+                              SchoolRadius.pill,
                             ),
                           ),
                           child: Text(

@@ -374,12 +374,12 @@ void main() {
       expect(find.text('No children linked'), findsOneWidget);
     });
 
-    testWidgets('timetable shows No timetable slots', (tester) async {
+    testWidgets('timetable without a linked child says how to start', (tester) async {
       final api = emptyApi();
       await tester.pumpWidget(wrap(TimetablePage(apiClient: api)));
       await tester.pumpAndSettle();
       expect(find.byType(EmptyState), findsWidgets);
-      expect(find.text('No timetable slots'), findsOneWidget);
+      expect(find.text('No timetable yet'), findsOneWidget);
     });
 
     testWidgets('result detail shows No published results yet', (tester) async {
@@ -486,7 +486,7 @@ void main() {
       expect(find.text('No classes assigned'), findsOneWidget);
     });
 
-    testWidgets('marks entry shows No assessments for this class', (
+    testWidgets('marks entry shows No tests waiting for marks', (
       tester,
     ) async {
       final api = emptyApi();
@@ -495,7 +495,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(EmptyState), findsWidgets);
-      expect(find.text('No assessments for this class'), findsOneWidget);
+      expect(find.text('No tests waiting for marks'), findsOneWidget);
     });
 
     testWidgets('incidents show No incidents reported', (tester) async {

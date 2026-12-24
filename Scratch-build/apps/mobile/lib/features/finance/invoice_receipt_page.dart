@@ -47,9 +47,7 @@ class _InvoiceReceiptPageState extends State<InvoiceReceiptPage> {
       _error = null;
     });
     try {
-      final receipts = await _repo.fetchReceipts(
-        invoiceId: widget.invoiceId,
-      );
+      final receipts = await _repo.fetchReceipts(invoiceId: widget.invoiceId);
       if (!mounted) return;
       setState(() {
         _receipts = receipts;
@@ -71,39 +69,39 @@ class _InvoiceReceiptPageState extends State<InvoiceReceiptPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : _receipts.isEmpty
-                  ? ScreenStates.empty(
-                      title: 'No receipt yet',
-                      body:
-                          'No payment has been recorded against this invoice yet, so there is no receipt to show.',
-                      actionLabel: 'Retry',
-                      onAction: _load,
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.separated(
-                        padding: EdgeInsets.all(SchoolSpacing.lg),
-                        itemCount: _receipts.length,
-                        separatorBuilder: (_, _) =>
-                            SizedBox(height: SchoolSpacing.md),
-                        itemBuilder: (context, index) {
-                          final receipt = _receipts[index];
-                          return ObjectCard(
-                            title: 'Receipt ${receipt.receiptNumber}',
-                            linkSubtitle: receipt.amount.display,
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => ReceiptDetailPage(
-                                  apiClient: widget.apiClient,
-                                  receipt: receipt,
-                                ),
-                              ),
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : _receipts.isEmpty
+          ? ScreenStates.empty(
+              title: 'No receipt yet',
+              body:
+                  'No payment has been recorded against this invoice yet, so there is no receipt to show.',
+              actionLabel: 'Retry',
+              onAction: _load,
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.separated(
+                padding: EdgeInsets.all(SchoolSpacing.lg),
+                itemCount: _receipts.length,
+                separatorBuilder: (_, _) => SizedBox(height: SchoolSpacing.sm),
+                itemBuilder: (context, index) {
+                  final receipt = _receipts[index];
+                  return ObjectCard(
+                    title: 'Receipt ${receipt.receiptNumber}',
+                    linkSubtitle: receipt.amount.rupees,
+                    onTap: () =>
+                        Navigator.of(context, rootNavigator: true).push(
+                          MaterialPageRoute(
+                            builder: (context) => ReceiptDetailPage(
+                              apiClient: widget.apiClient,
+                              receipt: receipt,
                             ),
-                          );
-                        },
-                      ),
-                    ),
+                          ),
+                        ),
+                  );
+                },
+              ),
+            ),
     );
   }
 }

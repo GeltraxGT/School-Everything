@@ -37,7 +37,12 @@ Map<String, dynamic> studentJson() {
 /// then receipts, payments, heads, plans, schedules.
 List<http.Response> feesSectionResponses() {
   return [
-    jsonResponse(pageOf([invoiceJson()]), 200),
+    jsonResponse(
+      pageOf([
+        {...invoiceJson(), 'due_date': '2099-01-10'},
+      ]),
+      200,
+    ),
     jsonResponse(pageOf([receiptJson()]), 200),
     jsonResponse(pageOf([paymentJson()]), 200),
     jsonResponse(pageOf([feeHeadJson()]), 200),
@@ -62,13 +67,13 @@ void main() {
       await tester.pumpWidget(wrap(FeesPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('Invoice INV-001'), findsOneWidget);
-      expect(find.textContaining('INR 6,000.00'), findsWidgets);
+      expect(find.textContaining('₹6,000'), findsWidgets);
       expect(find.text('Fees due'), findsWidgets);
 
       await tester.tap(find.text('Receipts'));
       await tester.pumpAndSettle();
       expect(find.text('Receipt R-0001'), findsOneWidget);
-      expect(find.textContaining('INR 4,000.00'), findsWidgets);
+      expect(find.textContaining('₹4,000'), findsWidgets);
 
       await tester.tap(find.text('Fee structure'));
       await tester.pumpAndSettle();
@@ -78,7 +83,7 @@ void main() {
 
       await tester.tap(find.text('Payments'));
       await tester.pumpAndSettle();
-      expect(find.text('INR 4,000.00'), findsOneWidget);
+      expect(find.text('₹4,000'), findsOneWidget);
       expect(find.text('Recorded'), findsOneWidget);
     });
 
@@ -144,19 +149,15 @@ void main() {
       expect(find.text('Invoice INV-001'), findsWidgets);
       expect(find.text('Tuition Term 1'), findsOneWidget);
       // Total and the single line share the amount, so both show it.
-      expect(find.text('INR 10,000.00'), findsWidgets);
-      expect(find.text('INR 4,000.00'), findsOneWidget);
-      expect(find.text('INR 6,000.00'), findsOneWidget);
+      expect(find.text('₹10,000'), findsWidgets);
+      expect(find.text('₹4,000'), findsOneWidget);
+      expect(find.text('₹6,000'), findsWidgets);
       expect(find.text('Student'), findsOneWidget);
-      expect(find.text('Instalment'), findsOneWidget);
-      expect(find.text('Pay with'), findsOneWidget);
-      expect(find.text('UPI'), findsOneWidget);
       expect(find.text('Receipt email'), findsOneWidget);
       expect(find.text('riya@example.school'), findsOneWidget);
-      expect(find.text('Pay ₹6,000'), findsOneWidget);
+      expect(find.textContaining('school fees department.'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
       expect(find.text('View receipts'), findsOneWidget);
-      // Payment recording itself is proven on PayPage in
-      // wiring_p6_test.dart; this page only opens that flow.
       expect(find.text('Record a payment'), findsNothing);
     });
   });
@@ -208,8 +209,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('Finance'), 200);
       await tester.pumpAndSettle();
       expect(find.text('Finance'), findsOneWidget);
-      expect(find.text('INR 100,000.00'), findsOneWidget);
-      expect(find.text('INR 75,000.00'), findsOneWidget);
+      expect(find.text('₹1,00,000'), findsOneWidget);
+      expect(find.text('₹75,000'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Hostel'), 200);
       await tester.pumpAndSettle();
       expect(find.text('Hostel'), findsOneWidget);

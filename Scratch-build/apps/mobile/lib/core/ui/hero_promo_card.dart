@@ -4,6 +4,7 @@ import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../components/states.dart';
 import 'motion.dart';
+import 'sky.dart';
 
 /// Hero promo card (CHANGES.md §2.2, §3.2, ref 3).
 ///
@@ -53,12 +54,13 @@ class HeroPromoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
     final minTarget = schoolMinTarget(context);
-    final onHero = enabled ? colors.brandOnPrimary : colors.textTextMuted;
+    final onHero = enabled ? colors.textTextPrimary : colors.textTextMuted;
     final imageSize = SchoolSpacing.xxxl + SchoolSpacing.xxl;
     final content = Container(
       decoration: BoxDecoration(
-        color: colors.brandPrimary,
+        color: colors.skyPressed,
         borderRadius: BorderRadius.circular(SchoolRadius.card),
+        border: skyEdge(context),
       ),
       padding: EdgeInsets.all(SchoolSpacing.lg),
       child: Row(
@@ -92,7 +94,7 @@ class HeroPromoCard extends StatelessWidget {
                         style: SchoolType.display.copyWith(
                           color: onHero,
                           fontSize: _kHeroHeadlineSize,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w600,
                           letterSpacing: -0.6,
                         ),
                         maxLines: 3,
@@ -102,7 +104,7 @@ class HeroPromoCard extends StatelessWidget {
                         SizedBox(height: SchoolSpacing.md),
                         DecoratedBox(
                           decoration: ShapeDecoration(
-                            color: onHero,
+                            color: colors.brandPrimary,
                             shape: const StadiumBorder(),
                           ),
                           child: Padding(
@@ -113,8 +115,8 @@ class HeroPromoCard extends StatelessWidget {
                             child: Text(
                               linkLabel!,
                               style: SchoolType.caption.copyWith(
-                                color: colors.brandPrimary,
-                                fontWeight: FontWeight.w700,
+                                color: colors.brandOnPrimary,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),

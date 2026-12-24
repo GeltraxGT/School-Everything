@@ -4,6 +4,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_platform/core/components/components.dart';
+import 'package:school_platform/core/ui/pickers.dart';
 import 'package:school_platform/theme/app_theme.dart';
 import 'package:school_platform/theme/theme_mode.dart';
 import 'package:school_platform/core/ui/feed_card.dart';
@@ -217,7 +218,7 @@ void main() {
           ),
         );
         expect(find.text('Aarav Sharma'), findsOneWidget);
-        expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+        expect(find.byType(SheetDropdown<String>), findsNothing);
       },
     );
 
@@ -315,7 +316,7 @@ void main() {
     test('lavender is the default theme and carries the §2.1 tokens', () {
       expect(ThemeModeController().mode, SchoolThemeMode.lavender);
       final theme = schoolThemeDataFor(SchoolThemeMode.lavender);
-      expect(theme.scaffoldBackgroundColor, const Color(0xFFF1F1F2));
+      expect(theme.scaffoldBackgroundColor, const Color(0xFFEFF2F5));
       expect(theme.colorScheme.primary, const Color(0xFF1655F0));
       expect(theme.colorScheme.surface, const Color(0xFFFCFCFC));
       final dark = schoolThemeDataFor(SchoolThemeMode.lavenderDark);

@@ -6,18 +6,25 @@ import '../../core/auth/auth_repository.dart';
 import '../../core/auth/auth_state.dart';
 import '../../core/auth/biometric_unlock.dart';
 import '../../core/components/components.dart';
+import '../../core/format/dates.dart';
 import '../../core/models/models.dart';
 import '../../core/navigation/app_role.dart';
 import '../../core/storage/secure_credential_store.dart';
+import '../../core/network/api_client.dart';
 import '../../core/ui/caps_list.dart';
 import '../../core/ui/editorial_tabs.dart';
-import '../../core/ui/round_icon_button.dart';
+import '../../core/ui/glass.dart';
+import '../../core/ui/illustrations.dart';
+import '../../core/ui/initials_avatar.dart';
 import '../../core/ui/motion.dart';
+import '../../core/ui/sky.dart';
 import '../../core/ui/tint_scaffold.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../auth/biometric_setting_tile.dart';
+import '../academics/academic_repository.dart';
 import '../auth/sessions_page.dart';
+import '../flows/guardians_repository.dart';
 import '../home/screen_states.dart';
 
 /// Me / profile (phoneUI §1, ref 13). A large title, then editorial
@@ -33,12 +40,16 @@ class ProfilePage extends StatefulWidget {
     required this.biometric,
     required this.store,
     this.themeMode,
+    this.apiClient,
   });
 
   final AuthController auth;
   final AuthRepository repository;
   final BiometricUnlock biometric;
   final SecureCredentialStore store;
+
+  /// Loads the linked children. Null in tests that do not need them.
+  final ApiClient? apiClient;
 
   /// The app-wide theme controller, when the app wires it in.
   /// Null until main passes it through the router deps: the
@@ -63,6 +74,81 @@ class _ProfilePageState extends State<ProfilePage> {
 
   int _tab = 0;
 
+  // Kept in state so a rebuild does not refetch.
+  late Future<List<_Child>>? _children = _loadChildren();
+
+  Future<List<_Child>>? _loadChildren() {
+    if (widget.apiClient == null) return null;
+    final repo = AcademicRepository(apiClient: widget.apiClient!);
+    Future<_Child> withClass(StudentRecord s) async {
+      try {
+        final week = await repo.fetchStudentTimetable(s.id);
+        return (record: s, className: week.className);
+      } catch (_) {
+        return (record: s, className: '');
+      }
+    }
+
+    return repo.fetchMyStudents().then(
+      (all) => Future.wait(all.map(withClass)),
+    );
+  }
+
+  late final Future<List<_Fact>> _facts = _loadFacts();
+
+  /// What the server knows about this person beyond the session: the
+  /// phone number of a parent, the classes and subjects of a teacher.
+  /// Anything it does not know, or will not share, is left out.
+  Future<List<_Fact>> _loadFacts() async {
+    final api = widget.apiClient;
+    final me = widget.auth.me;
+    if (api == null || me == null) return const [];
+    final roles = availableRoles(me);
+    try {
+      if (roles.contains(AppRole.teacher)) {
+        final week = (await AcademicRepository(
+          apiClient: api,
+        ).fetchStaffTimetable(me.user.id)).periods;
+        String list(Iterable<String> names) =>
+            (names.where((n) => n.isNotEmpty && n != 'Class').toSet().toList()
+                  ..sort())
+                .join(', ');
+        return [
+          (
+            icon: CupertinoIcons.book,
+            label: 'Subjects',
+            value: list(week.map((p) => p.subject)),
+          ),
+          (
+            icon: CupertinoIcons.person_2,
+            label: 'Classes',
+            value: list(week.map((p) => p.detail)),
+          ),
+          (
+            icon: CupertinoIcons.calendar,
+            label: 'Periods a week',
+            value: week.isEmpty ? '' : '${week.length}',
+          ),
+        ];
+      }
+      if (roles.contains(AppRole.family)) {
+        final mine = (await GuardiansRepository(
+          apiClient: api,
+        ).fetchGuardians()).where((g) => g.userId == me.user.id);
+        return [
+          (
+            icon: CupertinoIcons.phone,
+            label: 'Phone',
+            value: mine.firstOrNull?.phone ?? '',
+          ),
+        ];
+      }
+    } catch (_) {
+      // The page still shows the account itself.
+    }
+    return const [];
+  }
+
   Future<void> _signOut() async {
     await widget.auth.logout();
     if (!mounted) return;
@@ -70,7 +156,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   void _openSessions() {
-    Navigator.of(context).push(
+    Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (context) => SessionsPage(
           repository: widget.repository,
@@ -82,7 +168,6 @@ class _ProfilePageState extends State<ProfilePage> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = schoolColorsOf(context);
     return ListenableBuilder(
       listenable: widget.auth,
       builder: (context, _) {
@@ -95,31 +180,15 @@ class _ProfilePageState extends State<ProfilePage> {
         ];
         final tabIndex = _tab < tabs.length ? _tab : 0;
         return TintScaffold(
+          title: 'Me',
+          // /me sits outside the tab shell (reached with go), so
+          // it carries its own way back to Home.
+          onBack: GoRouter.maybeOf(context) == null
+              ? null
+              : () => context.canPop() ? context.pop() : context.go('/home'),
           body: ListView(
-            padding: EdgeInsets.only(
-              bottom: SchoolSpacing.xxxl + SchoolSpacing.lg + SchoolSpacing.lg,
-            ),
+            padding: EdgeInsets.only(bottom: SchoolSpacing.xxl),
             children: [
-              SizedBox(height: SchoolSpacing.sm),
-              // /me sits outside the tab shell (reached with go), so
-              // it carries its own way back to Home.
-              if (GoRouter.maybeOf(context) != null) ...[
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: RoundIconButton(
-                    icon: CupertinoIcons.chevron_back,
-                    tooltip: 'Back',
-                    onPressed: () => context.canPop()
-                        ? context.pop()
-                        : context.go('/home'),
-                  ),
-                ),
-                SizedBox(height: SchoolSpacing.sm),
-              ],
-              Text(
-                'Me',
-                style: SchoolType.display.copyWith(color: colors.textTextPrimary),
-              ),
               SizedBox(height: SchoolSpacing.lg),
               EditorialTabs(
                 tabs: tabs,
@@ -148,56 +217,114 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   Widget _accountBody(BuildContext context, MeResponse? me) {
-    final colors = schoolColorsOf(context);
     if (me == null) return const SizedBox.shrink();
+    final colors = schoolColorsOf(context);
     final membership = me.activeMembership;
-    final name = me.user.displayName.isEmpty ? me.user.email : me.user.displayName;
+    final name = me.user.displayName.isEmpty
+        ? me.user.email
+        : me.user.displayName;
     final showAnalytics = availableRoles(me).any((r) => r != AppRole.family);
-    final accountRows = <CapsListItem>[
-      if (membership != null) CapsListItem(label: membership.tenantName),
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          name,
-          style: SchoolType.title.copyWith(color: colors.textTextPrimary),
+        HomeCard(
+          child: Row(
+            children: [
+              ExcludeSemantics(child: InitialsAvatar(name: name, size: 64)),
+              const SizedBox(width: SchoolSpacing.lg),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: SchoolType.title.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: colors.textTextPrimary,
+                      ),
+                    ),
+                    if (membership != null &&
+                        membership.roleNames.isNotEmpty) ...[
+                      const SizedBox(height: SchoolSpacing.sm),
+                      SoftPill(humanizeRoleNames(membership.roleNames)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
-        if (me.user.displayName.isNotEmpty) ...[
-          SizedBox(height: SchoolSpacing.xs),
-          Text(
-            me.user.email,
-            style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
-          ),
-        ],
-        if (membership != null && membership.roleNames.isNotEmpty) ...[
-          SizedBox(height: SchoolSpacing.xs),
-          Text(
-            humanizeRoleNames(membership.roleNames),
-            style: SchoolType.body.copyWith(
-              color: colors.textLink,
-              fontWeight: FontWeight.w500,
+        const SizedBox(height: SchoolSpacing.sm),
+        FutureBuilder<List<_Fact>>(
+          future: _facts,
+          builder: (context, snapshot) => _FactsCard([
+            (
+              icon: CupertinoIcons.building_2_fill,
+              label: 'School',
+              value: membership?.tenantName ?? '',
             ),
-          ),
-        ],
-        SizedBox(height: SchoolSpacing.lg),
-        CapsList(items: accountRows, rowHeight: kCapsRowHeight),
+            (
+              icon: CupertinoIcons.envelope,
+              label: 'Email',
+              value: me.user.email,
+            ),
+            ...?snapshot.data,
+          ]),
+        ),
         if (showAnalytics) ...[
-          SizedBox(height: SchoolSpacing.sm),
+          const SizedBox(height: SchoolSpacing.sm),
           CapsList(
             items: const [CapsListItem(label: 'Analytics')],
             rowHeight: kCapsRowHeight,
-            onTap: (_) => context.go('/me/analytics'),
+            onTap: (_) => context.push('/me/analytics'),
           ),
         ],
       ],
     );
   }
 
+  Widget _noChildren() => ScreenStates.empty(
+    title: 'No children linked',
+    body:
+        'Children linked to your account appear on Home. Use + on Home to link one.',
+  );
+
   Widget _childrenBody() {
-    return ScreenStates.empty(
-      title: 'No children linked',
-      body: 'Children linked to your account appear on Home. Use + on Home to link one.',
+    final request = _children;
+    if (request == null) return _noChildren();
+    return FutureBuilder<List<_Child>>(
+      future: request,
+      builder: (context, snapshot) {
+        // The loading and offline states need a bounded height here.
+        if (snapshot.connectionState != ConnectionState.done) {
+          return SizedBox(height: 400, child: ScreenStates.loading());
+        }
+        if (snapshot.hasError) {
+          return SizedBox(
+            height: 400,
+            child: ScreenStates.error(
+              toApiError(snapshot.error!),
+              onRetry: () => setState(() {
+                _children = _loadChildren();
+              }),
+            ),
+          );
+        }
+        final children = snapshot.data ?? const <_Child>[];
+        if (children.isEmpty) return _noChildren();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, child) in children.indexed) ...[
+              if (i > 0) const SizedBox(height: SchoolSpacing.sm),
+              _ChildCard(
+                child: child,
+                onTap: () => context.push('/students/${child.record.id}'),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 
@@ -214,10 +341,10 @@ class _ProfilePageState extends State<ProfilePage> {
           ),
           SizedBox(height: SchoolSpacing.sm),
           ThemeModeSelector(controller: themeController),
-          SizedBox(height: SchoolSpacing.lg),
+          SizedBox(height: SchoolSpacing.xl),
         ],
         BiometricSettingTile(biometric: widget.biometric, store: widget.store),
-        SizedBox(height: SchoolSpacing.lg),
+        SizedBox(height: SchoolSpacing.sm),
         CapsList(
           rowHeight: kCapsRowHeight,
           items: const [
@@ -233,6 +360,121 @@ class _ProfilePageState extends State<ProfilePage> {
           },
         ),
       ],
+    );
+  }
+}
+
+typedef _Child = ({StudentRecord record, String className});
+typedef _Fact = ({IconData icon, String label, String value});
+
+/// The known facts, one per row. A row without a value is not drawn.
+class _FactsCard extends StatelessWidget {
+  const _FactsCard(this.facts);
+
+  final List<_Fact> facts;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = schoolColorsOf(context);
+    final known = facts.where((f) => f.value.trim().isNotEmpty).toList();
+    return HomeCard(
+      child: AnimatedSize(
+        duration: motionDur(context, SchoolMotion.push),
+        curve: kEaseOut,
+        alignment: Alignment.topCenter,
+        child: Column(
+          children: [
+            for (final (i, f) in known.indexed) ...[
+              if (i > 0) const SizedBox(height: SchoolSpacing.lg),
+              MergeSemantics(
+                child: Row(
+                  children: [
+                    IconBadge(icon: f.icon, color: c.brandPrimary, size: 44),
+                    const SizedBox(width: SchoolSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            f.label,
+                            style: SchoolType.caption.copyWith(
+                              color: c.textTextSecondary,
+                            ),
+                          ),
+                          Text(
+                            f.value,
+                            style: SchoolType.body.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w500,
+                              color: c.textTextPrimary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChildCard extends StatelessWidget {
+  const _ChildCard({required this.child, required this.onTap});
+
+  final _Child child;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = schoolColorsOf(context);
+    final s = child.record;
+    final lines = [
+      [
+        if (child.className.isNotEmpty) child.className,
+        if (s.rollNumber != null) 'Roll ${s.rollNumber}',
+      ].join(' · '),
+      if (s.admissionNumber != null) 'Admission no. ${s.admissionNumber}',
+      if (s.dateOfBirth != null) 'Born ${formatIsoDate(s.dateOfBirth!)}',
+    ].where((l) => l.isNotEmpty).toList();
+    return HomeCard(
+      onTap: onTap,
+      semanticsLabel: '${[s.displayName, ...lines].join(', ')}. Open details',
+      child: Row(
+        children: [
+          SchoolIllustrations.avatarImage(s.id, size: 48),
+          const SizedBox(width: SchoolSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.displayName,
+                  style: SchoolType.body.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: c.textTextPrimary,
+                  ),
+                ),
+                for (final line in lines) ...[
+                  const SizedBox(height: SchoolSpacing.xs),
+                  Text(
+                    line,
+                    style: SchoolType.caption.copyWith(
+                      color: c.textTextSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          Icon(CupertinoIcons.chevron_right, size: 16, color: c.textTextMuted),
+        ],
+      ),
     );
   }
 }

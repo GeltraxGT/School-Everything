@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/components/components.dart';
 import '../../core/errors/api_error.dart';
-import '../../core/ui/illustrations.dart';
 import '../../core/ui/object_card.dart';
 import '../../theme/app_theme.dart';
 
@@ -21,7 +20,7 @@ class ScreenStates {
       children: [
         for (var i = 0; i < rows; i++) ...[
           const ObjectCardSkeleton(),
-          SizedBox(height: SchoolSpacing.md),
+          SizedBox(height: SchoolSpacing.sm),
         ],
       ],
     );
@@ -48,10 +47,6 @@ class ScreenStates {
               message: error.message,
               correlationId: error.correlationId,
               onRetry: onRetry,
-              illustration: SchoolIllustrations.image(
-                SchoolIllustrations.offline,
-                semanticsLabel: 'Offline illustration',
-              ),
             ),
           ),
         ],
@@ -65,6 +60,9 @@ class ScreenStates {
     );
   }
 
+  /// [illustration] is accepted but not drawn: the artwork has an
+  /// opaque pale ground, which shows as a tile on the canvas, so the
+  /// standard icon is used.
   static Widget empty({
     required String title,
     required String body,
@@ -77,7 +75,6 @@ class ScreenStates {
       body: body,
       actionLabel: actionLabel,
       onAction: onAction,
-      illustration: illustration,
     );
   }
 }

@@ -101,6 +101,21 @@ void main() {
     });
   });
 
+  test('a message naming a field becomes a plain sentence', () {
+    final error = ApiError.tryParse({
+      'error': {
+        'code': 'platform.validation_failed',
+        'module': 'platform',
+        'message': 'academic_year_id is required',
+      },
+    });
+    expect(
+      error!.message,
+      'Something went wrong on our side. Please try again.',
+    );
+    expect(error.code, 'platform.validation_failed');
+  });
+
   group('TransportException', () {
     test('is distinct from ApiError', () {
       const e = TransportException('Could not reach the server.');

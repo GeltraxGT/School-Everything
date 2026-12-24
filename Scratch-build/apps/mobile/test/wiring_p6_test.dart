@@ -165,10 +165,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Invoice INV-001'), findsOneWidget);
-      expect(find.text('Pay INR 6,000.00'), findsOneWidget);
+      expect(find.text('Pay ₹6,000'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).first, '6000');
-      await tester.tap(find.text('Pay INR 6,000.00'));
+      await tester.tap(find.text('Pay ₹6,000'));
       await tester.pumpAndSettle();
       expect(find.text('Payment recorded'), findsOneWidget);
       expect(find.text('View receipt'), findsOneWidget);
@@ -198,11 +198,11 @@ void main() {
       );
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, '6000');
-      await tester.tap(find.text('Pay INR 6,000.00'));
+      await tester.tap(find.text('Pay ₹6,000'));
       await tester.pumpAndSettle();
       expect(find.text('The payment did not go through.'), findsOneWidget);
 
-      await tester.tap(find.text('Pay INR 6,000.00'));
+      await tester.tap(find.text('Pay ₹6,000'));
       await tester.pumpAndSettle();
       expect(find.text('Payment recorded'), findsOneWidget);
       expect(

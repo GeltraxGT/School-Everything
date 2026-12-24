@@ -72,7 +72,12 @@ ThemeData schoolThemeDataFor(SchoolThemeMode mode) {
   final base = schoolThemeData(mode);
   final colors = colorsFor(mode);
   return withGlassControls(base, mode, colors).copyWith(
+    // Material's default tracking (+0.1 to +0.5) makes Hanken look loose.
+    typography: base.typography.copyWith(
+      englishLike: base.typography.englishLike.apply(letterSpacingFactor: 0),
+    ),
     textTheme: base.textTheme.apply(
+      fontFamily: SchoolType.body.fontFamily,
       bodyColor: colors.textTextPrimary,
       displayColor: colors.textTextPrimary,
     ),

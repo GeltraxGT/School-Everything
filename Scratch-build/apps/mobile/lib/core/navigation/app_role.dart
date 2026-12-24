@@ -84,13 +84,10 @@ const ShellTab meTab = ShellTab(
 /// The bottom tabs for a role, from the CHANGES.md §3.1 table.
 /// Four per role; Me is not a tab for any role.
 ///
-/// Family: Home, Learning, Pay, Messages.
+/// Family: Home, Learning, Fees, Messages.
 /// Teacher: Home, Classes, Approvals, Messages.
 /// Warden: Home, Hostel, Approvals, Messages.
 /// Driver: Home, Route, Incidents, Messages.
-///
-/// The Pay tab keeps the `/fees` route path: only its pill label
-/// changes, so no route or deep link moves.
 List<ShellTab> tabsForRole(AppRole role) {
   return switch (role) {
     AppRole.family => const [
@@ -104,7 +101,7 @@ List<ShellTab> tabsForRole(AppRole role) {
       ),
       ShellTab(
         tab: AppTab.fees,
-        label: 'Pay',
+        label: 'Fees',
         icon: CupertinoIcons.creditcard,
         activeIcon: CupertinoIcons.creditcard_fill,
         rootPath: '/fees',
@@ -172,10 +169,7 @@ List<ShellTab> tabsForRole(AppRole role) {
 /// pick the other shell.
 List<AppRole> availableRoles(MeResponse? me) {
   if (me == null) return const [AppRole.family];
-  final roles = <String>{
-    ...me.rolesInActiveTenant.map((r) => r.role),
-    ...?me.activeMembership?.roleNames,
-  }.map((r) => r.toLowerCase()).toSet();
+  final roles = _roleNames(me);
   final found = <AppRole>[];
   if (roles.any((r) => r.contains('warden'))) found.add(AppRole.warden);
   if (roles.any(
@@ -207,6 +201,18 @@ List<AppRole> availableRoles(MeResponse? me) {
   if (found.isEmpty) return const [AppRole.family];
   return found;
 }
+
+Set<String> _roleNames(MeResponse me) => <String>{
+  ...me.rolesInActiveTenant.map((r) => r.role),
+  ...?me.activeMembership?.roleNames,
+}.map((r) => r.toLowerCase()).toSet();
+
+/// The family shell serves students too; this is only who pays for them.
+bool isParent(MeResponse? me) =>
+    me != null &&
+    _roleNames(
+      me,
+    ).any((r) => r.contains('parent') || r.contains('guardian'));
 
 /// The role whose shell the user sees: the first available role.
 /// An administrator, librarian, or accountant has no dedicated

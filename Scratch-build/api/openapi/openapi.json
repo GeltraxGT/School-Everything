@@ -10954,7 +10954,7 @@
             "type": "string"
           },
           "tenant_name": {
-            "description": "Institution short name, for tenant-picker display.",
+            "description": "Institution name, for display and the tenant picker.",
             "type": "string"
           },
           "user_id": {
@@ -13697,6 +13697,81 @@
           "to_structure_id",
           "to_academic_year_id",
           "effective_on"
+        ],
+        "type": "object"
+      },
+      "StudentTimetableResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "class_name": {
+            "description": "Class the student is in.",
+            "type": "string"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/StudentTimetableSlot"
+            },
+            "type": "array"
+          },
+          "student_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "student_id",
+          "class_name",
+          "data"
+        ],
+        "type": "object"
+      },
+      "StudentTimetableSlot": {
+        "additionalProperties": false,
+        "description": "One weekly period of a student's class.",
+        "properties": {
+          "day_of_week": {
+            "description": "Day of week, 1 is Monday and 7 is Sunday.",
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "ends_at": {
+            "description": "Slot end time, HH:MM in the campus timezone.",
+            "maxLength": 5,
+            "type": "string"
+          },
+          "id": {
+            "description": "Opaque identifier (UUID or ULID).",
+            "format": "uuid",
+            "type": "string"
+          },
+          "room": {
+            "description": "Room or lab for this slot, for example Room 12 or Physics Lab.",
+            "maxLength": 64,
+            "type": "string"
+          },
+          "starts_at": {
+            "description": "Slot start time, HH:MM in the campus timezone.",
+            "maxLength": 5,
+            "type": "string"
+          },
+          "subject_name": {
+            "description": "Subject taught in this period.",
+            "type": "string"
+          },
+          "teacher_name": {
+            "description": "Display name of the teacher.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "day_of_week",
+          "starts_at",
+          "ends_at",
+          "subject_name",
+          "teacher_name",
+          "room"
         ],
         "type": "object"
       },
@@ -51888,6 +51963,96 @@
         "x-domain": "timetable",
         "x-phase": 2,
         "x-required-permission": "academics.timetable.manage"
+      }
+    },
+    "/api/v1/timetable/students/{studentId}": {
+      "get": {
+        "description": "Reads the weekly timetable of one student's class, with subject and teacher names. Requires permission students.record.read; a parent or student sees only a linked child or their own record. Tenant: the tenant is the session tenant, resolved server-side from the authenticated session membership (ADR-011). This path accepts no tenant field, tenant header, or tenant query parameter.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationIdHeader"
+          },
+          {
+            "description": "Student identifier.",
+            "in": "path",
+            "name": "studentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentTimetableResponse"
+                }
+              }
+            },
+            "description": "The class timetable of the student."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.unauthenticated",
+                    "message": "No valid session was presented.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "No valid session was presented."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "identity.forbidden",
+                    "message": "Permission students.record.read is required.",
+                    "module": "identity"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Permission students.record.read is required."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "example": {
+                  "error": {
+                    "code": "timetable.not_found",
+                    "message": "Student was not found.",
+                    "module": "timetable"
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Student was not found."
+          }
+        },
+        "summary": "Get a student's timetable",
+        "tags": [
+          "Timetable"
+        ],
+        "x-domain": "timetable",
+        "x-phase": 2,
+        "x-required-permission": "students.record.read"
       }
     },
     "/api/v1/timetable/substitutions": {

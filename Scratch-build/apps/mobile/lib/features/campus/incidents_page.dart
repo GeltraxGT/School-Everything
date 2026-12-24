@@ -58,79 +58,76 @@ class _IncidentsPageState extends State<IncidentsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Incidents')),
-      body: _loading
-          ? ScreenStates.loading()
-          : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : _incidents.isEmpty
-                  ? ScreenStates.empty(
-                      title: 'No incidents reported',
-                      body:
-                          'No hostel incidents have been reported for this institution yet.',
-                      actionLabel: 'Retry',
-                      onAction: _load,
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _incidents.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final incident = _incidents[index];
-                          return Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          incident.title,
-                                          style: Theme.of(
-                                            context,
-                                          ).textTheme.titleMedium,
-                                        ),
-                                      ),
-                                      StatusChip(
-                                        label: incident.severity,
-                                        tone: toneForStatus(
-                                          incident.severity,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(incident.description),
-                                  const SizedBox(height: 8),
-                                  DetailRow(
-                                    label: 'Status',
-                                    value: incident.status,
-                                  ),
-                                  DetailRow(
-                                    label: 'Reported',
-                                    value: shortDateTime(
-                                      incident.createdAt,
-                                    ),
-                                  ),
-                                  if (incident.restricted)
-                                    const DetailRow(
-                                      label: 'Access',
-                                      value: 'Restricted',
-                                    ),
-                                ],
+    // Only shown as a tab, so the shell header is the title.
+    return _loading
+        ? ScreenStates.loading()
+        : _error != null
+        ? ScreenStates.error(_error!, onRetry: _load)
+        : _incidents.isEmpty
+        ? RefreshIndicator(
+            onRefresh: _load,
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                child: SizedBox(
+                  height: box.maxHeight,
+                  child: ScreenStates.empty(
+                    title: 'No incidents reported',
+                    body:
+                        'No hostel incidents have been reported for this institution yet.',
+                  ),
+                ),
+              ),
+            ),
+          )
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+              itemCount: _incidents.length,
+              // The card margin gives the 8 gap.
+              separatorBuilder: (_, _) => const SizedBox.shrink(),
+              itemBuilder: (context, index) {
+                final incident = _incidents[index];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                incident.title,
+                                style: cardTitleStyle(context),
                               ),
                             ),
-                          );
-                        },
-                      ),
+                            StatusChip(
+                              label: incident.severity,
+                              tone: toneForStatus(incident.severity),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(incident.description),
+                        const SizedBox(height: 8),
+                        DetailRow(
+                          label: 'Status',
+                          value: humanizeStatus(incident.status),
+                        ),
+                        DetailRow(
+                          label: 'Reported',
+                          value: shortDateTime(incident.createdAt),
+                        ),
+                        if (incident.restricted)
+                          const DetailRow(label: 'Access', value: 'Restricted'),
+                      ],
                     ),
-    );
+                  ),
+                );
+              },
+            ),
+          );
   }
 }

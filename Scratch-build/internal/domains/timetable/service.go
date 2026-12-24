@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,7 +35,21 @@ type AuthProvider interface {
 
 // Service owns timetable persistence and rules.
 type Service struct {
-	pool *pgxpool.Pool
+	pool         *pgxpool.Pool
+	studentScope StudentScope
+}
+
+// StudentScope is the students-domain interface that says which
+// students a caller may see. *students.Service satisfies it.
+type StudentScope interface {
+	VisibleStudentIDs(ctx context.Context, tenant string, auth *identity.AuthContext) ([]string, bool, error)
+}
+
+// WithStudentScope wires the scope that keeps a parent to their own
+// children. Without it the student timetable refuses every caller.
+func (s *Service) WithStudentScope(sc StudentScope) *Service {
+	s.studentScope = sc
+	return s
 }
 
 // NewService returns a Service bound to pool. The pool is the
@@ -470,6 +485,64 @@ func (s *Service) ListSlots(ctx context.Context, auth *identity.AuthContext, str
 		return TimetableSlotListResponse{}, err
 	}
 	return TimetableSlotListResponse{Data: data, Pagination: paginate(page, pageSize, total)}, nil
+}
+
+// StudentTimetable returns the weekly periods of one student's class,
+// for the student, a linked parent, or staff who may read the record.
+// A student the caller may not see is not found, like in the students
+// domain, so the answer never confirms that the id exists.
+func (s *Service) StudentTimetable(ctx context.Context, auth *identity.AuthContext, studentID string) (*StudentTimetableResponse, error) {
+	tenant, err := requirePermission(auth, "students.record.read")
+	if err != nil {
+		return nil, err
+	}
+	if s.studentScope == nil {
+		return nil, errTimetable("timetable.scope_unavailable", 503, "student scope is not configured")
+	}
+	notFound := errTimetable("timetable.not_found", 404, "Student was not found.")
+	if !validUUID(studentID) {
+		return nil, notFound
+	}
+	visible, limited, err := s.studentScope.VisibleStudentIDs(ctx, tenant, auth)
+	if err != nil {
+		return nil, err
+	}
+	if limited && !slices.Contains(visible, strings.ToLower(studentID)) {
+		return nil, notFound
+	}
+	res := StudentTimetableResponse{StudentID: studentID, Data: []StudentTimetableSlot{}}
+	err = s.pool.QueryRow(ctx,
+		`SELECT COALESCE(a.name, '') FROM students st
+		 LEFT JOIN academic_structures a ON a.id = st.structure_id AND a.tenant_id = st.tenant_id
+		 WHERE st.tenant_id = $1 AND st.id = $2`, tenant, studentID).Scan(&res.ClassName)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, notFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("timetable: find student class: %w", err)
+	}
+	rows, err := s.pool.Query(ctx,
+		`SELECT t.id::text, t.day_of_week, t.starts_at, t.ends_at,
+			COALESCE(sub.name, ''), COALESCE(u.display_name, ''), t.room
+		 FROM students st
+		 JOIN timetable_slots t ON t.tenant_id = st.tenant_id
+			AND t.structure_id = st.structure_id AND t.academic_year_id = st.academic_year_id
+		 LEFT JOIN subjects sub ON sub.id = t.subject_id AND sub.tenant_id = t.tenant_id
+		 LEFT JOIN users u ON u.id = t.staff_user_id
+		 WHERE st.tenant_id = $1 AND st.id = $2 AND t.status <> 'cancelled'
+		 ORDER BY t.day_of_week, t.starts_at`, tenant, studentID)
+	if err != nil {
+		return nil, fmt.Errorf("timetable: student slots: %w", err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var x StudentTimetableSlot
+		if err := rows.Scan(&x.ID, &x.DayOfWeek, &x.StartsAt, &x.EndsAt, &x.SubjectName, &x.TeacherName, &x.Room); err != nil {
+			return nil, fmt.Errorf("timetable: scan student slot: %w", err)
+		}
+		res.Data = append(res.Data, x)
+	}
+	return &res, rows.Err()
 }
 
 // UpdateSlot applies the allowlisted PATCH fields. The resulting

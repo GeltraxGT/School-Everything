@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/ui/pickers.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/illustrations.dart';
+import '../../core/ui/choice_tile.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
 import 'guardians_repository.dart';
 
@@ -102,10 +105,10 @@ class _LinkChildPageState extends State<LinkChildPage> {
       _lastName.text.trim().isNotEmpty;
 
   bool get _canContinue => switch (_step) {
-        0 => _guardianId != null,
-        1 => _detailsValid,
-        _ => true,
-      };
+    0 => _guardianId != null,
+    1 => _detailsValid,
+    _ => true,
+  };
 
   List<VerticalStep> get _steps {
     return [
@@ -115,8 +118,8 @@ class _LinkChildPageState extends State<LinkChildPage> {
         state: _step > 0
             ? VerticalStepState.complete
             : _step == 0
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Child details',
@@ -126,8 +129,8 @@ class _LinkChildPageState extends State<LinkChildPage> {
         state: _step > 1
             ? VerticalStepState.complete
             : _step == 1
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Review',
@@ -135,8 +138,8 @@ class _LinkChildPageState extends State<LinkChildPage> {
         state: _copied
             ? VerticalStepState.complete
             : _step == 2
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
     ];
   }
@@ -186,12 +189,12 @@ class _LinkChildPageState extends State<LinkChildPage> {
       stepBody: _loading
           ? ScreenStates.loading(rows: 3)
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : switch (_step) {
-                  0 => _guardianStep(),
-                  1 => _detailsStep(),
-                  _ => _reviewStep(),
-                },
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : switch (_step) {
+              0 => _guardianStep(),
+              1 => _detailsStep(),
+              _ => _reviewStep(),
+            },
       canContinue: !_loading && _error == null && _canContinue,
       onBack: _back,
       onContinue: _continue,
@@ -199,9 +202,8 @@ class _LinkChildPageState extends State<LinkChildPage> {
       // Loading / error / the no-guardian empty state are
       // ScreenStates widgets; their ListView needs a bounded
       // height, so they render un-scrolled (see the scaffold).
-      scrollStepBody: !(_loading ||
-          _error != null ||
-          (_step == 0 && _guardians.isEmpty)),
+      scrollStepBody:
+          !(_loading || _error != null || (_step == 0 && _guardians.isEmpty)),
     );
   }
 
@@ -219,21 +221,17 @@ class _LinkChildPageState extends State<LinkChildPage> {
       children: [
         Text(
           'Linking uses this guardian record:',
-          style: SchoolType.body.copyWith(
-            color: colors.textTextSecondary,
-          ),
+          style: SchoolType.body.copyWith(color: colors.textTextSecondary),
         ),
         SizedBox(height: SchoolSpacing.sm),
         RadioGroup<String>(
           groupValue: _guardianId,
-          onChanged: (value) {
-            if (value != null) setState(() => _guardianId = value);
-          },
+          onChanged: (value) => setState(() => _guardianId = value),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final guardian in _guardians)
-                RadioListTile<String>(
+                ChoiceTile<String>(
                   title: Text(guardian.displayName),
                   subtitle: guardian.email == null
                       ? null
@@ -260,37 +258,31 @@ class _LinkChildPageState extends State<LinkChildPage> {
           ),
           onChanged: (_) => setState(() {}),
         ),
-        SizedBox(height: SchoolSpacing.md),
+        SizedBox(height: SchoolSpacing.lg),
         TextField(
           controller: _firstName,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Child first name',
-          ),
+          decoration: const InputDecoration(labelText: 'Child first name'),
           onChanged: (_) => setState(() {}),
         ),
-        SizedBox(height: SchoolSpacing.md),
+        SizedBox(height: SchoolSpacing.lg),
         TextField(
           controller: _lastName,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(
-            labelText: 'Child last name',
-          ),
+          decoration: const InputDecoration(labelText: 'Child last name'),
           onChanged: (_) => setState(() {}),
         ),
-        SizedBox(height: SchoolSpacing.md),
-        DropdownButtonFormField<String>(
-          initialValue: _relationship,
-          decoration: const InputDecoration(labelText: 'Relationship'),
-          items: const [
-            DropdownMenuItem(value: 'mother', child: Text('Mother')),
-            DropdownMenuItem(value: 'father', child: Text('Father')),
-            DropdownMenuItem(value: 'guardian', child: Text('Guardian')),
-            DropdownMenuItem(value: 'other', child: Text('Other')),
+        SizedBox(height: SchoolSpacing.lg),
+        SheetDropdown<String>(
+          label: 'Relationship',
+          value: _relationship,
+          options: const [
+            ('mother', 'Mother'),
+            ('father', 'Father'),
+            ('guardian', 'Guardian'),
+            ('other', 'Other'),
           ],
-          onChanged: (value) {
-            if (value != null) setState(() => _relationship = value);
-          },
+          onChanged: (value) => setState(() => _relationship = value),
         ),
       ],
     );
@@ -304,20 +296,20 @@ class _LinkChildPageState extends State<LinkChildPage> {
         StepperReviewRow(label: 'Guardian', value: _guardianName),
         StepperReviewRow(
           label: 'Child',
-          value:
-              '${_firstName.text.trim()} ${_lastName.text.trim()}',
+          value: '${_firstName.text.trim()} ${_lastName.text.trim()}',
         ),
         StepperReviewRow(
           label: 'Admission number',
           value: _admissionNumber.text.trim(),
         ),
-        StepperReviewRow(label: 'Relationship', value: _relationship),
+        StepperReviewRow(
+          label: 'Relationship',
+          value: humanizeStatus(_relationship),
+        ),
         SizedBox(height: SchoolSpacing.md),
         Text(
           'Parents cannot link a child themselves yet: the link needs a permission this account does not hold, and the school looks the student up by admission number. Copy this request and give it to the school office.',
-          style: SchoolType.body.copyWith(
-            color: colors.textTextSecondary,
-          ),
+          style: SchoolType.body.copyWith(color: colors.textTextSecondary),
         ),
         if (_copied) ...[
           SizedBox(height: SchoolSpacing.sm),

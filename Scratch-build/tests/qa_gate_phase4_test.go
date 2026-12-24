@@ -1330,11 +1330,11 @@ func TestPhase4ContractSpotCheck(t *testing.T) {
 	}
 	components, _ := doc["components"].(map[string]any)
 	schemas, _ := components["schemas"].(map[string]any)
-	if len(paths) != 283 {
-		t.Fatalf("openapi paths = %d, want 283", len(paths))
+	if len(paths) != 284 {
+		t.Fatalf("openapi paths = %d, want 284", len(paths))
 	}
-	if len(schemas) != 404 {
-		t.Fatalf("openapi schemas = %d, want 404", len(schemas))
+	if len(schemas) != 406 {
+		t.Fatalf("openapi schemas = %d, want 406", len(schemas))
 	}
 	paramRe := regexp.MustCompile(`\{[^}]+\}`)
 	sub := func(p string) string {

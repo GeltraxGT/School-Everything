@@ -1,6 +1,9 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
+
 /// The state a not-yet-built section is in. Every placeholder names
 /// its state instead of pretending the feature exists (ADR-013).
 enum SectionState {
@@ -52,6 +55,7 @@ class SectionPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = schoolColorsOf(context);
     final icon = switch (state) {
       SectionState.planned => CupertinoIcons.wrench,
       SectionState.notImplemented => CupertinoIcons.hourglass,
@@ -65,11 +69,29 @@ class SectionPlaceholder extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48),
+            // Same look as EmptyState and ErrorState.
+            Icon(
+              icon,
+              size: 48,
+              color: state == SectionState.error
+                  ? colors.statusDanger
+                  : colors.textTextMuted,
+            ),
             const SizedBox(height: 16),
-            Text(title, style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: SchoolType.title.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
             const SizedBox(height: 8),
-            Text(body, textAlign: TextAlign.center),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: SchoolType.body.copyWith(color: colors.textTextSecondary),
+            ),
             if (correlationId != null) ...[
               const SizedBox(height: 8),
               SelectableText(

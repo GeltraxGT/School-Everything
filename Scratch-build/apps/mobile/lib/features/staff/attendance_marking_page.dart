@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/pickers.dart';
 import '../../core/auth/biometric_unlock.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/illustrations.dart';
-import '../../core/ui/motion.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
+import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
+import 'roll.dart';
 
 /// Staff attendance marking: pick a structure, pick one of
 /// today's sessions, mark every roster student, submit.
@@ -21,9 +23,9 @@ import '../home/screen_states.dart';
 /// - The roster comes from `GET /academics/structures/{id}/roster`.
 /// - Submitting posts `POST /api/v1/attendance/sessions/{id}/mark`
 ///   with one record per student; resubmitting replaces the marks.
-/// - Nothing is pre-marked: every student starts unmarked and the
-///   submit stays disabled until each one has a status, so an
-///   absent student is never silently recorded present.
+/// - Nothing is pre-marked. The teacher taps only the absent and late,
+///   then the button marks everyone else present: one deliberate tap,
+///   so an absent student is never silently recorded present.
 /// - Submitting is a high-risk action: when a [biometric] step-up
 ///   is available the page asks for it first.
 class AttendanceMarkingPage extends StatefulWidget {
@@ -69,7 +71,15 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
   List<AttendanceSession> _sessions = const [];
   String? _selectedSessionId;
   List<RosterEntry> _roster = const [];
-  List<StudentRecord> _students = const [];
+  Map<String, StudentRecord> _students = const {};
+
+  /// Roll numbers fit the narrow column in front of the names. Longer
+  /// ones ("2026-7A-001") go under the name instead.
+  bool _rollColumn = true;
+
+  /// Who was not present when the review opened. They stay listed there
+  /// while the teacher corrects them.
+  Set<String> _exceptions = const {};
   final Map<String, String> _marks = {};
   final Map<String, String> _notes = {};
   ApiError? _error;
@@ -77,6 +87,9 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
   bool _submitting = false;
   String? _savedMessage;
   int _step = 0;
+
+  /// The last change marked everyone left present: it runs down the list.
+  bool _wave = false;
 
   String _today() {
     final now = DateTime.now();
@@ -150,6 +163,11 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
         _sessions = sessions;
         _loading = false;
       });
+      // Only one register today: there is nothing to choose.
+      if (widget.initialPeriod == null && sessions.length == 1) {
+        await _selectSession(sessions.single.id);
+        return;
+      }
       final period = widget.initialPeriod;
       if (period != null && period.isNotEmpty) {
         final slotId = widget.initialSlotId;
@@ -227,12 +245,16 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
     });
     try {
       final roster = await _repo.fetchRoster(_selectedStructureId!);
-      final students = await _repo.fetchMyStudents();
+      final students = await _repo.fetchStudentsById(
+        roster.map((e) => e.studentId),
+        structureId: _selectedStructureId,
+      );
       final existing = await _repo.fetchSessionRecords(sessionId);
       if (!mounted) return;
       setState(() {
-        _roster = roster.where((r) => r.isActive).toList(growable: false);
         _students = students;
+        _roster = byRoll(roster.where((r) => r.isActive), students);
+        _rollColumn = rollsFitColumn(students.values);
         for (final record in existing) {
           _marks[record.studentId] = record.status;
         }
@@ -243,6 +265,12 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
       if (!mounted) return;
       setState(() {
         _error = e;
+        _loading = false;
+      });
+    } on TransportException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = toApiError(e);
         _loading = false;
       });
     }
@@ -287,21 +315,45 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(e.message)));
+    } on TransportException catch (e) {
+      // The marks stay on screen, so submitting again is one tap.
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
-  String _studentName(String studentId) {
-    final match = _students.where((s) => s.id == studentId).firstOrNull;
-    return match?.displayName ?? studentId;
-  }
+  String _studentName(String studentId) =>
+      _students[studentId]?.displayName ?? unnamedStudent(studentId);
+
+  int get _left =>
+      _roster.where((e) => !_marks.containsKey(e.studentId)).length;
+
+  /// Fills only the blanks: an absent or late mark is never overwritten.
+  void _markRestPresent() => setState(() {
+    _wave = true;
+    for (final e in _roster) {
+      _marks.putIfAbsent(e.studentId, () => 'present');
+    }
+  });
+
+  String get _markLabel => switch (_left) {
+    0 => _reviewLabel,
+    1 when _roster.length > 1 => 'Mark the last one present',
+    final left when left == _roster.length => 'Mark all present',
+    final left => 'Mark the other $left present',
+  };
 
   int _count(String status) =>
       _roster.where((e) => _marks[e.studentId] == status).length;
 
+  /// Short enough for one line, so the button never changes height.
   String get _reviewLabel {
-    final late = _count('late');
-    return 'Review ${_count('present')} present · ${_count('absent')} absent'
-        '${late > 0 ? ' · $late late' : ''}';
+    final (absent, late) = (_count('absent'), _count('late'));
+    final away = [if (absent > 0) '$absent absent', if (late > 0) '$late late'];
+    return 'Review · ${away.isEmpty ? 'nobody absent' : away.join(', ')}';
   }
 
   void _back() {
@@ -311,8 +363,17 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
   void _next() {
     if (_step == 0 && _selectedSessionId != null) {
       setState(() => _step = 1);
-    } else if (_step == 1 && _allMarked) {
-      setState(() => _step = 2);
+    } else if (_step == 1 && !_allMarked) {
+      _markRestPresent();
+    } else if (_step == 1) {
+      setState(() {
+        _wave = false;
+        _exceptions = {
+          for (final e in _roster)
+            if (_marks[e.studentId] != 'present') e.studentId,
+        };
+        _step = 2;
+      });
     } else if (_step == 2) {
       _submit();
     }
@@ -320,7 +381,7 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
 
   bool get _canContinue => switch (_step) {
     0 => _selectedSessionId != null && !_loading,
-    1 => _allMarked,
+    1 => _roster.isNotEmpty && !_loading,
     _ => _allMarked && !_submitting,
   };
 
@@ -381,7 +442,7 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
       subtitle: 'Three quick steps',
       instruction: switch (_step) {
         0 => 'Pick the class and the period you are marking.',
-        1 => 'Mark every student. Nothing is pre-marked.',
+        1 => 'Tap A or L. One tap marks the rest present.',
         _ => 'Check the totals, then submit the register.',
       },
       illustration: SchoolIllustrations.image(
@@ -400,7 +461,7 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
       onContinue: _next,
       continueLabel: switch (_step) {
         0 => 'Continue',
-        1 => _allMarked ? _reviewLabel : 'Mark every student to review',
+        1 => _roster.isEmpty || _loading ? 'Continue' : _markLabel,
         _ => _savedMessage != null ? 'Update attendance' : 'Submit attendance',
       },
     );
@@ -421,15 +482,12 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
               ),
             ),
           ),
-        DropdownButtonFormField<String>(
-          initialValue: _selectedStructureId,
-          decoration: const InputDecoration(labelText: 'Class / section'),
-          items: [
+        SheetDropdown<String>(
+          label: 'Class / section',
+          value: _selectedStructureId,
+          options: [
             for (final structure in _structures)
-              DropdownMenuItem(
-                value: structure.id,
-                child: Text(structure.displayName),
-              ),
+              (structure.id, structure.displayName),
           ],
           onChanged: _selectStructure,
         ),
@@ -441,14 +499,14 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
               style: SchoolType.body.copyWith(color: colors.textTextSecondary),
             )
           else
-            DropdownButtonFormField<String>(
-              initialValue: _selectedSessionId,
-              decoration: const InputDecoration(labelText: 'Session today'),
-              items: [
+            SheetDropdown<String>(
+              label: 'Session today',
+              value: _selectedSessionId,
+              options: [
                 for (final session in _sessions)
-                  DropdownMenuItem(
-                    value: session.id,
-                    child: Text('${session.startsAt} — ${session.status}'),
+                  (
+                    session.id,
+                    '${session.startsAt} — ${humanizeStatus(session.status)}',
                   ),
               ],
               onChanged: _selectSession,
@@ -477,24 +535,40 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () => setState(() {
-              for (final e in _roster) {
-                _marks[e.studentId] = 'present';
-              }
-            }),
-            child: const Text('Mark all present'),
-          ),
+        Row(
+          children: [
+            if (_rollColumn) const RollCell('Roll'),
+            Text(
+              _roster.length == 1 ? '1 student' : '${_roster.length} students',
+              style: SchoolType.caption.copyWith(
+                color: colors.textTextSecondary,
+              ),
+            ),
+          ],
         ),
-        for (final entry in _roster)
-          _RosterRow(
-            name: _studentName(entry.studentId),
-            status: _marks[entry.studentId],
-            onChanged: (v) => setState(() => _marks[entry.studentId] = v),
-          ),
+        const SizedBox(height: SchoolSpacing.xs),
+        for (final (i, entry) in _roster.indexed) _row(i, entry),
       ],
+    );
+  }
+
+  Widget _row(int i, RosterEntry entry) {
+    final roll = rollOf(_students[entry.studentId]);
+    return _RosterRow(
+      key: ValueKey(entry.studentId),
+      // Below the fold nobody sees a delay, so it stops at 12.
+      delay: _wave
+          ? Duration(milliseconds: 30 * i.clamp(0, 12))
+          : Duration.zero,
+      roll: roll,
+      rollColumn: _rollColumn,
+      name: _studentName(entry.studentId),
+      status: _marks[entry.studentId],
+      onChanged: (v) => setState(() {
+        _wave = false;
+        _savedMessage = null; // What is on screen is no longer what was sent.
+        _marks[entry.studentId] = v;
+      }),
     );
   }
 
@@ -507,7 +581,21 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
         StepperReviewRow(label: 'Present', value: '${_count('present')}'),
         StepperReviewRow(label: 'Absent', value: '${_count('absent')}'),
         StepperReviewRow(label: 'Late', value: '${_count('late')}'),
-        StepperReviewRow(label: 'Excused', value: '${_count('excused')}'),
+        if (_count('excused') > 0)
+          StepperReviewRow(label: 'Excused', value: '${_count('excused')}'),
+        if (_exceptions.isNotEmpty) ...[
+          const SizedBox(height: SchoolSpacing.md),
+          Text(
+            'Not present',
+            style: SchoolType.body.copyWith(
+              color: colors.textTextPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: SchoolSpacing.xs),
+          for (final (i, entry) in _roster.indexed)
+            if (_exceptions.contains(entry.studentId)) _row(i, entry),
+        ],
         if (_savedMessage != null)
           Padding(
             padding: EdgeInsets.only(top: SchoolSpacing.sm),
@@ -521,106 +609,110 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
   }
 }
 
-/// One 56pt roster row with a P / A / L segmented pill.
+/// One student: roll number, whole name, and three separate P / A / L
+/// buttons, with a line under the row. A long name
+/// wraps and the row grows; it is never cut, because two students can
+/// share the first half of a name.
 class _RosterRow extends StatelessWidget {
   const _RosterRow({
+    super.key,
+    required this.delay,
     required this.name,
+    required this.roll,
+    required this.rollColumn,
     required this.status,
     required this.onChanged,
   });
 
+  final Duration delay;
   final String name;
+
+  /// Null when the school has not given one yet: shown as a dash.
+  final String? roll;
+  final bool rollColumn;
   final String? status;
   final ValueChanged<String> onChanged;
 
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
-    final minTarget = schoolMinTarget(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 56),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: SchoolType.body.copyWith(
-                    color: colors.textTextPrimary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+    final caption = [
+      if (!rollColumn) roll == null ? 'No roll number' : 'Roll $roll',
+      if (status == 'excused') 'Excused',
+    ].join(' · ');
+    final student = Row(
+      children: [
+        if (rollColumn) RollCell(roll ?? '–'),
+        Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: SchoolType.body.copyWith(
+                  color: colors.textTextPrimary,
+                  fontWeight: FontWeight.w500,
                 ),
-                if (status == 'excused')
-                  Text(
-                    'Excused',
-                    style: SchoolType.caption.copyWith(
-                      color: colors.textTextSecondary,
-                    ),
+              ),
+              if (caption.isNotEmpty)
+                Text(
+                  caption,
+                  style: SchoolType.caption.copyWith(
+                    color: colors.textTextSecondary,
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-          SizedBox(width: SchoolSpacing.sm),
-          Container(
-            decoration: BoxDecoration(
-              color: colors.surfaceChip,
-              borderRadius: BorderRadius.circular(SchoolRadius.pill),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final (code, value, word) in const [
-                  ('P', 'present', 'Present'),
-                  ('A', 'absent', 'Absent'),
-                  ('L', 'late', 'Late'),
-                ])
-                  Semantics(
-                    button: true,
-                    selected: status == value,
-                    label: '$name $word',
-                    excludeSemantics: true,
-                    child: Pressable(
-                      onTap: () => onChanged(value),
-                      child: AnimatedContainer(
-                        duration: motionDur(context, SchoolMotion.press),
-                        curve: kMotionEasing,
-                        width: minTarget,
-                        height: minTarget,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: status == value
-                              ? (value == 'absent'
-                                    ? colors.statusDanger
-                                    : value == 'late'
-                                    ? colors.statusWarning
-                                    : colors.brandPrimary)
-                              : Colors.transparent,
-                          borderRadius: BorderRadius.circular(
-                            SchoolRadius.pill,
-                          ),
-                        ),
-                        child: Text(
-                          code,
-                          style: SchoolType.body.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: status == value
-                                ? colors.brandOnPrimary
-                                : colors.textTextSecondary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+        ),
+      ],
+    );
+    final buttons = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: SchoolSpacing.sm,
+      children: [
+        for (final (code, value, word) in const [
+          ('P', 'present', 'Present'),
+          ('A', 'absent', 'Absent'),
+          ('L', 'late', 'Late'),
+        ])
+          MarkButton(
+            code: code,
+            label: '$name $word',
+            color: value == 'absent'
+                ? colors.statusDanger
+                : value == 'late'
+                ? colors.statusWarning
+                : colors.statusSuccess,
+            selected: status == value,
+            delay: delay,
+            onTap: () => onChanged(value),
           ),
-        ],
+      ],
+    );
+    // Large phone text: the buttons go under the name so both have room.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: SchoolSpacing.sm),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.surfaceBorder)),
       ),
+      child: large
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                student,
+                const SizedBox(height: SchoolSpacing.xs),
+                buttons,
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(child: student),
+                const SizedBox(width: SchoolSpacing.md),
+                buttons,
+              ],
+            ),
     );
   }
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/ui/pickers.dart';
+import '../../core/ui/glass.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 
@@ -44,11 +46,11 @@ class _PostNoticeSheetState extends State<PostNoticeSheet> {
       _title.text.trim().isNotEmpty && _body.text.trim().isNotEmpty;
 
   String get _audienceLabel => switch (_audience) {
-        'parents' => 'Parents',
-        'students' => 'Students',
-        'staff' => 'Staff',
-        _ => 'Everyone',
-      };
+    'parents' => 'Parents',
+    'students' => 'Students',
+    'staff' => 'Staff',
+    _ => 'Everyone',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +72,7 @@ class _PostNoticeSheetState extends State<PostNoticeSheet> {
                 width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: colors.surfaceChip,
+                  color: schoolTrack(colors),
                   borderRadius: BorderRadius.circular(SchoolRadius.pill),
                 ),
               ),
@@ -88,24 +90,16 @@ class _PostNoticeSheetState extends State<PostNoticeSheet> {
               onChanged: (_) => setState(() {}),
             ),
             SizedBox(height: SchoolSpacing.md),
-            DropdownButtonFormField<String>(
-              initialValue: _audience,
-              decoration: const InputDecoration(labelText: 'Audience'),
-              items: const [
-                DropdownMenuItem(value: 'all', child: Text('Everyone')),
-                DropdownMenuItem(
-                  value: 'parents',
-                  child: Text('Parents'),
-                ),
-                DropdownMenuItem(
-                  value: 'students',
-                  child: Text('Students'),
-                ),
-                DropdownMenuItem(value: 'staff', child: Text('Staff')),
+            SheetDropdown<String>(
+              label: 'Audience',
+              value: _audience,
+              options: const [
+                ('all', 'Everyone'),
+                ('parents', 'Parents'),
+                ('students', 'Students'),
+                ('staff', 'Staff'),
               ],
-              onChanged: (value) {
-                if (value != null) setState(() => _audience = value);
-              },
+              onChanged: (value) => setState(() => _audience = value),
             ),
             SizedBox(height: SchoolSpacing.md),
             TextField(
@@ -121,9 +115,7 @@ class _PostNoticeSheetState extends State<PostNoticeSheet> {
             SizedBox(height: SchoolSpacing.md),
             Text(
               'Notices cannot be posted from this account yet: posting needs access your account does not have yet, and an announcement needs a recipient to send to. Your notice above is ready to send once the school enables it.',
-              style: SchoolType.body.copyWith(
-                color: colors.textTextSecondary,
-              ),
+              style: SchoolType.body.copyWith(color: colors.textTextSecondary),
             ),
             SizedBox(height: SchoolSpacing.md),
             FilledButton(

@@ -5,19 +5,6 @@
 /// Which subject colour token a row uses.
 enum Subject { maths, science, english, hindi, social, cs, art, pe }
 
-class Period {
-  const Period(
-    this.start,
-    this.end,
-    this.subject,
-    this.name,
-    this.teacher,
-    this.room,
-  );
-  final String start, end, name, teacher, room;
-  final Subject subject;
-}
-
 class Homework {
   const Homework(
     this.subject,
@@ -70,55 +57,21 @@ class SchoolEvent {
   final String day, month, title, time;
 }
 
-class FeeDue {
-  const FeeDue(this.amountMinor, this.due, this.label);
-  final int amountMinor;
-  final String due, label;
-}
-
 class ChildMock {
   const ChildMock({
-    required this.className,
     required this.attendance,
-    required this.today,
     required this.homework,
     required this.grades,
     required this.tests,
-    required this.fee,
   });
-  final String className;
   final double attendance;
-  final List<Period> today;
   final List<Homework> homework;
   final List<Grade> grades;
   final List<TestResult> tests;
-  final FeeDue? fee;
 }
 
 const _aarav = ChildMock(
-  className: 'Class 7-A · Roll 12',
   attendance: 92,
-  today: [
-    Period(
-      '08:30',
-      '09:15',
-      Subject.maths,
-      'Mathematics',
-      'Mrs. Rao',
-      'Room 204',
-    ),
-    Period(
-      '09:15',
-      '10:00',
-      Subject.english,
-      'English',
-      'Mr. Thomas',
-      'Room 204',
-    ),
-    Period('10:20', '11:05', Subject.science, 'Science', 'Dr. Iyer', 'Lab 2'),
-    Period('11:05', '11:50', Subject.hindi, 'Hindi', 'Mrs. Verma', 'Room 204'),
-    Period('12:30', '13:15', Subject.pe, 'Physical Ed.', 'Mr. Singh', 'Ground'),
-  ],
   homework: [
     Homework(
       Subject.maths,
@@ -159,39 +112,10 @@ const _aarav = ChildMock(
     TestResult(Subject.science, 'Weekly quiz · Cells', '5 Dec', 9, 10, 7.2),
     TestResult(Subject.english, 'Grammar test', '2 Dec', 31, 40, 29.5),
   ],
-  fee: FeeDue(320000, '18 Dec', 'Term 2 tuition'),
 );
 
 const _diya = ChildMock(
-  className: 'Class 4-B · Roll 7',
   attendance: 98,
-  today: [
-    Period(
-      '08:30',
-      '09:10',
-      Subject.english,
-      'English',
-      'Ms. D\'Souza',
-      'Room 112',
-    ),
-    Period(
-      '09:10',
-      '09:50',
-      Subject.maths,
-      'Mathematics',
-      'Mr. Khan',
-      'Room 112',
-    ),
-    Period(
-      '10:10',
-      '10:50',
-      Subject.art,
-      'Art & Craft',
-      'Mrs. Bose',
-      'Art room',
-    ),
-    Period('10:50', '11:30', Subject.science, 'EVS', 'Ms. Nair', 'Room 112'),
-  ],
   homework: [
     Homework(Subject.maths, 'Maths', 'Tables of 7 and 8', 'Tomorrow'),
     Homework(
@@ -214,7 +138,6 @@ const _diya = ChildMock(
     TestResult(Subject.english, 'Spelling bee round 2', '9 Dec', 19, 20, 15.1),
     TestResult(Subject.maths, 'Mental maths', '4 Dec', 23, 25, 19.8),
   ],
-  fee: FeeDue(180000, '18 Dec', 'Term 2 tuition'),
 );
 
 /// Mock for the n-th child, cycling for families with more than two.

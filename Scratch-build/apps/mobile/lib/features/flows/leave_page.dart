@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/choice_tile.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
 import '../../theme/app_theme.dart';
@@ -97,11 +98,11 @@ class _LeavePageState extends State<LeavePage> {
   bool get _reasonValid => _reason.text.trim().isNotEmpty;
 
   bool get _canContinue => switch (_step) {
-        0 => _childId != null,
-        1 => _datesValid,
-        2 => _reasonValid,
-        _ => true,
-      };
+    0 => _childId != null,
+    1 => _datesValid,
+    2 => _reasonValid,
+    _ => true,
+  };
 
   List<VerticalStep> get _steps {
     return [
@@ -111,8 +112,8 @@ class _LeavePageState extends State<LeavePage> {
         state: _step > 0
             ? VerticalStepState.complete
             : _step == 0
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Dates',
@@ -122,8 +123,8 @@ class _LeavePageState extends State<LeavePage> {
         state: _step > 1
             ? VerticalStepState.complete
             : _step == 1
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Reason',
@@ -131,8 +132,8 @@ class _LeavePageState extends State<LeavePage> {
         state: _step > 2
             ? VerticalStepState.complete
             : _step == 2
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Review',
@@ -140,8 +141,8 @@ class _LeavePageState extends State<LeavePage> {
         state: _copied
             ? VerticalStepState.complete
             : _step == 3
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
     ];
   }
@@ -207,13 +208,13 @@ class _LeavePageState extends State<LeavePage> {
       stepBody: _loading
           ? ScreenStates.loading(rows: 3)
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : switch (_step) {
-                  0 => _childStep(),
-                  1 => _datesStep(),
-                  2 => _reasonStep(),
-                  _ => _reviewStep(),
-                },
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : switch (_step) {
+              0 => _childStep(),
+              1 => _datesStep(),
+              2 => _reasonStep(),
+              _ => _reviewStep(),
+            },
       canContinue: !_loading && _error == null && _canContinue,
       onBack: _back,
       onContinue: _continue,
@@ -221,9 +222,8 @@ class _LeavePageState extends State<LeavePage> {
       // Loading / error / the no-children empty state are
       // ScreenStates widgets; their ListView needs a bounded
       // height, so they render un-scrolled (see the scaffold).
-      scrollStepBody: !(_loading ||
-          _error != null ||
-          (_step == 0 && _children.isEmpty)),
+      scrollStepBody:
+          !(_loading || _error != null || (_step == 0 && _children.isEmpty)),
     );
   }
 
@@ -247,7 +247,7 @@ class _LeavePageState extends State<LeavePage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final child in _children)
-                RadioListTile<String>(
+                ChoiceTile<String>(
                   title: Text(child.displayName),
                   value: child.id,
                 ),
@@ -263,15 +263,15 @@ class _LeavePageState extends State<LeavePage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
+        PickerTile(
           title: const Text('From'),
           subtitle: Text(_from == null ? 'Pick a date' : shortDate(_from!)),
           trailing: const Icon(CupertinoIcons.calendar),
           onTap: _pickFrom,
         ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
+        // With the tile's own 8, the two fields sit 16 apart.
+        SizedBox(height: SchoolSpacing.sm),
+        PickerTile(
           title: const Text('To'),
           subtitle: Text(_to == null ? 'Pick a date' : shortDate(_to!)),
           trailing: const Icon(CupertinoIcons.calendar),
@@ -316,10 +316,8 @@ class _LeavePageState extends State<LeavePage> {
         StepperReviewRow(label: 'Reason', value: _reason.text.trim()),
         SizedBox(height: SchoolSpacing.md),
         Text(
-          'Leave applications cannot be filed from the app yet: the school has no leave endpoint to receive them. Copy the summary above and send it to the school office.',
-          style: SchoolType.body.copyWith(
-            color: colors.textTextSecondary,
-          ),
+          'Leave applications cannot be filed from the app yet. Copy the summary above and send it to the school office.',
+          style: SchoolType.body.copyWith(color: colors.textTextSecondary),
         ),
         if (_copied) ...[
           SizedBox(height: SchoolSpacing.sm),

@@ -1,8 +1,31 @@
+import '../../core/components/list_row.dart' show formatIndianRupees;
 import 'package:uuid/uuid.dart';
 
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
+
+/// Screen text for money: `₹6,000`, or `₹8,500.50` when there
+/// are paise. Another currency keeps [Money.display].
+extension RupeeMoney on Money {
+  String get rupees {
+    if (currency != 'INR') return display;
+    final paise = minorUnits.abs() % 100;
+    final whole = formatIndianRupees(minorUnits);
+    return paise == 0 ? whole : '$whole.${paise.toString().padLeft(2, '0')}';
+  }
+}
+
+/// The one set of names for payment methods.
+String paymentMethodLabel(String method) => switch (method) {
+  'upi' => 'UPI',
+  'cash' => 'Cash',
+  'bank_transfer' => 'Bank transfer',
+  'cheque' => 'Cheque',
+  'card' => 'Card',
+  'gateway' => 'Gateway',
+  _ => method,
+};
 
 /// Finance flows, backed by the Phase 5 endpoints (openapi
 /// v0.5.0-phase5): fee heads, plans, and schedules; invoices on
@@ -42,10 +65,7 @@ class FinanceRepository {
 
   final ApiClient _api;
 
-  List<T> _list<T>(
-    Object? body,
-    T Function(Map<String, dynamic> json) parse,
-  ) {
+  List<T> _list<T>(Object? body, T Function(Map<String, dynamic> json) parse) {
     if (body is! Map<String, dynamic>) return const [];
     final data = body['data'];
     if (data is! List) return const [];
@@ -90,7 +110,10 @@ class FinanceRepository {
 
   // ---- invoices ----
 
-  Future<List<Invoice>> fetchInvoices({String? studentId, String? status}) async {
+  Future<List<Invoice>> fetchInvoices({
+    String? studentId,
+    String? status,
+  }) async {
     final response = await _api.get(
       '/api/v1/finance/invoices',
       query: {
@@ -110,7 +133,10 @@ class FinanceRepository {
 
   // ---- payments and receipts ----
 
-  Future<List<Payment>> fetchPayments({String? studentId, String? invoiceId}) async {
+  Future<List<Payment>> fetchPayments({
+    String? studentId,
+    String? invoiceId,
+  }) async {
     final response = await _api.get(
       '/api/v1/finance/payments',
       query: {
@@ -164,7 +190,10 @@ class FinanceRepository {
     return _single(response.body, Payment.fromJson);
   }
 
-  Future<List<Receipt>> fetchReceipts({String? studentId, String? invoiceId}) async {
+  Future<List<Receipt>> fetchReceipts({
+    String? studentId,
+    String? invoiceId,
+  }) async {
     final response = await _api.get(
       '/api/v1/finance/receipts',
       query: {

@@ -1,3 +1,4 @@
+import '../../core/ui/pickers.dart';
 import '../../core/format/dates.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
@@ -25,9 +26,10 @@ import 'campus_widgets.dart';
 /// it decide who may act; a 403 there shows the reason in a
 /// SnackBar instead of pretending the action worked.
 class HostelPage extends StatefulWidget {
-  const HostelPage({super.key, required this.apiClient});
+  const HostelPage({super.key, required this.apiClient, this.initialChildId});
 
   final ApiClient apiClient;
+  final String? initialChildId;
 
   @override
   State<HostelPage> createState() => _HostelPageState();
@@ -40,7 +42,7 @@ class _HostelPageState extends State<HostelPage>
   late final TabController _tabs;
 
   List<StudentRecord> _students = const [];
-  String? _selectedStudentId;
+  late String? _selectedStudentId = widget.initialChildId;
   List<AcademicYear> _years = const [];
   List<HostelBuilding> _buildings = const [];
   List<HostelApplication> _applications = const [];
@@ -56,7 +58,13 @@ class _HostelPageState extends State<HostelPage>
   bool _loading = true;
   bool _submitting = false;
 
-  static const _sections = ['Apply', 'My room', 'Out-passes', 'Visitors', 'Mess'];
+  static const _sections = [
+    'Apply',
+    'My room',
+    'Out-passes',
+    'Visitors',
+    'Mess',
+  ];
 
   @override
   void initState() {
@@ -85,9 +93,9 @@ class _HostelPageState extends State<HostelPage>
       final selectedId = students.isEmpty
           ? null
           : (_selectedStudentId != null &&
-                      students.any((s) => s.id == _selectedStudentId)
-                  ? _selectedStudentId
-                  : students.first.id);
+                    students.any((s) => s.id == _selectedStudentId)
+                ? _selectedStudentId
+                : students.first.id);
       if (!mounted) return;
       setState(() {
         _students = students;
@@ -207,9 +215,9 @@ class _HostelPageState extends State<HostelPage>
 
   void _showErrorSnack(Object e) {
     final message = e is ApiError ? e.message : e.toString();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _runAction(Future<void> Function() action) async {
@@ -242,7 +250,8 @@ class _HostelPageState extends State<HostelPage>
     if (_students.isEmpty) {
       return ScreenStates.empty(
         title: 'No students linked',
-        body: 'No student record is visible to this account yet. '
+        body:
+            'No student record is visible to this account yet. '
             'Ask your institution to link a student to this account.',
       );
     }
@@ -253,8 +262,10 @@ class _HostelPageState extends State<HostelPage>
           selectedId: _selectedStudentId,
           onSelected: _selectStudent,
         ),
+        SizedBox(height: _students.length > 1 ? 8 : 16),
         TabBar(
           controller: _tabs,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           tabs: [for (final s in _sections) Tab(text: s)],
@@ -307,7 +318,7 @@ class _HostelPageState extends State<HostelPage>
             icon: const Icon(CupertinoIcons.add),
             label: const Text('Apply for a hostel'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (items.isEmpty)
             const SectionPlaceholder(
               title: 'No hostel applications',
@@ -333,52 +344,55 @@ class _HostelPageState extends State<HostelPage>
                 Expanded(
                   child: Text(
                     'Application ${shortDate(app.createdAt)}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: cardTitleStyle(context),
                   ),
                 ),
                 StatusChip(label: app.status, tone: toneForStatus(app.status)),
               ],
             ),
             const SizedBox(height: 8),
-            DetailRow(label: 'Room type', value: app.preferredRoomType ?? 'Any'),
+            DetailRow(
+              label: 'Room type',
+              value: humanizeStatus(app.preferredRoomType ?? 'Any'),
+            ),
             if (app.decisionNote != null)
               DetailRow(label: 'Decision note', value: app.decisionNote!),
             if (app.isWithdrawable) ...[
-              const SizedBox(height: 8),
-              TextButton(
+              const SizedBox(height: 12),
+              OutlinedButton(
                 onPressed: _submitting
                     ? null
-                    : () => _runAction(
-                          () => _repo.withdrawApplication(app.id),
-                        ),
+                    : () => _runAction(() => _repo.withdrawApplication(app.id)),
                 child: const Text('Withdraw application'),
               ),
             ],
             if (app.isDecidable) ...[
-              const SizedBox(height: 8),
-              Row(
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  TextButton(
+                  OutlinedButton(
                     onPressed: _submitting
                         ? null
                         : () => _runAction(
-                              () => _repo.decideApplication(
-                                applicationId: app.id,
-                                approve: true,
-                              ),
+                            () => _repo.decideApplication(
+                              applicationId: app.id,
+                              approve: false,
                             ),
-                    child: const Text('Approve (warden)'),
-                  ),
-                  TextButton(
-                    onPressed: _submitting
-                        ? null
-                        : () => _runAction(
-                              () => _repo.decideApplication(
-                                applicationId: app.id,
-                                approve: false,
-                              ),
-                            ),
+                          ),
                     child: const Text('Reject (warden)'),
+                  ),
+                  FilledButton(
+                    onPressed: _submitting
+                        ? null
+                        : () => _runAction(
+                            () => _repo.decideApplication(
+                              applicationId: app.id,
+                              approve: true,
+                            ),
+                          ),
+                    child: const Text('Approve (warden)'),
                   ),
                 ],
               ),
@@ -400,7 +414,9 @@ class _HostelPageState extends State<HostelPage>
       );
       return;
     }
-    String yearId = _years.firstWhere((y) => y.isActive, orElse: () => _years.first).id;
+    String yearId = _years
+        .firstWhere((y) => y.isActive, orElse: () => _years.first)
+        .id;
     String? buildingId;
     String? roomType;
     final applied = await showDialog<bool>(
@@ -410,42 +426,33 @@ class _HostelPageState extends State<HostelPage>
           title: const Text('Apply for a hostel'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
+            spacing: 12,
             children: [
-              DropdownButtonFormField<String>(
-                initialValue: yearId,
-                decoration: const InputDecoration(labelText: 'Academic year'),
-                items: [
-                  for (final y in _years)
-                    DropdownMenuItem(value: y.id, child: Text(y.name)),
-                ],
-                onChanged: (v) {
-                  if (v != null) setDialogState(() => yearId = v);
-                },
+              SheetDropdown<String>(
+                label: 'Academic year',
+                value: yearId,
+                options: [for (final y in _years) (y.id, y.name)],
+                onChanged: (v) => setDialogState(() => yearId = v),
               ),
-              DropdownButtonFormField<String>(
-                initialValue: buildingId,
-                decoration: const InputDecoration(
-                  labelText: 'Building (optional)',
-                ),
-                items: [
-                  const DropdownMenuItem(value: null, child: Text('Any building')),
-                  for (final b in _buildings)
-                    DropdownMenuItem(value: b.id, child: Text(b.name)),
+              SheetDropdown<String?>(
+                label: 'Building (optional)',
+                value: buildingId,
+                options: [
+                  (null, 'Any building'),
+                  for (final b in _buildings) (b.id, b.name),
                 ],
                 onChanged: (v) => setDialogState(() => buildingId = v),
               ),
-              DropdownButtonFormField<String>(
-                initialValue: roomType,
-                decoration: const InputDecoration(
-                  labelText: 'Preferred room type (optional)',
-                ),
-                items: const [
-                  DropdownMenuItem(value: null, child: Text('Any type')),
-                  DropdownMenuItem(value: 'single', child: Text('Single')),
-                  DropdownMenuItem(value: 'double', child: Text('Double')),
-                  DropdownMenuItem(value: 'triple', child: Text('Triple')),
-                  DropdownMenuItem(value: 'dormitory', child: Text('Dormitory')),
-                  DropdownMenuItem(value: 'suite', child: Text('Suite')),
+              SheetDropdown<String?>(
+                label: 'Preferred room type (optional)',
+                value: roomType,
+                options: const [
+                  (null, 'Any type'),
+                  ('single', 'Single'),
+                  ('double', 'Double'),
+                  ('triple', 'Triple'),
+                  ('dormitory', 'Dormitory'),
+                  ('suite', 'Suite'),
                 ],
                 onChanged: (v) => setDialogState(() => roomType = v),
               ),
@@ -485,7 +492,8 @@ class _HostelPageState extends State<HostelPage>
     if (allocation == null) {
       return const SectionPlaceholder(
         title: 'No room allocated',
-        body: 'This student has no active hostel allocation. '
+        body:
+            'This student has no active hostel allocation. '
             'An approved application leads to an allocation by the warden.',
         state: SectionState.empty,
       );
@@ -513,7 +521,7 @@ class _HostelPageState extends State<HostelPage>
                           room == null
                               ? 'Room ${allocation.roomId}'
                               : 'Room ${room.roomNumber}',
-                          style: Theme.of(context).textTheme.titleMedium,
+                          style: cardTitleStyle(context),
                         ),
                       ),
                       StatusChip(
@@ -524,9 +532,15 @@ class _HostelPageState extends State<HostelPage>
                   ),
                   const SizedBox(height: 8),
                   if (room != null) ...[
-                    DetailRow(label: 'Room type', value: room.roomType),
+                    DetailRow(
+                      label: 'Room type',
+                      value: humanizeStatus(room.roomType),
+                    ),
                     DetailRow(label: 'Capacity', value: '${room.capacity}'),
-                    DetailRow(label: 'Room status', value: room.status),
+                    DetailRow(
+                      label: 'Room status',
+                      value: humanizeStatus(room.status),
+                    ),
                   ],
                   DetailRow(
                     label: 'Beds occupied',
@@ -544,15 +558,20 @@ class _HostelPageState extends State<HostelPage>
             ),
           ),
           if (_beds.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            Text('Beds', style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 16),
+            Text('Beds', style: sectionTitleStyle(context)),
             const SizedBox(height: 8),
             for (final bed in _beds)
-              ListTile(
-                title: Text('Bed ${bed.bedNumber}'),
-                trailing: StatusChip(
-                  label: bed.status,
-                  tone: toneForStatus(bed.status),
+              Card(
+                child: ListTile(
+                  title: Text(
+                    'Bed ${bed.bedNumber}',
+                    style: cardTitleStyle(context),
+                  ),
+                  trailing: StatusChip(
+                    label: bed.status,
+                    tone: toneForStatus(bed.status),
+                  ),
                 ),
               ),
           ],
@@ -584,11 +603,9 @@ class _HostelPageState extends State<HostelPage>
           if (allocation == null)
             const Padding(
               padding: EdgeInsets.only(top: 8),
-              child: Text(
-                'An out-pass needs an active allocation first.',
-              ),
+              child: Text('An out-pass needs an active allocation first.'),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (items.isEmpty)
             const SectionPlaceholder(
               title: 'No out-passes',
@@ -612,12 +629,12 @@ class _HostelPageState extends State<HostelPage>
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    pass.reason,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  child: Text(pass.reason, style: cardTitleStyle(context)),
                 ),
-                StatusChip(label: pass.status, tone: toneForStatus(pass.status)),
+                StatusChip(
+                  label: pass.status,
+                  tone: toneForStatus(pass.status),
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -636,45 +653,48 @@ class _HostelPageState extends State<HostelPage>
                 label: 'Guardian approved',
                 value: pass.guardianApproved! ? 'Yes' : 'No',
               ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: [
-                if (pass.isDecidable) ...[
-                  TextButton(
-                    onPressed: _submitting
-                        ? null
-                        : () => _runAction(
-                              () => _repo.decideOutPass(
-                                outPassId: pass.id,
-                                approve: true,
-                              ),
-                            ),
-                    child: const Text('Approve (warden)'),
-                  ),
-                  TextButton(
-                    onPressed: _submitting
-                        ? null
-                        : () => _runAction(
+            if (pass.isDecidable || pass.isReturnable) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (pass.isDecidable) ...[
+                    OutlinedButton(
+                      onPressed: _submitting
+                          ? null
+                          : () => _runAction(
                               () => _repo.decideOutPass(
                                 outPassId: pass.id,
                                 approve: false,
                               ),
                             ),
-                    child: const Text('Reject (warden)'),
-                  ),
-                ],
-                if (pass.isReturnable)
-                  FilledButton(
-                    onPressed: _submitting
-                        ? null
-                        : () => _runAction(
+                      child: const Text('Reject (warden)'),
+                    ),
+                    FilledButton(
+                      onPressed: _submitting
+                          ? null
+                          : () => _runAction(
+                              () => _repo.decideOutPass(
+                                outPassId: pass.id,
+                                approve: true,
+                              ),
+                            ),
+                      child: const Text('Approve (warden)'),
+                    ),
+                  ],
+                  if (pass.isReturnable)
+                    FilledButton(
+                      onPressed: _submitting
+                          ? null
+                          : () => _runAction(
                               () => _repo.confirmOutPassReturn(pass.id),
                             ),
-                    child: const Text('Confirm return'),
-                  ),
-              ],
-            ),
+                      child: const Text('Confirm return'),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -771,7 +791,7 @@ class _HostelPageState extends State<HostelPage>
             icon: const Icon(CupertinoIcons.add),
             label: const Text('Register a visitor'),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (items.isEmpty)
             const SectionPlaceholder(
               title: 'No visitors',
@@ -797,7 +817,7 @@ class _HostelPageState extends State<HostelPage>
                 Expanded(
                   child: Text(
                     visitor.visitorName,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: cardTitleStyle(context),
                   ),
                 ),
                 StatusChip(
@@ -823,17 +843,19 @@ class _HostelPageState extends State<HostelPage>
                 label: 'Checked out',
                 value: shortDateTime(visitor.checkedOutAt!),
               ),
-            const SizedBox(height: 8),
+            if (visitor.isCheckInable || visitor.isCheckOutable)
+              const SizedBox(height: 12),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
                 if (visitor.isCheckInable)
                   FilledButton(
                     onPressed: _submitting
                         ? null
                         : () => _runAction(
-                              () => _repo.checkInVisitor(visitor.id),
-                            ),
+                            () => _repo.checkInVisitor(visitor.id),
+                          ),
                     child: const Text('Check in'),
                   ),
                 if (visitor.isCheckOutable)
@@ -841,8 +863,8 @@ class _HostelPageState extends State<HostelPage>
                     onPressed: _submitting
                         ? null
                         : () => _runAction(
-                              () => _repo.checkOutVisitor(visitor.id),
-                            ),
+                            () => _repo.checkOutVisitor(visitor.id),
+                          ),
                     child: const Text('Check out'),
                   ),
               ],
@@ -878,13 +900,15 @@ class _HostelPageState extends State<HostelPage>
               ),
               TextField(
                 controller: relationController,
-                decoration:
-                    const InputDecoration(labelText: 'Relation (optional)'),
+                decoration: const InputDecoration(
+                  labelText: 'Relation (optional)',
+                ),
               ),
               TextField(
                 controller: phoneController,
-                decoration:
-                    const InputDecoration(labelText: 'Phone (optional)'),
+                decoration: const InputDecoration(
+                  labelText: 'Phone (optional)',
+                ),
                 keyboardType: TextInputType.phone,
               ),
               ListTile(
@@ -962,7 +986,8 @@ class _HostelPageState extends State<HostelPage>
           if (todays.isEmpty)
             const SectionPlaceholder(
               title: 'No mess menu for today',
-              body: 'No published menu exists for today yet. '
+              body:
+                  'No published menu exists for today yet. '
                   'Menus appear here once the mess publishes them.',
               state: SectionState.empty,
             )
@@ -986,7 +1011,7 @@ class _HostelPageState extends State<HostelPage>
                 Expanded(
                   child: Text(
                     '${menu.meal[0].toUpperCase()}${menu.meal.substring(1)} — ${formatIsoDate(menu.menuDate)}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: cardTitleStyle(context),
                   ),
                 ),
                 if (record != null)
@@ -998,34 +1023,35 @@ class _HostelPageState extends State<HostelPage>
             ),
             const SizedBox(height: 8),
             for (final item in menu.items) Text('• $item'),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 8,
+              runSpacing: 8,
               children: [
                 FilledButton(
                   onPressed: (_submitting || _studentId == null)
                       ? null
                       : () => _runAction(
-                            () => _repo.markMealAttendance(
-                              studentId: _studentId!,
-                              menuId: menu.id,
-                              meal: menu.meal,
-                              attended: true,
-                            ),
+                          () => _repo.markMealAttendance(
+                            studentId: _studentId!,
+                            menuId: menu.id,
+                            meal: menu.meal,
+                            attended: true,
                           ),
+                        ),
                   child: const Text('Mark attended'),
                 ),
-                TextButton(
+                OutlinedButton(
                   onPressed: (_submitting || _studentId == null)
                       ? null
                       : () => _runAction(
-                            () => _repo.markMealAttendance(
-                              studentId: _studentId!,
-                              menuId: menu.id,
-                              meal: menu.meal,
-                              attended: false,
-                            ),
+                          () => _repo.markMealAttendance(
+                            studentId: _studentId!,
+                            menuId: menu.id,
+                            meal: menu.meal,
+                            attended: false,
                           ),
+                        ),
                   child: const Text('Mark missed'),
                 ),
               ],

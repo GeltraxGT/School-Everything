@@ -2,6 +2,8 @@ import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/components/list_row.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 
 /// Shared presentation helpers for the campus pages (hostel,
 /// library, transport, facilities). Every page renders the same
@@ -27,10 +29,25 @@ String isoDate(DateTime value) {
   return '${value.year}-$month-$day';
 }
 
+/// The title of a card.
+TextStyle cardTitleStyle(BuildContext context) => SchoolType.body.copyWith(
+  fontSize: 16,
+  fontWeight: FontWeight.w600,
+  color: schoolColorsOf(context).textTextPrimary,
+);
+
+/// A title over a group of cards.
+TextStyle sectionTitleStyle(BuildContext context) =>
+    cardTitleStyle(context).copyWith(fontSize: 18);
+
 /// A small status chip. Colour comes from the theme only: no
 /// invented severity palette.
 class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.label, this.tone = ChipTone.neutral});
+  const StatusChip({
+    super.key,
+    required this.label,
+    this.tone = ChipTone.neutral,
+  });
 
   final String label;
   final ChipTone tone;
@@ -55,15 +72,34 @@ enum ChipTone { neutral, good, warn, bad }
 /// the app never invents a meaning for a status it does not know.
 ChipTone toneForStatus(String status) {
   return switch (status) {
-    'approved' || 'active' || 'checked_in' || 'paid' || 'fulfilled' ||
-    'picked_up' || 'dropped' || 'returned' || 'resolved' || 'available' =>
-      ChipTone.good,
-    'submitted' || 'under_review' || 'requested' || 'registered' ||
-    'pending' || 'open' || 'triaged' || 'in_progress' || 'renewed' =>
-      ChipTone.warn,
-    'rejected' || 'overdue' || 'unpaid' || 'cancelled' || 'withdrawn' ||
-    'expired' || 'absent' || 'closed' || 'maintenance' =>
-      ChipTone.bad,
+    'approved' ||
+    'active' ||
+    'checked_in' ||
+    'paid' ||
+    'fulfilled' ||
+    'picked_up' ||
+    'dropped' ||
+    'returned' ||
+    'resolved' ||
+    'available' => ChipTone.good,
+    'submitted' ||
+    'under_review' ||
+    'requested' ||
+    'registered' ||
+    'pending' ||
+    'open' ||
+    'triaged' ||
+    'in_progress' ||
+    'renewed' => ChipTone.warn,
+    'rejected' ||
+    'overdue' ||
+    'unpaid' ||
+    'cancelled' ||
+    'withdrawn' ||
+    'expired' ||
+    'absent' ||
+    'closed' ||
+    'maintenance' => ChipTone.bad,
     _ => ChipTone.neutral,
   };
 }
@@ -78,20 +114,21 @@ class DetailRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            width: 140,
+          Expanded(
+            flex: 2,
             child: Text(
               label,
               style: TextStyle(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: schoolColorsOf(context).textTextSecondary,
               ),
             ),
           ),
-          Expanded(child: Text(value)),
+          const SizedBox(width: 8),
+          Expanded(flex: 3, child: Text(value, textAlign: TextAlign.end)),
         ],
       ),
     );

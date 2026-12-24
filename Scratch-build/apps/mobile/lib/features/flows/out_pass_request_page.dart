@@ -7,6 +7,7 @@ import '../../core/models/campus_models.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/illustrations.dart';
+import '../../core/ui/choice_tile.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/tint_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
@@ -143,8 +144,8 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
         state: _step > 0
             ? VerticalStepState.complete
             : _step == 0
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Leave & return',
@@ -154,19 +155,17 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
         state: _step > 1
             ? VerticalStepState.complete
             : _step == 1
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Reason',
-        subtitle: _step > 2 && _reasonValid
-            ? _reason.text.trim()
-            : null,
+        subtitle: _step > 2 && _reasonValid ? _reason.text.trim() : null,
         state: _step > 2
             ? VerticalStepState.complete
             : _step == 2
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Review',
@@ -174,8 +173,8 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
         state: _submitted != null
             ? VerticalStepState.complete
             : _step == 3
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
     ];
   }
@@ -199,8 +198,7 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
   Future<void> _pickReturn() async {
     final picked = await pickDateTime(
       context,
-      _returnAt ??
-          (_leaveAt ?? DateTime.now()).add(const Duration(hours: 4)),
+      _returnAt ?? (_leaveAt ?? DateTime.now()).add(const Duration(hours: 4)),
     );
     if (picked != null) setState(() => _returnAt = picked);
   }
@@ -264,13 +262,13 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
       stepBody: _loading
           ? ScreenStates.loading(rows: 3)
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : switch (_step) {
-                  0 => _childStep(),
-                  1 => _timesStep(),
-                  2 => _reasonStep(),
-                  _ => _reviewStep(),
-                },
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : switch (_step) {
+              0 => _childStep(),
+              1 => _timesStep(),
+              2 => _reasonStep(),
+              _ => _reviewStep(),
+            },
       canContinue: !_loading && _error == null && _canContinue,
       onBack: _back,
       onContinue: _continue,
@@ -279,9 +277,8 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
       // Loading / error / the no-children empty state are
       // ScreenStates widgets; their ListView needs a bounded
       // height, so they render un-scrolled (see the scaffold).
-      scrollStepBody: !(_loading ||
-          _error != null ||
-          (_step == 0 && _children.isEmpty)),
+      scrollStepBody:
+          !(_loading || _error != null || (_step == 0 && _children.isEmpty)),
     );
   }
 
@@ -316,7 +313,7 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final child in _children)
-                RadioListTile<String>(
+                ChoiceTile<String>(
                   title: Text(child.displayName),
                   subtitle: _allocationFor(child.id) == null
                       ? const Text('No hostel allocation')
@@ -343,17 +340,19 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
+        PickerTile(
           title: const Text('Leave at'),
           subtitle: Text(
-            _leaveAt == null ? 'Pick a date and time' : shortDateTime(_leaveAt!),
+            _leaveAt == null
+                ? 'Pick a date and time'
+                : shortDateTime(_leaveAt!),
           ),
           trailing: const Icon(CupertinoIcons.calendar),
           onTap: _pickLeave,
         ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
+        // With the tile's own 8, the two fields sit 16 apart.
+        SizedBox(height: SchoolSpacing.sm),
+        PickerTile(
           title: const Text('Expected return'),
           subtitle: Text(
             _returnAt == null
@@ -443,17 +442,13 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
           Text(
             'Out-pass requested for $_childName.',
             textAlign: TextAlign.center,
-            style: SchoolType.title.copyWith(
-              color: colors.textTextPrimary,
-            ),
+            style: SchoolType.title.copyWith(color: colors.textTextPrimary),
           ),
           SizedBox(height: SchoolSpacing.sm),
           Text(
             'The warden reviews the request. You can follow its status on the out-passes list.',
             textAlign: TextAlign.center,
-            style: SchoolType.body.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.body.copyWith(color: colors.textTextSecondary),
           ),
           const Spacer(),
           FilledButton(

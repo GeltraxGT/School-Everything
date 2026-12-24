@@ -79,7 +79,7 @@ Map<String, dynamic> bentoInvoiceJson() => {
   'paid_amount': 4000,
   'outstanding_amount': 6000,
   'currency': 'INR',
-  'due_date': '2026-12-20',
+  'due_date': '2099-01-10',
   'lines': [],
   'created_at': '2026-12-06T10:00:00Z',
 };
@@ -200,13 +200,17 @@ Map<String, http.Response Function(Uri)> bentoHandlers() {
 
 /// The full app router for a parent, with the theme controller
 /// wired in the way main.dart wires it.
-Future<GoRouter> routerWithBento(ThemeModeController controller) async {
-  final built = buildAuth(['parent']);
+Future<GoRouter> routerWithBento(
+  ThemeModeController controller, {
+  String role = 'parent',
+  Map<String, http.Response Function(Uri)> overrides = const {},
+}) async {
+  final built = buildAuth([role]);
   await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final api = ApiClient(
     baseUrl: Uri.parse('http://localhost:8080'),
-    httpClient: LenientFakeClient(bentoHandlers()),
+    httpClient: LenientFakeClient({...bentoHandlers(), ...overrides}),
     maxAttempts: 1,
   );
   api.csrfToken = 'csrf-1';
@@ -256,7 +260,8 @@ void main() {
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
       }
-      expect(find.text('Pay'), findsOneWidget);
+      // This script answers no invoices: nothing owed, so no demand.
+      expect(find.textContaining('fees department'), findsNothing);
     });
 
     testWidgets('fee strip and timetable week navigate, back returns Home', (
@@ -271,17 +276,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Homework'), findsOneWidget);
 
-      await tester.tap(find.bySemanticsLabel(RegExp('^Pay ')));
+      await tester.tap(find.bySemanticsLabel(RegExp('fees department')));
       await tester.pumpAndSettle();
       expect(find.byType(FeesPage), findsOneWidget);
-      router.pop();
+      expect(currentLocation(router).split('?').first, '/fees');
+      router.go('/home');
       await tester.pumpAndSettle();
       expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Homework'), findsOneWidget);
 
-      await tester.tap(
-        find.bySemanticsLabel(RegExp('^Timetable: ')),
-      );
+      await tester.tap(find.bySemanticsLabel(RegExp('^Timetable: ')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Week'));
       await tester.pumpAndSettle();

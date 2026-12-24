@@ -181,7 +181,7 @@ void main() {
     });
 
     test('transcript parses published rows only', () async {
-      final api = apiWith([
+      final fake = FakeHttpClient([
         jsonResponse({
           'student_id': 'stu-1',
           'academic_year_id': 'year-1',
@@ -201,8 +201,15 @@ void main() {
         }, 200),
       ]);
       final transcript = await AcademicRepository(
-        apiClient: api,
-      ).fetchTranscript('stu-1');
+        apiClient: ApiClient(
+          baseUrl: Uri.parse('http://localhost:8080'),
+          httpClient: fake,
+        ),
+      ).fetchTranscript(studentId: 'stu-1', academicYearId: 'year-1');
+      expect(
+        fake.requests.single.url.queryParameters['academic_year_id'],
+        'year-1',
+      );
       expect(transcript.assessments, hasLength(1));
       expect(transcript.assessments.first.title, 'Half Yearly');
       expect(transcript.overallPercentage, 85.0);

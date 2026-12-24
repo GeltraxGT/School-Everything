@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../components/states.dart' show Skeleton;
-import 'glass.dart';
 import 'motion.dart';
+import 'sky.dart';
 
 /// Media square of an [ObjectCard] (phoneUI §2.4): 88pt.
 const double kObjectCardMediaSize =
@@ -82,8 +82,6 @@ class ObjectCard extends StatelessWidget {
                             ? colors.textTextPrimary
                             : colors.textTextMuted,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
                     if (linkSubtitle != null) ...[
                       SizedBox(height: SchoolSpacing.xs),
@@ -92,7 +90,7 @@ class ObjectCard extends StatelessWidget {
                         style: SchoolType.body.copyWith(
                           fontWeight: FontWeight.w500,
                           color: enabled
-                              ? colors.textLink
+                              ? colors.textTextSecondary
                               : colors.textTextMuted,
                         ),
                         maxLines: 2,
@@ -120,9 +118,10 @@ class ObjectCard extends StatelessWidget {
       ),
     );
     final card = DecoratedBox(
+      position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(SchoolRadius.card),
-        boxShadow: cardShadow(context),
+        border: skyEdge(context),
       ),
       child: Material(
         color: colors.surfaceSurface,

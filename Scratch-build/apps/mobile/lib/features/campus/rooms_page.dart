@@ -49,9 +49,7 @@ class _RoomsPageState extends State<RoomsPage> {
     try {
       final buildings = await _repo.fetchBuildings();
       final allocations = await _repo.fetchAllocations();
-      final roomIds = <String>{
-        for (final a in allocations) a.roomId,
-      };
+      final roomIds = <String>{for (final a in allocations) a.roomId};
       final rooms = <({HostelRoom room, List<HostelBed> beds})>[];
       var occupied = 0;
       var total = 0;
@@ -92,65 +90,61 @@ class _RoomsPageState extends State<RoomsPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
-                    children: [
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Occupancy', style: cardTitleStyle(context)),
+                          const SizedBox(height: 8),
+                          DetailRow(
+                            label: 'Occupied beds',
+                            value: '$_occupiedBeds of $_totalBeds',
+                          ),
+                          DetailRow(
+                            label: 'Buildings',
+                            value: _buildings.isEmpty
+                                ? 'None listed'
+                                : _buildings.map((b) => b.name).join(', '),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Only rooms with a student allocated to them are listed here.',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  if (_rooms.isEmpty)
+                    ScreenStates.empty(
+                      title: 'No rooms yet',
+                      body:
+                          'No allocations exist for this session, so no rooms can be listed.',
+                    )
+                  else
+                    for (final entry in _rooms)
                       Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Occupancy',
-                                style: Theme.of(
-                                  context,
-                                ).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              DetailRow(
-                                label: 'Occupied beds',
-                                value: '$_occupiedBeds of $_totalBeds',
-                              ),
-                              DetailRow(
-                                label: 'Buildings',
-                                value: _buildings.isEmpty
-                                    ? 'None listed'
-                                    : _buildings.map((b) => b.name).join(', '),
-                              ),
-                              const SizedBox(height: 8),
-                              const Text(
-                                'Rooms are listed from the session\'s allocations: there is no rooms list endpoint, so a room with no allocation here is not shown.',
-                              ),
-                            ],
+                        child: ListTile(
+                          title: Text(
+                            'Room ${entry.room.roomNumber} · ${humanizeStatus(entry.room.roomType)}',
+                            style: cardTitleStyle(context),
+                          ),
+                          subtitle: Text(
+                            'Capacity ${entry.room.capacity} · ${entry.beds.where((b) => b.isOccupied).length} of ${entry.beds.length} beds occupied · ${humanizeStatus(entry.room.status)}',
                           ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      if (_rooms.isEmpty)
-                        ScreenStates.empty(
-                          title: 'No rooms yet',
-                          body:
-                              'No allocations exist for this session, so no rooms can be listed.',
-                        )
-                      else
-                        for (final entry in _rooms)
-                          Card(
-                            child: ListTile(
-                              title: Text(
-                                'Room ${entry.room.roomNumber} · ${entry.room.roomType}',
-                              ),
-                              subtitle: Text(
-                                'Capacity ${entry.room.capacity} · ${entry.beds.where((b) => b.isOccupied).length} of ${entry.beds.length} beds occupied · ${entry.room.status}',
-                              ),
-                            ),
-                          ),
-                    ],
-                  ),
-                ),
+                ],
+              ),
+            ),
     );
   }
 }

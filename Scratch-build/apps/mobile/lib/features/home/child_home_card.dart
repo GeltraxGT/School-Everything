@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../core/components/list_row.dart' show formatIndianRupees;
+import '../finance/fee_notice.dart';
+import '../../core/models/finance_models.dart';
 import '../../core/ui/illustrations.dart';
 import '../../core/ui/initials_avatar.dart';
-import '../../core/ui/motion.dart';
 import '../../core/ui/object_card.dart';
 import '../../theme/app_theme.dart';
-import '../../theme/theme_mode.dart';
+import '../finance/finance_repository.dart' show RupeeMoney;
 import 'child_health.dart';
 import 'health_bars.dart';
 import 'home_models.dart';
@@ -48,7 +48,6 @@ class ChildHomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = schoolColorsOf(context);
     final child = health.child;
     final childQuery = 'child=${Uri.encodeComponent(child.id)}';
     final termQuery = health.termName == null
@@ -66,9 +65,7 @@ class ChildHomeCard extends StatelessWidget {
         ? '/fees?$childQuery'
         : '/fees/invoices/${feeInvoice.id}';
     final feePercent = health.feePercent;
-    final outstanding = feeInvoice == null
-        ? null
-        : formatIndianRupees(feeInvoice.outstanding.minorUnits);
+    final outstanding = feeInvoice?.outstanding.rupees;
     final attendanceDestination = '/learning/attendance?$childQuery$termQuery';
     // Only metrics with data are passed on; HealthBars drops nulls.
     final bars = [
@@ -114,7 +111,7 @@ class ChildHomeCard extends StatelessWidget {
     final String? actionLabel;
     final String? actionDestination;
     if (feeOverdue && outstanding != null) {
-      actionLabel = 'Pay $outstanding';
+      actionLabel = 'See invoice';
       actionDestination = feeDestination;
     } else if (health.attendancePercent != null &&
         health.attendancePercent! < 75) {
@@ -137,41 +134,23 @@ class ChildHomeCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           HealthBars(bars: bars, onNavigate: onNavigate),
+          if (feeOverdue && outstanding != null) ...[
+            SizedBox(height: SchoolSpacing.md),
+            FeeNotice(
+              balance: OutstandingBalance.fromInvoices(
+                studentId: child.id,
+                invoices: [feeInvoice],
+              ),
+            ),
+          ],
           if (actionLabel != null && actionDestination != null) ...[
             SizedBox(height: SchoolSpacing.md),
             Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Pressable(
+              child: FilledButton(
                 key: ValueKey(_key('card-action')),
-                onTap: () => onNavigate(actionDestination!),
-                semanticsLabel: actionLabel,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    minHeight: schoolMinTarget(context),
-                  ),
-                  child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: colors.brandPrimaryContainer,
-                      shape: const StadiumBorder(),
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: SchoolSpacing.lg,
-                        vertical: SchoolSpacing.sm,
-                      ),
-                      child: Center(
-                        widthFactor: 1,
-                        child: Text(
-                          actionLabel,
-                          style: SchoolType.body.copyWith(
-                            color: colors.textLink,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                onPressed: () => onNavigate(actionDestination!),
+                child: Text(actionLabel),
               ),
             ),
           ],

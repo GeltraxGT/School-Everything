@@ -1,8 +1,32 @@
 import 'package:uuid/uuid.dart';
 
 import '../../core/models/campus_models.dart';
+import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import 'class_timetable.dart';
+
+/// `41` for a whole number of marks, `40.5` otherwise.
+String formatMarks(double value) {
+  final text = value.toStringAsFixed(1);
+  return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+}
+
+/// A report card mark as `41 / 50`. The maximum comes from the
+/// transcript; without it the mark stands alone. Absent is never
+/// shown as zero.
+String reportMarkText(ReportMark mark, Transcript? transcript) {
+  if (mark.absent) return 'Absent';
+  final marks = mark.marks;
+  if (marks == null) return '—';
+  final max = transcript?.assessments
+      .where((e) => e.assessmentId == mark.assessmentId)
+      .firstOrNull
+      ?.maxMarks;
+  return max == null || max <= 0
+      ? formatMarks(marks)
+      : '${formatMarks(marks)} / ${formatMarks(max)}';
+}
 
 /// Academic flows, backed by the Phase 2 endpoints (openapi
 /// v0.3.0-phase3). The app never invents a student, term, or
@@ -22,10 +46,7 @@ class AcademicRepository {
 
   final ApiClient _api;
 
-  List<T> _list<T>(
-    Object? body,
-    T Function(Map<String, dynamic> json) parse,
-  ) {
+  List<T> _list<T>(Object? body, T Function(Map<String, dynamic> json) parse) {
     if (body is! Map<String, dynamic>) return const [];
     final data = body['data'];
     if (data is! List) return const [];
@@ -38,12 +59,52 @@ class AcademicRepository {
   /// Students visible to the caller: linked children for a parent,
   /// the caller's own record for a student, the tenant's students
   /// for staff with the permission.
-  Future<List<StudentRecord>> fetchMyStudents() async {
-    final response = await _api.get('/api/v1/students', query: {
-      'page': '1',
-      'page_size': '50',
-    });
+  Future<List<StudentRecord>> fetchMyStudents({String? structureId}) async {
+    final response = await _api.get(
+      '/api/v1/students',
+      query: {
+        'structure_id': ?structureId,
+        'page': '1',
+        'page_size': structureId == null ? '50' : '100',
+      },
+    );
     return _list(response.body, StudentRecord.fromJson);
+  }
+
+  /// Display names by student id, for rows that only carry the id.
+  /// Best effort: an id with no readable name is left out, and the
+  /// caller shows plain words instead of the id.
+  Future<Map<String, String>> fetchStudentNames(Iterable<String> ids) async =>
+      (await fetchStudentsById(
+        ids,
+      )).map((id, student) => MapEntry(id, student.displayName));
+
+  /// The same, with the whole record. [structureId] asks for one class,
+  /// so a big school does not mean one request per student.
+  Future<Map<String, StudentRecord>> fetchStudentsById(
+    Iterable<String> ids, {
+    String? structureId,
+  }) async {
+    final found = <String, StudentRecord>{};
+    try {
+      for (final s in await fetchMyStudents(structureId: structureId)) {
+        found[s.id] = s;
+      }
+    } catch (_) {
+      return found; // Refused or offline: asking one by one will not help.
+    }
+    // The list is one page long; ask for anyone beyond it.
+    await Future.wait([
+      for (final id in ids.toSet().difference(found.keys.toSet()))
+        () async {
+          try {
+            found[id] = await fetchStudent(id);
+          } catch (_) {
+            // Left out.
+          }
+        }(),
+    ]);
+    return found;
   }
 
   /// One student by id (`GET /api/v1/students/{studentId}`).
@@ -92,6 +153,63 @@ class AcademicRepository {
     return _list(response.body, TimetableSlot.fromJson);
   }
 
+  /// The week of one child's class, for the child, a linked parent or
+  /// staff. The server answers 404 for anyone else's child.
+  Future<ClassTimetable> fetchStudentTimetable(String studentId) async {
+    final response = await _api.get('/api/v1/timetable/students/$studentId');
+    final body = response.body;
+    if (body is! Map<String, dynamic>) {
+      throw const FormatException('Unexpected timetable response');
+    }
+    return ClassTimetable.fromJson(body);
+  }
+
+  /// A teacher's own week, with subject and class names. Names the
+  /// caller may not read fall back to plain words.
+  Future<ClassTimetable> fetchStaffTimetable(String staffUserId) async {
+    final slots = await fetchTimetable(staffUserId: staffUserId);
+    Future<Map<String, String>> names(String path) async {
+      try {
+        final r = await _api.get(
+          path,
+          query: {'page': '1', 'page_size': '100'},
+        );
+        final body = r.body;
+        final data = body is Map<String, dynamic> ? body['data'] : null;
+        return {
+          if (data is List)
+            for (final m in data.whereType<Map<String, dynamic>>())
+              if (m['id'] is String && m['name'] is String)
+                m['id'] as String: m['name'] as String,
+        };
+      } on ApiError {
+        return const {};
+      } on TransportException {
+        return const {};
+      }
+    }
+
+    if (slots.isEmpty) return const ClassTimetable();
+    final [subjects, classes] = await Future.wait([
+      names('/api/v1/academics/subjects'),
+      names('/api/v1/academics/structures'),
+    ]);
+    return ClassTimetable(
+      periods: [
+        for (final s in slots)
+          if (s.status != 'cancelled')
+            ClassPeriod(
+              day: s.dayOfWeek,
+              start: s.startsAt,
+              end: s.endsAt,
+              subject: subjects[s.subjectId] ?? 'Class',
+              detail: classes[s.structureId] ?? '',
+              room: s.room ?? '',
+            ),
+      ],
+    );
+  }
+
   /// Marks entered for one assessment. The contract shape is
   /// the same as [ReportMark]: absent marks are null, never zero.
   Future<List<ReportMark>> fetchMarks(String assessmentId) async {
@@ -137,9 +255,14 @@ class AcademicRepository {
     return _list(response.body, ReportCard.fromJson);
   }
 
-  Future<Transcript> fetchTranscript(String studentId) async {
+  /// The server refuses the call without the year.
+  Future<Transcript> fetchTranscript({
+    required String studentId,
+    required String academicYearId,
+  }) async {
     final response = await _api.get(
       '/api/v1/assessment/transcripts/$studentId',
+      query: {'academic_year_id': academicYearId},
     );
     final body = response.body;
     if (body is! Map<String, dynamic>) {
@@ -236,11 +359,7 @@ class AcademicRepository {
   Future<List<AssessmentItem>> fetchAssessments({String? status}) async {
     final response = await _api.get(
       '/api/v1/assessment/assessments',
-      query: {
-        'status': ?status,
-        'page': '1',
-        'page_size': '50',
-      },
+      query: {'status': ?status, 'page': '1', 'page_size': '50'},
     );
     return _list(response.body, AssessmentItem.fromJson);
   }
@@ -256,16 +375,10 @@ class AcademicRepository {
     return AssessmentItem.fromJson(body);
   }
 
-  Future<List<AttendanceCorrection>> fetchCorrections({
-    String? status,
-  }) async {
+  Future<List<AttendanceCorrection>> fetchCorrections({String? status}) async {
     final response = await _api.get(
       '/api/v1/attendance/corrections',
-      query: {
-        'status': ?status,
-        'page': '1',
-        'page_size': '50',
-      },
+      query: {'status': ?status, 'page': '1', 'page_size': '50'},
     );
     return _list(response.body, AttendanceCorrection.fromJson);
   }
@@ -323,10 +436,7 @@ class AcademicRepository {
   }) async {
     final response = await _api.post(
       '/api/v1/admissions/applications/$applicationId/decide',
-      jsonBody: {
-        'decision': decision,
-        'notes': ?notes,
-      },
+      jsonBody: {'decision': decision, 'notes': ?notes},
     );
     final body = response.body;
     if (body is! Map<String, dynamic>) {
@@ -376,3 +486,8 @@ class AcademicRepository {
     return AdmissionApplication.fromJson(body);
   }
 }
+
+/// Row label when a name cannot be read. The short code keeps two such
+/// rows apart, so a mark never goes to the wrong student.
+String unnamedStudent(String id) =>
+    'Student ${id.length > 4 ? id.substring(id.length - 4) : id}';

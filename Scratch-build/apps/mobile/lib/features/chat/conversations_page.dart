@@ -7,10 +7,8 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/realtime/chat_socket.dart';
-import '../../core/ui/illustrations.dart';
 import '../../core/ui/ui.dart';
 import '../../core/storage/outbox.dart';
-import '../../core/ui/glass.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../home/section_placeholder.dart';
@@ -207,7 +205,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
   }
 
   Future<void> _openThread(ConversationSummary conversation) async {
-    await Navigator.of(context).push(
+    await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         builder: (context) => MessageThreadPage(
           apiClient: widget.apiClient,
@@ -278,7 +276,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
       children: [
         PageLargeTitle(widget.announcementsOnly ? 'Notices' : 'Messages'),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
           child: TextField(
             decoration: const InputDecoration(
               hintText: 'Search messages',
@@ -309,7 +307,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
             ),
           ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Row(
             children: [
               Expanded(
@@ -353,10 +351,6 @@ class _ConversationsPageState extends State<ConversationsPage> {
                   body: widget.announcementsOnly
                       ? 'Announcements from your institution will show up here.'
                       : 'Your conversations with teachers, parents, and staff will show up here.',
-                  illustration: SchoolIllustrations.image(
-                    SchoolIllustrations.emptyMessages,
-                    semanticsLabel: 'Empty messages illustration',
-                  ),
                 )
               : RefreshIndicator(
                   onRefresh: _load,
@@ -365,7 +359,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
                       SchoolSpacing.lg,
                       SchoolSpacing.sm,
                       SchoolSpacing.lg,
-                      SchoolSpacing.xxxl * 2.5,
+                      120,
                     ),
                     itemCount: items.length,
                     separatorBuilder: (_, _) =>
@@ -399,9 +393,14 @@ class _ConversationsPageState extends State<ConversationsPage> {
       );
     }
     return ListView.separated(
-      padding: const EdgeInsets.all(SchoolSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(
+        SchoolSpacing.lg,
+        SchoolSpacing.sm,
+        SchoolSpacing.lg,
+        120,
+      ),
       itemCount: results.length,
-      separatorBuilder: (_, _) => const SizedBox(height: SchoolSpacing.md),
+      separatorBuilder: (_, _) => const SizedBox(height: SchoolSpacing.sm),
       itemBuilder: (context, index) {
         final message = results[index];
         final conversation = (_result?.items ?? const [])
@@ -510,7 +509,7 @@ class _ConversationRow extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surfaceSurface,
           borderRadius: BorderRadius.circular(SchoolRadius.card),
-          boxShadow: cardShadow(context),
+          border: skyEdge(context),
         ),
         child: Row(
           children: [
@@ -558,19 +557,24 @@ class _ConversationRow extends StatelessWidget {
                 SizedBox(height: SchoolSpacing.xs),
                 if (unread > 0)
                   Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: SchoolSpacing.sm,
-                      vertical: SchoolSpacing.xs,
+                    constraints: const BoxConstraints(
+                      minWidth: SchoolSpacing.lg + SchoolSpacing.xs,
+                      minHeight: SchoolSpacing.lg + SchoolSpacing.xs,
                     ),
+                    padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.sm),
                     decoration: BoxDecoration(
                       color: colors.brandPrimary,
                       borderRadius: BorderRadius.circular(SchoolRadius.pill),
                     ),
-                    child: Text(
-                      '$unread',
-                      style: SchoolType.caption.copyWith(
-                        color: colors.brandOnPrimary,
-                        fontWeight: FontWeight.w600,
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        '$unread',
+                        style: SchoolType.caption.copyWith(
+                          color: colors.brandOnPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   )

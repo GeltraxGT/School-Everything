@@ -7,6 +7,7 @@ import '../../core/models/models.dart';
 import '../../core/navigation/navigation_scope.dart';
 import '../../core/network/api_client.dart';
 import '../academics/academic_repository.dart';
+import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
 
 /// Standalone child picker for `/child`. Children come from
@@ -69,44 +70,44 @@ class _ChildPickerPageState extends State<ChildPickerPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : _students.isEmpty
-                  ? ScreenStates.empty(
-                      title: 'No children linked',
-                      body:
-                          'No student record is visible to this account yet. Ask your institution to link a student to this account.',
-                      actionLabel: 'Get set up',
-                      onAction: () => context.push('/onboarding'),
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(16),
-                      itemCount: _students.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final student = _students[index];
-                        final selected =
-                            widget.scope.selectedChildId == student.id;
-                        return Card(
-                          child: ListTile(
-                            title: Text(student.displayName),
-                            subtitle: Text(
-                              [
-                                if (student.admissionNumber != null)
-                                  'Admission ${student.admissionNumber}',
-                                student.enrollmentStatus,
-                              ].join(' · '),
-                            ),
-                            trailing: selected
-                                ? const Icon(CupertinoIcons.checkmark_circle)
-                                : const Icon(CupertinoIcons.chevron_right),
-                            onTap: () {
-                              widget.scope.selectChild(student.id);
-                              context.go('/home?child=${student.id}');
-                            },
-                          ),
-                        );
-                      },
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : _students.isEmpty
+          ? ScreenStates.empty(
+              title: 'No children linked',
+              body:
+                  'No student record is visible to this account yet. Ask your institution to link a student to this account.',
+              actionLabel: 'Get set up',
+              onAction: () => context.push('/onboarding'),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: _students.length,
+              // The card margin gives the 8 gap.
+              separatorBuilder: (_, _) => const SizedBox.shrink(),
+              itemBuilder: (context, index) {
+                final student = _students[index];
+                final selected = widget.scope.selectedChildId == student.id;
+                return Card(
+                  child: ListTile(
+                    title: Text(student.displayName),
+                    subtitle: Text(
+                      [
+                        if (student.admissionNumber != null)
+                          'Admission ${student.admissionNumber}',
+                        humanizeStatus(student.enrollmentStatus),
+                      ].join(' · '),
                     ),
+                    trailing: selected
+                        ? const Icon(CupertinoIcons.checkmark_circle)
+                        : const Icon(CupertinoIcons.chevron_right),
+                    onTap: () {
+                      widget.scope.selectChild(student.id);
+                      context.go('/home?child=${student.id}');
+                    },
+                  ),
+                );
+              },
+            ),
     );
   }
 }

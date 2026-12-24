@@ -98,7 +98,7 @@ void main() {
       expect(tabsForRole(AppRole.family).map((t) => t.label), [
         'Home',
         'Learning',
-        'Pay',
+        'Fees',
         'Messages',
       ]);
       expect(tabsForRole(AppRole.teacher).map((t) => t.label), [
@@ -153,12 +153,13 @@ void main() {
       });
     }
 
-    testWidgets('fee strip opens Pay, back returns Home', (tester) async {
+    testWidgets('fee strip switches to the Fees tab', (tester) async {
       final router = await routerOnHome(tester);
-      await tester.tap(find.bySemanticsLabel(RegExp('^Pay ')));
+      await tester.tap(find.bySemanticsLabel(RegExp('fees department')));
       await tester.pumpAndSettle();
       expect(find.byType(FeesPage), findsOneWidget);
-      router.pop();
+      expect(currentLocation(router).split('?').first, '/fees');
+      router.go('/home');
       await tester.pumpAndSettle();
       expect(currentLocation(router).split('?').first, '/home');
       expect(find.text('Homework'), findsOneWidget);
@@ -212,7 +213,7 @@ void main() {
       final router = await gateRouter(ThemeModeController());
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Pay'));
+      await tester.tap(find.bySemanticsLabel('Fees'));
       await tester.pumpAndSettle();
       expect(find.byType(FeesPage), findsOneWidget);
       await tester.tap(find.text('Invoice INV-2026-0114'));
@@ -237,7 +238,7 @@ void main() {
       await tester.pumpAndSettle();
       final mock = find.textContaining(RegExp('mock', caseSensitive: false));
       expect(mock, findsNothing, reason: 'Home shows no mock text');
-      await tester.tap(find.bySemanticsLabel(RegExp('^Pay ')));
+      await tester.tap(find.bySemanticsLabel(RegExp('fees department')));
       await tester.pumpAndSettle();
       expect(mock, findsNothing, reason: 'Pay shows no mock text');
     });

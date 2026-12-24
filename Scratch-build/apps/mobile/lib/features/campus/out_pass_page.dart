@@ -14,11 +14,7 @@ import 'campus_widgets.dart';
 /// reject, confirm return) use the existing repository calls and
 /// the server decides whether the caller may take them.
 class OutPassPage extends StatefulWidget {
-  const OutPassPage({
-    super.key,
-    required this.apiClient,
-    this.initialStatus,
-  });
+  const OutPassPage({super.key, required this.apiClient, this.initialStatus});
 
   final ApiClient apiClient;
   final String? initialStatus;
@@ -105,89 +101,104 @@ class _OutPassPageState extends State<OutPassPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: const EdgeInsets.all(16),
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                // The chip's tap area adds 8 above the pill.
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                children: [
+                  Wrap(
+                    spacing: 8,
                     children: [
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final status in <String?>[null, 'requested', 'approved', 'rejected', 'returned'])
-                            ChoiceChip(
-                              label: Text(status ?? 'All'),
-                              selected: _filter == status,
-                              onSelected: (_) =>
-                                  setState(() => _filter = status),
-                            ),
-                        ],
-                      ),
-                      if (_actionError != null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          _actionError!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
+                      for (final status in <String?>[
+                        null,
+                        'requested',
+                        'approved',
+                        'rejected',
+                        'returned',
+                      ])
+                        ChoiceChip(
+                          label: Text(humanizeStatus(status ?? 'All')),
+                          selected: _filter == status,
+                          onSelected: (_) => setState(() => _filter = status),
                         ),
-                      ],
-                      const SizedBox(height: 12),
-                      if (shown.isEmpty)
-                        ScreenStates.empty(
-                          title: 'No out-passes',
-                          body: _filter == null
-                              ? 'No out-passes exist for this session yet.'
-                              : 'No out-passes with status "$_filter".',
-                        )
-                      else
-                        for (final pass in shown)
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  ListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    title: Text(pass.reason),
-                                    subtitle: Text(
-                                      'Leave ${shortDateTime(pass.leaveAt)} · return by ${shortDateTime(pass.expectedReturnAt)}',
-                                    ),
-                                    trailing: StatusChip(
-                                      label: pass.status,
-                                      tone: toneForStatus(pass.status),
-                                    ),
-                                  ),
-                                  if (pass.isDecidable)
-                                    Row(
-                                      children: [
-                                        TextButton(
-                                          onPressed: () =>
-                                              _decide(pass, true),
-                                          child: const Text('Approve'),
-                                        ),
-                                        TextButton(
-                                          onPressed: () =>
-                                              _decide(pass, false),
-                                          child: const Text('Reject'),
-                                        ),
-                                      ],
-                                    ),
-                                  if (pass.isReturnable)
-                                    TextButton(
-                                      onPressed: () =>
-                                          _confirmReturn(pass),
-                                      child: const Text('Confirm return'),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ),
                     ],
                   ),
-                ),
+                  if (_actionError != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      _actionError!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  if (shown.isEmpty)
+                    ScreenStates.empty(
+                      title: 'No out-passes',
+                      body: _filter == null
+                          ? 'No out-passes exist for this session yet.'
+                          : 'No out-passes with status "${humanizeStatus(_filter!)}".',
+                    )
+                  else
+                    for (final pass in shown)
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      pass.reason,
+                                      style: cardTitleStyle(context),
+                                    ),
+                                  ),
+                                  StatusChip(
+                                    label: pass.status,
+                                    tone: toneForStatus(pass.status),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Leave ${shortDateTime(pass.leaveAt)} · return by ${shortDateTime(pass.expectedReturnAt)}',
+                              ),
+                              if (pass.isDecidable || pass.isReturnable) ...[
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    if (pass.isDecidable) ...[
+                                      OutlinedButton(
+                                        onPressed: () => _decide(pass, false),
+                                        child: const Text('Reject'),
+                                      ),
+                                      FilledButton(
+                                        onPressed: () => _decide(pass, true),
+                                        child: const Text('Approve'),
+                                      ),
+                                    ],
+                                    if (pass.isReturnable)
+                                      FilledButton(
+                                        onPressed: () => _confirmReturn(pass),
+                                        child: const Text('Confirm return'),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
     );
   }
 }

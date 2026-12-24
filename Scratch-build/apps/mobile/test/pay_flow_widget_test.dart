@@ -1,21 +1,17 @@
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
-import 'package:http/http.dart' as http;
 import 'package:school_platform/core/models/finance_models.dart';
 import 'package:school_platform/core/network/api_client.dart';
 import 'package:school_platform/features/academics/fees_page.dart';
+import 'package:school_platform/features/finance/fee_notice.dart';
 import 'package:school_platform/features/finance/invoice_detail_page.dart';
-import 'package:school_platform/features/finance/pay_page.dart';
 import 'package:school_platform/features/home/upload_document_page.dart';
 import 'package:school_platform/theme/app_theme.dart';
 import 'package:school_platform/theme/theme_mode.dart';
 
 import 'app_router_test.dart' show LenientFakeClient;
 import 'finance_pages_widget_test.dart' show studentJson;
-import 'finance_repository_test.dart'
-    show apiWithFake, feePlanJson, invoiceJson, pageOf;
+import 'finance_repository_test.dart' show apiWithFake, invoiceJson, pageOf;
 import 'test_client.dart';
 
 Invoice _invoice({
@@ -47,50 +43,6 @@ Widget _wrap(Widget child) {
     theme: schoolThemeDataFor(SchoolThemeMode.lavender),
     home: Scaffold(body: child),
   );
-}
-
-/// The invoice preview sheet and the pay screen it opens, as a
-/// minimal router: the detail route carries the sheet, the pay
-/// route carries the prefilled amount and method from the sheet.
-GoRouter _payFlowRouter(ApiClient api) {
-  return GoRouter(
-    initialLocation: '/fees/invoices/inv-1',
-    routes: [
-      GoRoute(
-        path: '/fees/invoices/:invoiceId',
-        builder: (context, state) => InvoiceDetailPage(
-          apiClient: api,
-          invoice: _invoice(),
-          receiptEmail: 'riya@example.school',
-        ),
-        routes: [
-          GoRoute(
-            path: 'pay',
-            builder: (context, state) {
-              final method = state.uri.queryParameters['method'];
-              final amountMinor = int.tryParse(
-                state.uri.queryParameters['amount_minor'] ?? '',
-              );
-              return PayPage(
-                apiClient: api,
-                invoiceId: state.pathParameters['invoiceId']!,
-                initialMethod: method,
-                initialAmount: amountMinor == null
-                    ? null
-                    : Money(amountMinor, 'INR'),
-              );
-            },
-          ),
-        ],
-      ),
-    ],
-  );
-}
-
-Map<String, dynamic> _invoiceWithPlanJson() {
-  final json = invoiceJson();
-  json['fee_plan_id'] = 'plan-1';
-  return json;
 }
 
 void main() {
@@ -185,7 +137,7 @@ void main() {
         jsonResponse(pageOf([studentJson()]), 200),
         jsonResponse(
           pageOf([
-            invoiceJson(),
+            {...invoiceJson(), 'due_date': '2099-01-10'},
             {
               ...invoiceJson(
                 id: 'inv-2',
@@ -215,104 +167,93 @@ void main() {
         isFalse,
         reason: 'no ledger balance call is made',
       );
-      expect(find.text('Fees due'), findsOneWidget);
-      expect(find.text('₹8,000'), findsOneWidget);
-      expect(find.text('Overdue'), findsWidgets);
-      expect(
-        find.text('2 open invoices · oldest due 15 Jun 2026'),
-        findsOneWidget,
-      );
+      expect(find.text('Fees not paid'), findsOneWidget);
+      expect(find.text('₹2,000'), findsOneWidget);
+      expect(find.text('₹8,000 owed in all · 2 open invoices'), findsOneWidget);
       expect(find.text('Balance is not available'), findsNothing);
       expect(find.text('Invoice INV-001'), findsOneWidget);
       expect(find.text('Invoice INV-002'), findsOneWidget);
     });
   });
 
-  group('Pay flow: feed card to preview sheet to Pay (§3.2)', () {
-    testWidgets('the sheet rows lead to a prefilled pay screen', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final handlers = <String, http.Response Function(Uri)>{
-        '/api/v1/finance/invoices/inv-1': (_) =>
-            jsonResponse(invoiceJson(), 200),
-        '/api/v1/students': (_) => jsonResponse(pageOf([studentJson()]), 200),
-        '/api/v1/finance/fee-plans': (_) => jsonResponse(pageOf([]), 200),
-      };
-      final api = ApiClient(
-        baseUrl: Uri.parse('http://localhost:8080'),
-        httpClient: LenientFakeClient(handlers),
-        maxAttempts: 1,
+  group('feeDemand', () {
+    ({bool late, String title, String amount, String when, String body})?
+    demand(List<Invoice> invoices) {
+      final now = DateTime.utc(2026, 12, 24, 12);
+      return feeDemand(
+        OutstandingBalance.fromInvoices(
+          studentId: 's',
+          invoices: invoices,
+          now: now,
+        ),
+        now: now,
       );
-      api.csrfToken = 'csrf-1';
-      final router = _payFlowRouter(api);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
+    }
 
-      expect(find.text('Invoice INV-001'), findsWidgets);
-      expect(find.text('Student'), findsOneWidget);
-      expect(find.text('Riya Singh'), findsOneWidget);
-      expect(find.text('Instalment'), findsOneWidget);
-      expect(find.text('Pay with'), findsOneWidget);
-      expect(find.text('UPI'), findsOneWidget);
-      expect(find.text('Pay ₹6,000'), findsOneWidget);
+    Invoice owes(int rupees, String due, {String status = 'issued'}) =>
+        Invoice.fromJson({
+          ...invoiceJson(status: status, outstanding: rupees),
+          'due_date': due,
+        });
 
-      await tester.tap(find.text('Pay with'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Cash'));
-      await tester.pumpAndSettle();
-      expect(find.text('Cash'), findsOneWidget);
-
-      await tester.tap(find.text('Pay ₹6,000'));
-      await tester.pumpAndSettle();
-      expect(find.byType(PayPage), findsOneWidget);
-      final amountField = tester.widget<TextField>(
-        find.byType(TextField).first,
+    test('demands only the late money, and says how late', () {
+      final d = demand([owes(3200, '2026-11-10'), owes(12500, '2027-01-24')])!;
+      expect(d.late, isTrue);
+      expect(d.title, 'Fees not paid');
+      expect(d.amount, '₹3,200');
+      expect(
+        d.body,
+        '44 days late, due 10 Nov 2026. '
+        'Pay today at the school fees department.',
       );
-      expect(amountField.controller?.text, '6000.00');
-      expect(find.text('cash'), findsOneWidget);
     });
 
-    testWidgets('the instalment stepper splits the prefilled amount', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final handlers = <String, http.Response Function(Uri)>{
-        '/api/v1/finance/invoices/inv-1': (_) =>
-            jsonResponse(_invoiceWithPlanJson(), 200),
-        '/api/v1/students': (_) => jsonResponse(pageOf([studentJson()]), 200),
-        '/api/v1/finance/fee-plans': (_) =>
-            jsonResponse(pageOf([feePlanJson()]), 200),
-      };
+    test('one day late is singular; the due day itself is not late', () {
+      expect(demand([owes(1, '2026-12-23')])!.body, contains('1 day late'));
+      expect(demand([owes(1, '2026-12-24')])!.late, isFalse);
+    });
+
+    test('money not due yet gets its date, and paid asks nothing', () {
+      final d = demand([owes(12500, '2027-01-24')])!;
+      expect(d.title, 'Fees due');
+      expect(d.body, 'Pay at the school fees department by 24 Jan 2027.');
+      expect(demand([owes(0, '2026-11-10', status: 'paid')]), isNull);
+      expect(demand(const []), isNull);
+    });
+  });
+
+  group('Invoice sheet', () {
+    Future<void> open(WidgetTester tester, Map<String, dynamic> invoice) async {
       final api = ApiClient(
         baseUrl: Uri.parse('http://localhost:8080'),
-        httpClient: LenientFakeClient(handlers),
+        httpClient: LenientFakeClient({
+          '/api/v1/finance/invoices/inv-1': (_) => jsonResponse(invoice, 200),
+          '/api/v1/students': (_) => jsonResponse(pageOf([studentJson()]), 200),
+        }),
         maxAttempts: 1,
       );
-      api.csrfToken = 'csrf-1';
-      final router = _payFlowRouter(api);
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: InvoiceDetailPage(apiClient: api, invoice: _invoice()),
+        ),
+      );
       await tester.pumpAndSettle();
+    }
 
-      expect(find.text('Pay ₹6,000'), findsOneWidget);
+    testWidgets('says to pay at the fees department, with no pay button', (
+      tester,
+    ) async {
+      await open(tester, invoiceJson());
+      expect(find.text('Riya Singh'), findsOneWidget);
       expect(find.bySemanticsLabel('Drag handle'), findsOneWidget);
-      expect(find.text('₹6,000'), findsOneWidget);
-      await tester.tap(find.byIcon(CupertinoIcons.add));
-      await tester.pump();
-      expect(find.text('Pay ₹3,000'), findsOneWidget);
-      expect(find.text('₹3,000'), findsOneWidget);
-      await tester.tap(find.byIcon(CupertinoIcons.add));
-      await tester.pump();
-      expect(find.text('Pay ₹4,500'), findsOneWidget);
-      await tester.tap(find.byIcon(CupertinoIcons.minus));
-      await tester.pump();
-      expect(find.text('Pay ₹3,000'), findsOneWidget);
+      expect(find.textContaining('school fees department.'), findsOneWidget);
+      expect(find.text('Pay with'), findsNothing);
+      expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testWidgets('a paid invoice asks for nothing', (tester) async {
+      await open(tester, {...invoiceJson(), 'status': 'paid'});
+      expect(find.textContaining('fees department'), findsNothing);
     });
   });
 
@@ -325,7 +266,7 @@ void main() {
       expect(find.text('Retake'), findsOneWidget);
       expect(find.text('Rename'), findsOneWidget);
       expect(find.text('Upload'), findsOneWidget);
-      expect(find.textContaining('no document endpoint'), findsOneWidget);
+      expect(find.textContaining('Upload is not ready yet'), findsOneWidget);
 
       await tester.tap(find.text('+ Add page'));
       await tester.pumpAndSettle();

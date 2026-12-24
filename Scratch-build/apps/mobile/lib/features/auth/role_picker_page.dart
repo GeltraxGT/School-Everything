@@ -17,11 +17,7 @@ import '../home/screen_states.dart';
 /// current role carries a text "Current role" pill. Picking a role
 /// re-scopes the shell through [NavigationScope] and returns Home.
 class RolePickerPage extends StatelessWidget {
-  const RolePickerPage({
-    super.key,
-    required this.auth,
-    required this.scope,
-  });
+  const RolePickerPage({super.key, required this.auth, required this.scope});
 
   final AuthController auth;
   final NavigationScope scope;
@@ -51,7 +47,8 @@ class RolePickerPage extends StatelessWidget {
                 : ListView.separated(
                     padding: EdgeInsets.only(bottom: SchoolSpacing.lg),
                     itemCount: roles.length,
-                    separatorBuilder: (_, _) => SizedBox(height: SchoolSpacing.md),
+                    separatorBuilder: (_, _) =>
+                        SizedBox(height: SchoolSpacing.sm),
                     itemBuilder: (context, index) {
                       final role = roles[index];
                       final selected = role == current;

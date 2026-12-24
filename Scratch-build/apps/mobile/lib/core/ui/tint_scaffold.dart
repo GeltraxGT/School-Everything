@@ -8,6 +8,36 @@ import 'glass.dart';
 /// filled input fields use it; every other radius is a token.
 const double kFieldRadius = SchoolRadius.control + SchoolSpacing.xs;
 
+/// Outline for a filled field whose label shrinks inside the fill, not on
+/// the edge, so the field keeps its name while it is being filled in.
+class FilledFieldBorder extends OutlineInputBorder {
+  const FilledFieldBorder({super.borderSide, super.borderRadius});
+
+  @override
+  bool get isOutline => false;
+
+  /// The whole ring: no gap in the edge, because the label is not on it.
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
+
+  @override
+  FilledFieldBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => FilledFieldBorder(
+    borderSide: borderSide ?? this.borderSide,
+    borderRadius: borderRadius ?? this.borderRadius,
+  );
+}
+
 /// Lavender tinted scaffold (CHANGES.md §2, §3.1).
 ///
 /// Canvas is the token tint [SchoolColors.surfaceBg]; content sits
@@ -46,12 +76,13 @@ class TintScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
     return Scaffold(
-      backgroundColor: colors.surfaceBg,
+      backgroundColor: colors.skyCanvas,
       extendBody: bottomNav != null,
       appBar: title == null && actions.isEmpty && onBack == null
           ? null
           : AppBar(
-              backgroundColor: colors.surfaceBg,
+              backgroundColor: colors.surfaceSurface,
+              centerTitle: true,
               foregroundColor: colors.textTextPrimary,
               elevation: SchoolElevation.row,
               scrolledUnderElevation: SchoolElevation.row,
@@ -65,12 +96,13 @@ class TintScaffold extends StatelessWidget {
               title: title == null
                   ? null
                   : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           title!,
-                          style: SchoolType.display.copyWith(
+                          style: SchoolType.headline.copyWith(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600,
                             color: colors.textTextPrimary,
                           ),
                         ),

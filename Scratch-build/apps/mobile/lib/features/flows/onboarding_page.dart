@@ -7,11 +7,13 @@ import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/illustrations.dart';
+import '../../core/ui/choice_tile.dart';
 import '../../core/ui/stepper_flow_scaffold.dart';
 import '../../core/ui/vertical_stepper.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
+import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
 import '../notifications/inbox_repository.dart';
 
@@ -126,9 +128,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
   String get _accountName {
     final me = widget.auth.me;
     if (me == null) return '';
-    return me.user.displayName.isNotEmpty
-        ? me.user.displayName
-        : me.user.email;
+    return me.user.displayName.isNotEmpty ? me.user.displayName : me.user.email;
   }
 
   String? get _tenantName {
@@ -152,8 +152,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
         state: _step > 0
             ? VerticalStepState.complete
             : _step == 0
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Find your school',
@@ -161,21 +161,21 @@ class _OnboardingPageState extends State<OnboardingPage> {
         state: _step > 1
             ? VerticalStepState.complete
             : _step == 1
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Link child',
         subtitle: _step > 2
             ? (_children.isEmpty
-                ? 'No children linked yet'
-                : '${_children.length} linked')
+                  ? 'No children linked yet'
+                  : '${_children.length} linked')
             : null,
         state: _step > 2
             ? VerticalStepState.complete
             : _step == 2
-                ? VerticalStepState.active
-                : VerticalStepState.upcoming,
+            ? VerticalStepState.active
+            : VerticalStepState.upcoming,
       ),
       VerticalStep(
         title: 'Turn on alerts',
@@ -230,9 +230,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
       // The children / alerts steps render a ScreenStates
       // loading or error state; their ListView needs a bounded
       // height, so they render un-scrolled (see the scaffold).
-      scrollStepBody: !((_step == 2 &&
-              (_childrenLoading || _childrenError != null)) ||
-          (_step == 3 && (_prefsLoading || _prefsError != null))),
+      scrollStepBody:
+          !((_step == 2 && (_childrenLoading || _childrenError != null)) ||
+              (_step == 3 && (_prefsLoading || _prefsError != null))),
     );
   }
 
@@ -253,9 +253,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         SizedBox(height: SchoolSpacing.md),
         Text(
           'This is the account you signed in with. If it is not you, sign out and sign in with the right account.',
-          style: SchoolType.body.copyWith(
-            color: colors.textTextSecondary,
-          ),
+          style: SchoolType.body.copyWith(color: colors.textTextSecondary),
         ),
       ],
     );
@@ -272,9 +270,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         else
           Text(
             'No school is selected for this account yet.',
-            style: SchoolType.body.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.body.copyWith(color: colors.textTextSecondary),
           ),
         SizedBox(height: SchoolSpacing.md),
         OutlinedButton(
@@ -297,9 +293,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         if (_children.isEmpty) ...[
           Text(
             'No children are linked to this account yet. The school links children to parents; if your child is already a student here, ask the school office to link them. If they are not a student yet, apply for admission.',
-            style: SchoolType.body.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.body.copyWith(color: colors.textTextSecondary),
           ),
           SizedBox(height: SchoolSpacing.md),
           OutlinedButton(
@@ -313,10 +307,9 @@ class _OnboardingPageState extends State<OnboardingPage> {
           ),
         ] else
           for (final child in _children)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
+            PickerTile(
               title: Text(child.displayName),
-              subtitle: Text(child.enrollmentStatus),
+              subtitle: Text(humanizeStatus(child.enrollmentStatus)),
               trailing: const Icon(CupertinoIcons.checkmark_circle),
             ),
       ],
@@ -345,9 +338,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
         SizedBox(height: SchoolSpacing.sm),
         Text(
           'You can change this later in Me → Notifications.',
-          style: SchoolType.body.copyWith(
-            color: colors.textTextSecondary,
-          ),
+          style: SchoolType.body.copyWith(color: colors.textTextSecondary),
         ),
       ],
     );

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
-import '../ui/illustrations.dart';
 
 /// Shared screen states (brief section 7). Every state names what
 /// happened, what the user can do next, and, for errors, a
@@ -13,8 +12,8 @@ import '../ui/illustrations.dart';
 /// The §6.2 line illustrations replace the plain icon wherever
 /// the state has a matching one: [EmptyState] takes an
 /// [illustration] widget (empty messages), [ErrorState] takes
-/// one for the offline case, and [PermissionDeniedState] always
-/// shows the no-permission line.
+/// one for the offline case. [PermissionDeniedState] shows the lock
+/// icon: its artwork has an opaque ground that reads as a tile.
 ///
 /// Empty state: explains why there is nothing and offers the next action.
 class EmptyState extends StatelessWidget {
@@ -49,7 +48,14 @@ class EmptyState extends StatelessWidget {
             else
               Icon(icon, size: SchoolSpacing.xxxl, color: colors.textTextMuted),
             SizedBox(height: SchoolSpacing.lg),
-            Text(title, style: SchoolType.title, textAlign: TextAlign.center),
+            Text(
+              title,
+              style: SchoolType.title.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
             SizedBox(height: SchoolSpacing.sm),
             Text(
               body,
@@ -103,7 +109,14 @@ class ErrorState extends StatelessWidget {
                 color: colors.statusDanger,
               ),
             SizedBox(height: SchoolSpacing.lg),
-            Text(title, style: SchoolType.title, textAlign: TextAlign.center),
+            Text(
+              title,
+              style: SchoolType.title.copyWith(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+              ),
+              textAlign: TextAlign.center,
+            ),
             SizedBox(height: SchoolSpacing.sm),
             Text(
               message,
@@ -114,9 +127,7 @@ class ErrorState extends StatelessWidget {
               SizedBox(height: SchoolSpacing.sm),
               SelectableText(
                 'Reference: $correlationId',
-                style: SchoolType.caption.copyWith(
-                  color: colors.textTextMuted,
-                ),
+                style: SchoolType.caption.copyWith(color: colors.textTextMuted),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -153,10 +164,6 @@ class PermissionDeniedState extends StatelessWidget {
       title: title,
       body: body,
       icon: CupertinoIcons.lock,
-      illustration: SchoolIllustrations.image(
-        SchoolIllustrations.noPermission,
-        semanticsLabel: 'No permission illustration',
-      ),
       actionLabel: onAction == null ? null : actionLabel,
       onAction: onAction,
     );
@@ -217,8 +224,8 @@ class SkeletonBento extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisSpacing: SchoolSpacing.md,
-        crossAxisSpacing: SchoolSpacing.md,
+        mainAxisSpacing: SchoolSpacing.sm,
+        crossAxisSpacing: SchoolSpacing.sm,
         childAspectRatio: 1.35,
       ),
       itemCount: tileCount,
@@ -257,9 +264,7 @@ class OfflineBanner extends StatelessWidget {
               lastSyncedLabel == null
                   ? 'You are offline. Showing the last saved data.'
                   : 'You are offline. Last synced $lastSyncedLabel.',
-              style: SchoolType.caption.copyWith(
-                color: colors.textTextPrimary,
-              ),
+              style: SchoolType.caption.copyWith(color: colors.textTextPrimary),
             ),
           ),
         ],

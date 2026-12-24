@@ -16,7 +16,7 @@ import 'core/notifications/notification_service.dart';
 import 'core/realtime/chat_socket.dart';
 import 'core/storage/outbox.dart';
 import 'core/storage/secure_credential_store.dart';
-import 'core/components/components.dart';
+import 'features/auth/start_page.dart';
 import 'features/chat/conversations_repository.dart';
 import 'features/notifications/inbox_repository.dart';
 import 'theme/theme_mode.dart';
@@ -34,8 +34,8 @@ void main() {
     deviceLabel: defaultTargetPlatform == TargetPlatform.iOS
         ? 'iOS device'
         : defaultTargetPlatform == TargetPlatform.android
-            ? 'Android device'
-            : 'Flutter device',
+        ? 'Android device'
+        : 'Flutter device',
   );
   // The 401 hook: refresh once, then retry the original request.
   apiClient.onUnauthorized = () => authRepository.tryRefresh();
@@ -133,7 +133,8 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
     _reconciler = Reconciler(outbox: widget.outbox);
     _socket = RealChatSocket(apiClient: widget.apiClient);
     // Falls back to the fake (and logs why) before _start() runs.
-    _notifications = widget.notificationService ??
+    _notifications =
+        widget.notificationService ??
         createNotificationService(real: widget.notificationFactory);
     _start();
   }
@@ -219,7 +220,8 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
     // Lock on background. The session survives; only the local
     // unlock is required to come back in. The router remembers the
     // exact location and returns to it after unlock.
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
       widget.auth.lock();
     }
   }
@@ -252,7 +254,7 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
           return MaterialApp(
             title: 'EduConnect',
             theme: schoolThemeDataFor(themeMode.mode),
-            home: const Scaffold(body: SafeArea(child: SkeletonBento())),
+            home: const StartPage(),
           );
         }
         // The router is rebuilt only when the effective role changes:

@@ -5,6 +5,7 @@ import '../../core/models/models.dart';
 import '../../core/ui/ui.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import '../campus/campus_widgets.dart' show humanizeStatus;
 import '../home/screen_states.dart';
 
 /// Tenant picker. Shown when the session has no active tenant,
@@ -35,7 +36,9 @@ class TenantSelectPage extends StatelessWidget {
               SizedBox(height: SchoolSpacing.sm),
               Text(
                 'Choose your institution',
-                style: SchoolType.display.copyWith(color: colors.textTextPrimary),
+                style: SchoolType.display.copyWith(
+                  color: colors.textTextPrimary,
+                ),
               ),
               SizedBox(height: SchoolSpacing.lg),
               Expanded(
@@ -49,13 +52,16 @@ class TenantSelectPage extends StatelessWidget {
                     : ListView.separated(
                         padding: EdgeInsets.only(bottom: SchoolSpacing.lg),
                         itemCount: active.length,
-                        separatorBuilder: (_, _) => SizedBox(height: SchoolSpacing.md),
+                        separatorBuilder: (_, _) =>
+                            SizedBox(height: SchoolSpacing.sm),
                         itemBuilder: (context, index) {
                           final membership = active[index];
                           final name = membership.tenantName.isEmpty
                               ? 'Institution'
                               : membership.tenantName;
-                          final roles = membership.roleNames.join(', ');
+                          final roles = membership.roleNames
+                              .map(humanizeStatus)
+                              .join(', ');
                           return ObjectCard(
                             title: name,
                             linkSubtitle: roles.isEmpty ? null : roles,
@@ -63,7 +69,8 @@ class TenantSelectPage extends StatelessWidget {
                               name: name,
                               size: SchoolSpacing.xxxl + SchoolSpacing.xl,
                             ),
-                            onTap: () => auth.selectTenant(membershipId: membership.id),
+                            onTap: () =>
+                                auth.selectTenant(membershipId: membership.id),
                           );
                         },
                       ),

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../components/states.dart';
-import 'glass.dart';
 import 'motion.dart';
+import 'sky.dart';
 
 /// Feed card (CHANGES.md §2.2, §3.2, ref 3).
 ///
@@ -126,9 +126,10 @@ class FeedCard extends StatelessWidget {
     final card = ConstrainedBox(
       constraints: BoxConstraints(minHeight: minTarget),
       child: DecoratedBox(
+        position: DecorationPosition.foreground,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(SchoolRadius.card),
-          boxShadow: cardShadow(context),
+          border: skyEdge(context),
         ),
         child: Material(
           color: colors.surfaceSurface,

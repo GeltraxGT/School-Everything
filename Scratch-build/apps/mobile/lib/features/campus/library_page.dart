@@ -23,9 +23,10 @@ import 'campus_widgets.dart';
 /// paid from the Fees tab (openapi v0.5.0-phase5), and no pay
 /// action lives on this page.
 class LibraryPage extends StatefulWidget {
-  const LibraryPage({super.key, required this.apiClient});
+  const LibraryPage({super.key, required this.apiClient, this.initialChildId});
 
   final ApiClient apiClient;
+  final String? initialChildId;
 
   @override
   State<LibraryPage> createState() => _LibraryPageState();
@@ -39,7 +40,7 @@ class _LibraryPageState extends State<LibraryPage>
   final TextEditingController _searchController = TextEditingController();
 
   List<StudentRecord> _students = const [];
-  String? _selectedStudentId;
+  late String? _selectedStudentId = widget.initialChildId;
   List<LibraryCatalogueItem> _catalogue = const [];
   List<LibraryLoan> _loans = const [];
   List<LibraryLoan> _overdue = const [];
@@ -81,9 +82,9 @@ class _LibraryPageState extends State<LibraryPage>
       final selectedId = students.isEmpty
           ? null
           : (_selectedStudentId != null &&
-                      students.any((s) => s.id == _selectedStudentId)
-                  ? _selectedStudentId
-                  : students.first.id);
+                    students.any((s) => s.id == _selectedStudentId)
+                ? _selectedStudentId
+                : students.first.id);
       if (!mounted) return;
       setState(() {
         _students = students;
@@ -162,9 +163,9 @@ class _LibraryPageState extends State<LibraryPage>
 
   void _showErrorSnack(Object e) {
     final message = e is ApiError ? e.message : e.toString();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _runAction(Future<void> Function() action) async {
@@ -204,7 +205,8 @@ class _LibraryPageState extends State<LibraryPage>
     if (_students.isEmpty) {
       return ScreenStates.empty(
         title: 'No students linked',
-        body: 'No student record is visible to this account yet. '
+        body:
+            'No student record is visible to this account yet. '
             'Ask your institution to link a student to this account.',
       );
     }
@@ -215,8 +217,10 @@ class _LibraryPageState extends State<LibraryPage>
           selectedId: _selectedStudentId,
           onSelected: _selectStudent,
         ),
+        SizedBox(height: _students.length > 1 ? 8 : 16),
         TabBar(
           controller: _tabs,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           isScrollable: true,
           tabAlignment: TabAlignment.start,
           tabs: [for (final s in _sections) Tab(text: s)],
@@ -257,8 +261,9 @@ class _LibraryPageState extends State<LibraryPage>
     if (_sectionErrors.containsKey('catalogue')) {
       return _sectionError('catalogue', 'catalogue');
     }
-    final items =
-        _catalogue.where((item) => item.matchesQuery(_query)).toList();
+    final items = _catalogue
+        .where((item) => item.matchesQuery(_query))
+        .toList();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -272,7 +277,7 @@ class _LibraryPageState extends State<LibraryPage>
             ),
             onChanged: (value) => setState(() => _query = value),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (items.isEmpty)
             SectionPlaceholder(
               title: _query.isEmpty
@@ -300,10 +305,7 @@ class _LibraryPageState extends State<LibraryPage>
             Row(
               children: [
                 Expanded(
-                  child: Text(
-                    item.title,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  child: Text(item.title, style: cardTitleStyle(context)),
                 ),
                 StatusChip(
                   label: item.isAvailable ? 'Available' : item.status,
@@ -312,23 +314,24 @@ class _LibraryPageState extends State<LibraryPage>
               ],
             ),
             const SizedBox(height: 8),
-            if (item.author != null) DetailRow(label: 'Author', value: item.author!),
-            DetailRow(label: 'Category', value: item.category),
+            if (item.author != null)
+              DetailRow(label: 'Author', value: item.author!),
+            DetailRow(label: 'Category', value: humanizeStatus(item.category)),
             if (item.isbn != null) DetailRow(label: 'ISBN', value: item.isbn!),
             DetailRow(
               label: 'Copies',
               value: '${item.availableCopies} of ${item.totalCopies} available',
             ),
-            const SizedBox(height: 8),
-            TextButton(
+            const SizedBox(height: 12),
+            OutlinedButton(
               onPressed: (_submitting || _studentId == null)
                   ? null
                   : () => _runAction(
-                        () => _repo.createReservation(
-                          studentId: _studentId!,
-                          catalogueItemId: item.id,
-                        ),
+                      () => _repo.createReservation(
+                        studentId: _studentId!,
+                        catalogueItemId: item.id,
                       ),
+                    ),
               child: const Text('Reserve this book'),
             ),
           ],
@@ -367,7 +370,8 @@ class _LibraryPageState extends State<LibraryPage>
               state: SectionState.empty,
             )
           else
-            for (final loan in items) _loanCard(loan, overdueIds.contains(loan.id)),
+            for (final loan in items)
+              _loanCard(loan, overdueIds.contains(loan.id)),
         ],
       ),
     );
@@ -385,7 +389,7 @@ class _LibraryPageState extends State<LibraryPage>
                 Expanded(
                   child: Text(
                     'Loan due ${shortDate(loan.dueAt)}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: cardTitleStyle(context),
                   ),
                 ),
                 StatusChip(
@@ -400,9 +404,10 @@ class _LibraryPageState extends State<LibraryPage>
             if (loan.returnedAt != null)
               DetailRow(label: 'Returned', value: shortDate(loan.returnedAt!)),
             if (loan.isActive) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
+                runSpacing: 8,
                 children: [
                   FilledButton(
                     onPressed: _submitting
@@ -410,17 +415,15 @@ class _LibraryPageState extends State<LibraryPage>
                         : () => _runAction(() => _repo.returnLoan(loan.id)),
                     child: const Text('Return book'),
                   ),
-                  TextButton(
+                  OutlinedButton(
                     onPressed: _submitting
                         ? null
                         : () => _runAction(
-                              () => _repo.renewLoan(
-                                loanId: loan.id,
-                                dueAt: loan.dueAt.add(
-                                  const Duration(days: 14),
-                                ),
-                              ),
+                            () => _repo.renewLoan(
+                              loanId: loan.id,
+                              dueAt: loan.dueAt.add(const Duration(days: 14)),
                             ),
+                          ),
                     child: const Text('Renew 14 days'),
                   ),
                 ],
@@ -447,7 +450,8 @@ class _LibraryPageState extends State<LibraryPage>
           if (items.isEmpty)
             const SectionPlaceholder(
               title: 'No reservations',
-              body: 'No book is reserved for this student. '
+              body:
+                  'No book is reserved for this student. '
                   'Reserve a book from the Catalogue tab.',
               state: SectionState.empty,
             )
@@ -474,7 +478,7 @@ class _LibraryPageState extends State<LibraryPage>
                 Expanded(
                   child: Text(
                     title ?? 'Reserved book',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: cardTitleStyle(context),
                   ),
                 ),
                 StatusChip(
@@ -494,13 +498,13 @@ class _LibraryPageState extends State<LibraryPage>
                 value: shortDateTime(reservation.expiresAt!),
               ),
             if (reservation.isActive) ...[
-              const SizedBox(height: 8),
-              TextButton(
+              const SizedBox(height: 12),
+              OutlinedButton(
                 onPressed: _submitting
                     ? null
                     : () => _runAction(
-                          () => _repo.cancelReservation(reservation.id),
-                        ),
+                        () => _repo.cancelReservation(reservation.id),
+                      ),
                 child: const Text('Cancel reservation'),
               ),
             ],
@@ -533,7 +537,7 @@ class _LibraryPageState extends State<LibraryPage>
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           if (items.isEmpty)
             const SectionPlaceholder(
               title: 'No fines',
@@ -546,7 +550,7 @@ class _LibraryPageState extends State<LibraryPage>
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Text(
                   'Unpaid: ${unpaid.length} fine${unpaid.length == 1 ? '' : 's'}',
-                  style: Theme.of(context).textTheme.titleMedium,
+                  style: cardTitleStyle(context),
                 ),
               ),
             for (final fine in items) _fineCard(fine),
@@ -568,7 +572,7 @@ class _LibraryPageState extends State<LibraryPage>
                 Expanded(
                   child: Text(
                     '${fine.currency} ${fine.amount.toStringAsFixed(2)}',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: cardTitleStyle(context),
                   ),
                 ),
                 StatusChip(
@@ -578,7 +582,7 @@ class _LibraryPageState extends State<LibraryPage>
               ],
             ),
             const SizedBox(height: 8),
-            DetailRow(label: 'Reason', value: fine.reason),
+            DetailRow(label: 'Reason', value: humanizeStatus(fine.reason)),
             DetailRow(label: 'Recorded', value: shortDate(fine.createdAt)),
           ],
         ),

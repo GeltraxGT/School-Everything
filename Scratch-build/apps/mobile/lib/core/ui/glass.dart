@@ -1,7 +1,9 @@
 import 'dart:ui';
 
-import 'package:flutter/cupertino.dart' show CupertinoIcons;
+import 'package:flutter/cupertino.dart'
+    show CupertinoIcons, CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
@@ -13,24 +15,15 @@ import '../../theme/theme_mode.dart';
 /// [cardShadow]. High contrast and reduced motion get a solid surface
 /// with no blur.
 
+/// Neutral grey for disabled buttons and empty bar tracks, mixed from the
+/// mode's own ink so it never brings a second hue.
+Color schoolTrack(SchoolColors c) => Color.alphaBlend(
+  c.textTextPrimary.withValues(alpha: 0.1),
+  c.surfaceSurface,
+);
+
 /// Soft shadow under a white card on the grey canvas.
-List<BoxShadow> cardShadow(BuildContext context) {
-  if (schoolModeOf(context) == SchoolThemeMode.highContrast) return const [];
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  return [
-    BoxShadow(
-      color: Colors.black.withValues(alpha: dark ? 0.35 : 0.04),
-      offset: const Offset(0, 1),
-      blurRadius: 2,
-    ),
-    BoxShadow(
-      color: Colors.black.withValues(alpha: dark ? 0.30 : 0.07),
-      offset: const Offset(0, 8),
-      blurRadius: 24,
-      spreadRadius: -6,
-    ),
-  ];
-}
+List<BoxShadow> cardShadow(BuildContext context) => const [];
 
 /// Blur plus a saturation lift, so colour under the glass stays vivid.
 final ImageFilter _glassFilter = ImageFilter.compose(
@@ -183,7 +176,8 @@ class GlassRim extends CustomPainter {
       old.shape != shape || old.strength != strength;
 }
 
-/// Solid rounded-square icon badge, one hue per subject or section.
+/// Pale-blue rounded square with a brand glyph. [color] is ignored (one
+/// accent for every icon); it stays so callers compile.
 class IconBadge extends StatelessWidget {
   const IconBadge({
     super.key,
@@ -197,21 +191,23 @@ class IconBadge extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: ShapeDecoration(
-      color: color,
-      shape: RoundedSuperellipseBorder(
-        borderRadius: BorderRadius.circular(size * 0.3),
+  Widget build(BuildContext context) {
+    final c = schoolColorsOf(context);
+    return Container(
+      width: size,
+      height: size,
+      decoration: ShapeDecoration(
+        color: c.skyPressed,
+        shape: RoundedSuperellipseBorder(
+          borderRadius: BorderRadius.circular(size * 0.3),
+          side: schoolModeOf(context) == SchoolThemeMode.highContrast
+              ? BorderSide(color: c.surfaceBorder)
+              : BorderSide.none,
+        ),
       ),
-    ),
-    child: Icon(
-      icon,
-      size: size * 0.56,
-      color: schoolColorsOf(context).brandOnPrimary,
-    ),
-  );
+      child: Icon(icon, size: size * 0.56, color: c.brandPrimary),
+    );
+  }
 }
 
 /// Buttons, fields, cards, tabs, and sheets for one token mode, so
@@ -222,22 +218,12 @@ ThemeData withGlassControls(
   SchoolColors c,
 ) {
   final highContrast = mode == SchoolThemeMode.highContrast;
-  final dark = base.brightness == Brightness.dark && !highContrast;
   const pill = StadiumBorder();
   final label = SchoolType.body.copyWith(
     fontSize: 16,
     height: 1.25,
     fontWeight: FontWeight.w600,
   );
-
-  Widget rim(BuildContext _, Set<WidgetState> states, Widget? child) {
-    final body = child ?? const SizedBox.shrink();
-    if (highContrast || states.contains(WidgetState.disabled)) return body;
-    return CustomPaint(
-      foregroundPainter: GlassRim(shape: pill, strength: dark ? 0.35 : 0.8),
-      child: body,
-    );
-  }
 
   Color pressed(Color base, Set<WidgetState> states) =>
       states.contains(WidgetState.pressed)
@@ -251,6 +237,13 @@ ThemeData withGlassControls(
 
   return base.copyWith(
     splashFactory: NoSplash.splashFactory,
+    scaffoldBackgroundColor: c.skyCanvas,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     filledButtonTheme: FilledButtonThemeData(
       style: ButtonStyle(
         shape: const WidgetStatePropertyAll(pill),
@@ -261,7 +254,7 @@ ThemeData withGlassControls(
         textStyle: WidgetStatePropertyAll(label),
         backgroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.disabled)
-              ? c.surfaceChip
+              ? schoolTrack(c)
               : pressed(c.brandPrimary, s),
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
@@ -269,7 +262,6 @@ ThemeData withGlassControls(
               ? c.textTextMuted
               : c.brandOnPrimary,
         ),
-        backgroundBuilder: rim,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -280,16 +272,17 @@ ThemeData withGlassControls(
           EdgeInsets.symmetric(horizontal: 22, vertical: 12),
         ),
         textStyle: WidgetStatePropertyAll(label),
-        side: WidgetStatePropertyAll(BorderSide(color: c.surfaceBorder)),
+        side: WidgetStatePropertyAll(
+          highContrast ? BorderSide(color: c.surfaceBorder) : BorderSide.none,
+        ),
         backgroundColor: WidgetStateProperty.resolveWith(
-          (s) => pressed(c.surfaceSurfaceRaised, s),
+          (s) => pressed(c.skyRow, s),
         ),
         foregroundColor: WidgetStateProperty.resolveWith(
           (s) => s.contains(WidgetState.disabled)
               ? c.textTextMuted
               : c.textTextPrimary,
         ),
-        backgroundBuilder: rim,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -306,9 +299,13 @@ ThemeData withGlassControls(
       backButtonIconBuilder: (_) => const GlassBackIcon(),
     ),
     appBarTheme: AppBarTheme(
-      backgroundColor: c.surfaceBg,
+      backgroundColor: c.surfaceSurface,
+      centerTitle: true,
       foregroundColor: c.textTextPrimary,
       surfaceTintColor: Colors.transparent,
+      systemOverlayStyle: c.surfaceSurface.computeLuminance() < 0.3
+          ? SystemUiOverlayStyle.light
+          : SystemUiOverlayStyle.dark,
       elevation: 0,
       scrolledUnderElevation: 0,
       titleTextStyle: SchoolType.headline.copyWith(
@@ -321,8 +318,9 @@ ThemeData withGlassControls(
       color: c.surfaceSurface,
       surfaceTintColor: Colors.transparent,
       shadowColor: Colors.black.withValues(alpha: 0.35),
-      elevation: highContrast ? 0 : 1.5,
-      margin: const EdgeInsets.symmetric(vertical: 6),
+      elevation: 0,
+      // The gap to the next card; the first card sits on the page padding.
+      margin: const EdgeInsets.only(bottom: SchoolSpacing.sm),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(SchoolRadius.card),
@@ -392,7 +390,7 @@ ThemeData withGlassControls(
       splashFactory: NoSplash.splashFactory,
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: c.surfaceBg,
+      backgroundColor: c.skyCanvas,
       surfaceTintColor: Colors.transparent,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -410,20 +408,14 @@ ThemeData withGlassControls(
   );
 }
 
-/// The back chevron in a glass circle, used by every app bar.
+/// The thin back arrow, used by every app bar.
 class GlassBackIcon extends StatelessWidget {
   const GlassBackIcon({super.key});
 
   @override
-  Widget build(BuildContext context) => Glass(
-    shape: const CircleBorder(),
-    child: SizedBox.square(
-      dimension: 38,
-      child: Icon(
-        CupertinoIcons.chevron_back,
-        size: 21,
-        color: schoolColorsOf(context).textTextPrimary,
-      ),
-    ),
+  Widget build(BuildContext context) => Icon(
+    CupertinoIcons.arrow_left,
+    size: 22,
+    color: schoolColorsOf(context).textTextPrimary,
   );
 }

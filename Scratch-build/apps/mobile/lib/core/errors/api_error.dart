@@ -19,7 +19,11 @@ class ApiError implements Exception {
   /// Parses an error envelope body. Returns null when the body is not
   /// a recognisable envelope, so callers can fall back to a generic
   /// error instead of crashing on an unexpected shape.
-  static ApiError? tryParse(Object? body, {int? statusCode, String? correlationId}) {
+  static ApiError? tryParse(
+    Object? body, {
+    int? statusCode,
+    String? correlationId,
+  }) {
     if (body is! Map<String, dynamic>) return null;
     final error = body['error'];
     if (error is! Map<String, dynamic>) return null;
@@ -82,11 +86,20 @@ String humanizeErrorMessage(String message) {
       _permissionCode.hasMatch(message)) {
     return "You don't have access to this yet. Ask your school admin.";
   }
+  // Field names such as academic_year_id mean the app sent a bad
+  // request. The user cannot fix that.
+  if (RegExp(r'\b[a-z]+(_[a-z]+)+\b').hasMatch(message)) {
+    return 'Something went wrong on our side. Please try again.';
+  }
   return message;
 }
 
 class FieldError {
-  const FieldError({required this.field, required this.code, required this.message});
+  const FieldError({
+    required this.field,
+    required this.code,
+    required this.message,
+  });
 
   static FieldError? tryParse(Map<String, dynamic> json) {
     final field = json['field'];

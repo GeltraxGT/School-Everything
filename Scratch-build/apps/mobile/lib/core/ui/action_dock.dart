@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
-import 'glass.dart';
+import 'sky.dart';
 import 'motion.dart';
 
 /// One labelled action in an [ActionDock].
@@ -105,8 +105,12 @@ class _DockAction extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Glass(
-                shape: const CircleBorder(),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: colors.skyRow,
+                  border: skyEdge(context),
+                ),
                 child: SizedBox.square(
                   dimension: diameter,
                   child: Icon(item.icon, size: 21, color: foreground),

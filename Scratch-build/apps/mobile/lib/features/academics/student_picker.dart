@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/models/models.dart';
+import '../../core/ui/pickers.dart';
 
 /// Picks one of the students visible to the caller (linked
 /// children for a parent, the caller's own record for a student).
@@ -23,21 +24,22 @@ class StudentPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     if (students.length <= 1) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: DropdownButtonFormField<String>(
-        initialValue: selectedId,
-        decoration: const InputDecoration(
-          labelText: 'Student',
-        ),
-        items: [
-          for (final student in students)
-            DropdownMenuItem(
-              value: student.id,
-              child: Text(student.displayName),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      // Staff see the whole school here: that needs a search, not a row.
+      child: students.length > kSearchableOptions
+          ? SheetDropdown<String>(
+              label: 'Student',
+              value: selectedId,
+              options: [for (final s in students) (s.id, s.displayName)],
+              onChanged: onSelected,
+            )
+          : ChildSwitch(
+              children: [
+                for (final s in students) (id: s.id, name: s.displayName),
+              ],
+              selectedId: selectedId,
+              onSelect: onSelected,
             ),
-        ],
-        onChanged: onSelected,
-      ),
     );
   }
 }

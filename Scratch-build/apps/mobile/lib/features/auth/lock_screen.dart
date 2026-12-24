@@ -1,9 +1,13 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../../core/auth/biometric_unlock.dart';
 import '../../core/storage/secure_credential_store.dart';
+import '../../core/ui/ui.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 
 /// App-lock screen. Shown when the app was backgrounded or idle and
 /// the session is [AuthStatus.locked].
@@ -92,62 +96,104 @@ class _LockScreenState extends State<LockScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Icon(CupertinoIcons.lock, size: 48),
-              const SizedBox(height: 16),
-              Text(
-                'Locked',
-                style: Theme.of(context).textTheme.headlineMedium,
-                textAlign: TextAlign.center,
+    final colors = schoolColorsOf(context);
+    final body = SchoolType.body.copyWith(color: colors.skyOn);
+    // The label stays inside the field: on the edge it would sit on the sky.
+    final field = FilledFieldBorder(
+      borderRadius: BorderRadius.circular(kFieldRadius),
+      borderSide: BorderSide(color: colors.surfaceBorder),
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: SkyBackground(
+        full: true,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: SafeArea(
+            // Top aligned: white text stays off the pale end of the sky.
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(
+                SchoolSpacing.xl,
+                SchoolSpacing.xxxl,
+                SchoolSpacing.xl,
+                SchoolSpacing.xl,
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'Your session is still signed in. Unlock to continue.',
-                textAlign: TextAlign.center,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Icon(CupertinoIcons.lock, size: 32, color: colors.skyOn),
+                  const SizedBox(height: SchoolSpacing.lg),
+                  Text(
+                    'Locked',
+                    style: SchoolType.headline.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w500,
+                      color: colors.skyOn,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: SchoolSpacing.sm),
+                  Text(
+                    'Your session is still signed in. Unlock to continue.',
+                    style: body,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: SchoolSpacing.xl),
+                  if (_biometricOffered) ...[
+                    FilledButton.icon(
+                      onPressed: _busy ? null : _tryBiometric,
+                      icon: const Icon(CupertinoIcons.lock_shield),
+                      label: const Text('Unlock with biometrics'),
+                    ),
+                    const SizedBox(height: SchoolSpacing.md),
+                  ],
+                  TextField(
+                    controller: _password,
+                    obscureText: true,
+                    autofillHints: const [AutofillHints.password],
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      filled: true,
+                      fillColor: colors.surfaceSurface,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: SchoolSpacing.lg,
+                        vertical: SchoolSpacing.sm,
+                      ),
+                      border: field,
+                      enabledBorder: field,
+                      focusedBorder: field.copyWith(
+                        borderSide: BorderSide(
+                          color: colors.brandPrimary,
+                          width: 2,
+                        ),
+                      ),
+                    ),
+                    onSubmitted: (_) => _unlockWithPassword(),
+                  ),
+                  const SizedBox(height: SchoolSpacing.md),
+                  FilledButton(
+                    onPressed: _busy ? null : _unlockWithPassword,
+                    child: _busy
+                        ? const SizedBox(
+                            height: SchoolSpacing.lg,
+                            width: SchoolSpacing.lg,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Text('Unlock with password'),
+                  ),
+                  if (_message != null) ...[
+                    const SizedBox(height: SchoolSpacing.md),
+                    Text(_message!, style: body, textAlign: TextAlign.center),
+                  ],
+                  const SizedBox(height: SchoolSpacing.lg),
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: colors.skyOn),
+                    onPressed: () => widget.auth.logout(),
+                    child: const Text('Sign out instead'),
+                  ),
+                ],
               ),
-              const SizedBox(height: 24),
-              if (_biometricOffered)
-                FilledButton.icon(
-                  onPressed: _busy ? null : _tryBiometric,
-                  icon: const Icon(CupertinoIcons.lock_shield),
-                  label: const Text('Unlock with biometrics'),
-                ),
-              if (_biometricOffered) const SizedBox(height: 16),
-              TextField(
-                controller: _password,
-                obscureText: true,
-                autofillHints: const [AutofillHints.password],
-                decoration: const InputDecoration(labelText: 'Password'),
-                onSubmitted: (_) => _unlockWithPassword(),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _busy ? null : _unlockWithPassword,
-                child: _busy
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Text('Unlock with password'),
-              ),
-              if (_message != null) ...[
-                const SizedBox(height: 12),
-                Text(_message!, textAlign: TextAlign.center),
-              ],
-              const SizedBox(height: 24),
-              TextButton(
-                onPressed: () => widget.auth.logout(),
-                child: const Text('Sign out instead'),
-              ),
-            ],
+            ),
           ),
         ),
       ),

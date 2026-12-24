@@ -105,6 +105,10 @@ SELECT p.id, :'t', 'SMK-' || lpad((100 + n)::text, 4, '0'), first, last,
   make_date(extract(year FROM current_date)::int - 5 - substring(code FROM '\d+')::int, 1 + (n * 5 % 12)::int, 1 + (n * 7 % 28)::int),
   c.id, :'y', :'c', lpad(n::text, 2, '0'), CASE WHEN hostel THEN 'hosteller' ELSE 'day_scholar' END, pg_temp.ago(170 - n)
 FROM pupil p JOIN class c USING (code);
+-- The hand-written pupils have no roll number of their own: 01, 02, ... per class.
+UPDATE students s SET roll_number = lpad(r.n::text, 2, '0')
+FROM (SELECT id, row_number() OVER (PARTITION BY structure_id ORDER BY admission_number) n
+  FROM students WHERE tenant_id = :'t' AND roll_number IS NULL AND structure_id IS NOT NULL) r WHERE s.id = r.id;
 INSERT INTO roster_memberships (tenant_id, structure_id, student_id, academic_year_id)
 SELECT :'t', c.id, p.id, :'y' FROM pupil p JOIN class c USING (code);
 INSERT INTO guardians (id, tenant_id, first_name, last_name, email, phone, emergency_priority)

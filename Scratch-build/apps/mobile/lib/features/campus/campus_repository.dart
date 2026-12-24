@@ -30,10 +30,7 @@ class CampusRepository {
 
   final ApiClient _api;
 
-  List<T> _list<T>(
-    Object? body,
-    T Function(Map<String, dynamic> json) parse,
-  ) {
+  List<T> _list<T>(Object? body, T Function(Map<String, dynamic> json) parse) {
     if (body is! Map<String, dynamic>) return const [];
     final data = body['data'];
     if (data is! List) return const [];
@@ -65,11 +62,7 @@ class CampusRepository {
   Future<List<HostelApplication>> fetchApplications({String? status}) async {
     final response = await _api.get(
       '/api/v1/hostel/applications',
-      query: {
-        'status': ?status,
-        'page': '1',
-        'page_size': '50',
-      },
+      query: {'status': ?status, 'page': '1', 'page_size': '50'},
     );
     return _list(response.body, HostelApplication.fromJson);
   }
@@ -334,11 +327,7 @@ class CampusRepository {
   Future<List<LibraryLoan>> fetchOverdue({String? asOf}) async {
     final response = await _api.get(
       '/api/v1/library/overdue',
-      query: {
-        'as_of': ?asOf,
-        'page': '1',
-        'page_size': '50',
-      },
+      query: {'as_of': ?asOf, 'page': '1', 'page_size': '50'},
     );
     return _list(response.body, LibraryLoan.fromJson);
   }
@@ -363,9 +352,7 @@ class CampusRepository {
   }
 
   Future<LibraryLoan> returnLoan(String loanId) async {
-    final response = await _api.post(
-      '/api/v1/library/loans/$loanId/return',
-    );
+    final response = await _api.post('/api/v1/library/loans/$loanId/return');
     return _single(response.body, LibraryLoan.fromJson);
   }
 
@@ -394,10 +381,7 @@ class CampusRepository {
   }) async {
     final response = await _api.post(
       '/api/v1/library/reservations',
-      jsonBody: {
-        'student_id': studentId,
-        'catalogue_item_id': catalogueItemId,
-      },
+      jsonBody: {'student_id': studentId, 'catalogue_item_id': catalogueItemId},
       idempotencyKey: const Uuid().v4(),
     );
     return _single(response.body, LibraryReservation.fromJson);
@@ -410,9 +394,9 @@ class CampusRepository {
     return _single(response.body, LibraryReservation.fromJson);
   }
 
-/// Fines are read-only in the library page: the amount is shown,
-/// and payment is recorded against the linked invoice from the
-/// Fees tab (openapi v0.5.0-phase5). No pay call exists here.
+  /// Fines are read-only in the library page: the amount is shown,
+  /// and payment is recorded against the linked invoice from the
+  /// Fees tab (openapi v0.5.0-phase5). No pay call exists here.
   Future<List<LibraryFine>> fetchFines() async {
     final response = await _api.get(
       '/api/v1/library/fines',
@@ -526,11 +510,7 @@ class CampusRepository {
   Future<List<FacilityRoom>> fetchFacilityRooms(String facilityId) async {
     final response = await _api.get(
       '/api/v1/facilities/rooms',
-      query: {
-        'facility_id': facilityId,
-        'page': '1',
-        'page_size': '50',
-      },
+      query: {'facility_id': facilityId, 'page': '1', 'page_size': '50'},
     );
     return _list(response.body, FacilityRoom.fromJson);
   }

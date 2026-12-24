@@ -148,6 +148,19 @@ func (h *handler) listSlots(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, res)
 }
 
+func (h *handler) studentTimetable(w http.ResponseWriter, r *http.Request) {
+	auth := h.requireAuth(w, r)
+	if auth == nil {
+		return
+	}
+	res, err := h.svc.StudentTimetable(r.Context(), auth, r.PathValue("studentId"))
+	if err != nil {
+		writeError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
 func (h *handler) createSlot(w http.ResponseWriter, r *http.Request) {
 	auth := h.requireAuth(w, r)
 	if auth == nil {

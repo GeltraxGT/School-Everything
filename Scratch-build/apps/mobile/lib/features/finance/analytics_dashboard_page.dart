@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/finance_models.dart';
 import '../../core/network/api_client.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
 import 'finance_repository.dart';
@@ -21,8 +23,7 @@ class AnalyticsDashboardPage extends StatefulWidget {
   final ApiClient apiClient;
 
   @override
-  State<AnalyticsDashboardPage> createState() =>
-      _AnalyticsDashboardPageState();
+  State<AnalyticsDashboardPage> createState() => _AnalyticsDashboardPageState();
 }
 
 class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
@@ -96,13 +97,15 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
         _hostel == null) {
       return ScreenStates.empty(
         title: 'No summary available yet',
-        body: 'Analytics summaries will appear here once the backend serves them.',
+        body:
+            'Analytics summaries will appear here once the backend serves them.',
       );
     }
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 16),
+        // Card margins add 4.
+        padding: const EdgeInsets.only(top: 16, bottom: SchoolSpacing.xl),
         children: [
           _card(
             title: 'Enrollment',
@@ -161,10 +164,7 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
                         label: 'Absent',
                         value: '${_attendance!.absent}',
                       ),
-                      DetailRow(
-                        label: 'Late',
-                        value: '${_attendance!.late}',
-                      ),
+                      DetailRow(label: 'Late', value: '${_attendance!.late}'),
                       if (_attendance!.sessions != null)
                         DetailRow(
                           label: 'Sessions',
@@ -228,19 +228,19 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
                       ),
                       DetailRow(
                         label: 'Invoiced',
-                        value: _finance!.totalInvoiced.display,
+                        value: _finance!.totalInvoiced.rupees,
                       ),
                       DetailRow(
                         label: 'Collected',
-                        value: _finance!.totalCollected.display,
+                        value: _finance!.totalCollected.rupees,
                       ),
                       DetailRow(
                         label: 'Outstanding',
-                        value: _finance!.totalOutstanding.display,
+                        value: _finance!.totalOutstanding.rupees,
                       ),
                       DetailRow(
                         label: 'Overdue',
-                        value: _finance!.totalOverdue.display,
+                        value: _finance!.totalOverdue.rupees,
                       ),
                       DetailRow(
                         label: 'As of',
@@ -299,14 +299,21 @@ class _AnalyticsDashboardPageState extends State<AnalyticsDashboardPage> {
     required Widget? child,
   }) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      padding: const EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                title,
+                style: SchoolType.headline.copyWith(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w600,
+                  color: schoolColorsOf(context).textTextPrimary,
+                ),
+              ),
               const SizedBox(height: 8),
               if (error != null)
                 Text(

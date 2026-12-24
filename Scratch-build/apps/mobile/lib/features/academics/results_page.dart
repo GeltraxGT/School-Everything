@@ -16,9 +16,12 @@ import 'student_picker.dart';
 /// assessments appear — the server never exposes unpublished marks
 /// here. Absent marks are null, never zero (ADR-012).
 class ResultsPage extends StatefulWidget {
-  const ResultsPage({super.key, required this.apiClient});
+  const ResultsPage({super.key, required this.apiClient, this.initialChildId});
 
   final ApiClient apiClient;
+
+  /// The child picked on Home, so both screens talk about the same one.
+  final String? initialChildId;
 
   @override
   State<ResultsPage> createState() => _ResultsPageState();
@@ -39,6 +42,7 @@ class _ResultsPageState extends State<ResultsPage> {
   void initState() {
     super.initState();
     _repo = AcademicRepository(apiClient: widget.apiClient);
+    _selectedStudentId = widget.initialChildId;
     _load();
   }
 
@@ -52,9 +56,9 @@ class _ResultsPageState extends State<ResultsPage> {
       final selectedId = students.isEmpty
           ? null
           : (_selectedStudentId != null &&
-                      students.any((s) => s.id == _selectedStudentId)
-                  ? _selectedStudentId
-                  : students.first.id);
+                    students.any((s) => s.id == _selectedStudentId)
+                ? _selectedStudentId
+                : students.first.id);
       List<TermItem> terms = const [];
       String? termId;
       List<ReportCard> cards = const [];
@@ -63,10 +67,8 @@ class _ResultsPageState extends State<ResultsPage> {
         final student = students.firstWhere((s) => s.id == selectedId);
         if (student.academicYearId != null) {
           terms = await _repo.fetchTerms(student.academicYearId!);
-          termId = terms
-              .where((t) => t.isActive)
-              .firstOrNull
-              ?.id ??
+          termId =
+              terms.where((t) => t.isActive).firstOrNull?.id ??
               (terms.isEmpty ? null : terms.first.id);
           if (termId != null) {
             cards = await _repo.fetchReportCards(
@@ -74,8 +76,15 @@ class _ResultsPageState extends State<ResultsPage> {
               termId: termId,
             );
           }
+          try {
+            transcript = await _repo.fetchTranscript(
+              studentId: selectedId,
+              academicYearId: student.academicYearId!,
+            );
+          } catch (_) {
+            // The report card still shows without the transcript.
+          }
         }
-        transcript = await _repo.fetchTranscript(selectedId);
       }
       if (!mounted) return;
       setState(() {
@@ -153,7 +162,7 @@ class _ResultsPageState extends State<ResultsPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: SchoolSpacing.xl),
         children: [
           StudentPicker(
             students: _students,
@@ -166,41 +175,44 @@ class _ResultsPageState extends State<ResultsPage> {
           ),
           if (_terms.length > 1)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: DropdownButtonFormField<String>(
-                initialValue: _selectedTermId,
-                decoration: const InputDecoration(
-                  labelText: 'Term',
-                ),
-                items: [
-                  for (final term in _terms)
-                    DropdownMenuItem(
-                      value: term.id,
-                      child: Text(term.name),
-                    ),
-                ],
+              padding: EdgeInsets.fromLTRB(
+                16,
+                _students.length > 1 ? 8 : 16,
+                16,
+                0,
+              ),
+              child: SheetDropdown<String>(
+                label: 'Term',
+                value: _selectedTermId,
+                options: [for (final term in _terms) (term.id, term.name)],
                 onChanged: _selectTerm,
               ),
             ),
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(SchoolSpacing.lg),
               child: Text(
                 _error!.message,
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.error,
-                ),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
           if (card == null)
             ScreenStates.empty(
               title: 'No published results yet',
-              body: 'Only published assessments appear here. Nothing '
+              body:
+                  'Only published assessments appear here. Nothing '
                   'has been published for this term yet.',
             )
           else
             Padding(
-              padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
+              padding: EdgeInsets.fromLTRB(
+                SchoolSpacing.lg,
+                _students.length > 1 || _terms.length > 1
+                    ? SchoolSpacing.sm
+                    : SchoolSpacing.lg,
+                SchoolSpacing.lg,
+                0,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -213,19 +225,14 @@ class _ResultsPageState extends State<ResultsPage> {
                     ].join(' · '),
                     headline: card.overallPercentage == null
                         ? 'No published marks yet'
-                        : '${card.overallPercentage!.toStringAsFixed(1)}%',
+                        : '${formatMarks(card.overallPercentage!)}%',
                   ),
-                  SizedBox(height: SchoolSpacing.md),
+                  const SizedBox(height: SchoolSpacing.sm),
                   for (final mark in card.assessments)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: SchoolSpacing.md),
-                      child: FeedCard(
-                        title: mark.assessmentId,
-                        subtitle: mark.absent
-                            ? 'Absent'
-                            : 'Marks: ${mark.marks?.toString() ?? '—'}',
-                        linkLabel: mark.grade,
-                      ),
+                    _markRow(
+                      title: _transcript.titleOf(mark.assessmentId),
+                      grade: mark.grade,
+                      mark: reportMarkText(mark, _transcript),
                     ),
                 ],
               ),
@@ -234,7 +241,7 @@ class _ResultsPageState extends State<ResultsPage> {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 SchoolSpacing.lg,
-                SchoolSpacing.xl,
+                SchoolSpacing.lg,
                 SchoolSpacing.lg,
                 0,
               ),
@@ -245,30 +252,54 @@ class _ResultsPageState extends State<ResultsPage> {
                     padding: EdgeInsets.only(bottom: SchoolSpacing.sm),
                     child: Text(
                       _transcript!.overallPercentage == null
-                          ? 'TRANSCRIPT'
-                          : 'TRANSCRIPT · '
-                              '${_transcript!.overallPercentage!.toStringAsFixed(1)}%'
-                              '${_transcript!.overallGrade == null ? '' : ' · Grade ${_transcript!.overallGrade}'}',
-                      style: SchoolType.label.copyWith(
-                        color: schoolColorsOf(context).textTextSecondary,
+                          ? 'Transcript'
+                          : 'Transcript · '
+                                '${formatMarks(_transcript!.overallPercentage!)}%'
+                                '${_transcript!.overallGrade == null ? '' : ' · Grade ${_transcript!.overallGrade}'}',
+                      style: SchoolType.headline.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0,
+                        color: schoolColorsOf(context).textTextPrimary,
                       ),
                     ),
                   ),
                   for (final entry in _transcript!.assessments)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: SchoolSpacing.md),
-                      child: FeedCard(
-                        title: entry.title,
-                        subtitle: entry.absent
-                            ? 'Absent'
-                            : '${entry.marks?.toString() ?? '—'} / ${entry.maxMarks}',
-                        linkLabel: entry.grade,
-                      ),
+                    _markRow(
+                      title: entry.title,
+                      grade: entry.grade,
+                      mark: entry.absent
+                          ? 'Absent'
+                          : '${entry.marks == null ? '—' : formatMarks(entry.marks!)}'
+                                ' / ${formatMarks(entry.maxMarks)}',
                     ),
                 ],
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  /// One assessment: name and grade on the left, mark on the right.
+  Widget _markRow({
+    required String title,
+    required String? grade,
+    required String mark,
+  }) {
+    final colors = schoolColorsOf(context);
+    return Card(
+      child: ListTile(
+        minTileHeight: 56,
+        title: Text(title),
+        subtitle: grade == null ? null : Text(grade),
+        trailing: Text(
+          mark,
+          style: SchoolType.body.copyWith(
+            color: colors.textTextPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
     );
   }

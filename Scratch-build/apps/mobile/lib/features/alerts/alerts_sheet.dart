@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/navigation/app_router.dart';
+import '../../core/ui/glass.dart';
+import '../../core/ui/sky.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../notifications/inbox_page.dart';
@@ -14,16 +16,14 @@ import '../notifications/inbox_page.dart';
 /// shows, so no second inbox exists. A notification whose deep
 /// link points at a conversation closes the sheet first, then
 /// navigates to the thread.
-Future<void> showAlertsSheet(
-  BuildContext context,
-  AppRouterDeps deps,
-) {
+Future<void> showAlertsSheet(BuildContext context, AppRouterDeps deps) {
   final colors = schoolColorsOf(context);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: colors.surfaceSurface,
+    backgroundColor: colors.skyCanvas,
+    clipBehavior: Clip.antiAlias,
     shape: RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(SchoolRadius.sheet),
@@ -34,34 +34,49 @@ Future<void> showAlertsSheet(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: SchoolSpacing.sm),
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: colors.surfaceChip,
-                borderRadius: BorderRadius.circular(SchoolRadius.pill),
+          // White header over the canvas body, like an app bar; the
+          // pale round close button would vanish on the canvas.
+          ColoredBox(
+            color: colors.surfaceSurface,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SchoolSpacing.lg,
+                SchoolSpacing.sm,
+                // The 40 circle sits 2 inside its target: 16 in all.
+                SchoolSpacing.lg - 2,
+                SchoolSpacing.sm,
               ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SchoolSpacing.lg,
-              SchoolSpacing.sm,
-              SchoolSpacing.sm,
-              0,
-            ),
-            child: Row(
-              children: [
-                Text('Alerts', style: SchoolType.title),
-                const Spacer(),
-                IconButton(
-                  icon: const Icon(CupertinoIcons.xmark),
-                  tooltip: 'Close alerts',
-                  onPressed: () => Navigator.of(sheetContext).pop(),
-                ),
-              ],
+              child: Column(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: schoolTrack(colors),
+                      borderRadius: BorderRadius.circular(SchoolRadius.pill),
+                    ),
+                  ),
+                  const SizedBox(height: SchoolSpacing.sm),
+                  Row(
+                    children: [
+                      Text(
+                        'Alerts',
+                        style: SchoolType.headline.copyWith(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textTextPrimary,
+                        ),
+                      ),
+                      const Spacer(),
+                      SkyRoundButton(
+                        icon: CupertinoIcons.xmark,
+                        label: 'Close alerts',
+                        onTap: () => Navigator.of(sheetContext).pop(),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(
@@ -71,7 +86,7 @@ Future<void> showAlertsSheet(
               biometric: deps.biometric,
               onOpenConversation: (conversationId) {
                 Navigator.of(sheetContext).pop();
-                GoRouter.of(context).go('/messages/$conversationId');
+                GoRouter.of(context).push('/messages/$conversationId');
               },
             ),
           ),

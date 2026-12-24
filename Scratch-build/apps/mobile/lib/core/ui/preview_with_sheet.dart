@@ -4,8 +4,10 @@ import 'package:flutter/physics.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'glass.dart';
 import 'motion.dart';
 import 'round_icon_button.dart';
+import 'sky.dart';
 
 /// Preview plus draggable settings sheet (CHANGES.md §2.2, §3.2,
 /// ref 5).
@@ -135,17 +137,11 @@ class _PreviewWithSheetState extends State<PreviewWithSheet>
             builder: (context, scrollController) {
               return DecoratedBox(
                 decoration: BoxDecoration(
-                  color: colors.surfaceSurface,
+                  color: colors.skySheet,
                   borderRadius: BorderRadius.vertical(
                     top: Radius.circular(SchoolRadius.sheet),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.textTextPrimary.withValues(alpha: 0.12),
-                      offset: Offset(0, -SchoolSpacing.xs),
-                      blurRadius: SchoolSpacing.xl,
-                    ),
-                  ],
+                  border: skyEdge(context),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -171,7 +167,7 @@ class _PreviewWithSheetState extends State<PreviewWithSheet>
                                   height: SchoolSpacing.xs + 1,
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
-                                      color: colors.surfaceChip,
+                                      color: schoolTrack(colors),
                                       borderRadius: BorderRadius.circular(
                                         SchoolRadius.pill,
                                       ),
@@ -185,6 +181,8 @@ class _PreviewWithSheetState extends State<PreviewWithSheet>
                               Text(
                                 widget.title!,
                                 style: SchoolType.title.copyWith(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
                                   color: colors.textTextPrimary,
                                 ),
                               ),
@@ -203,24 +201,13 @@ class _PreviewWithSheetState extends State<PreviewWithSheet>
                           SchoolSpacing.lg,
                           SchoolSpacing.lg + bottomInset,
                         ),
-                        child: SizedBox(
-                          height: SchoolSpacing.xxxl + SchoolSpacing.xs,
+                        child: ConstrainedBox(
+                          // Grows with large text instead of clipping it.
+                          constraints: const BoxConstraints(
+                            minHeight: SchoolSpacing.xxxl + SchoolSpacing.sm,
+                          ),
                           child: FilledButton(
                             onPressed: widget.onPrimary,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: colors.brandPrimary,
-                              foregroundColor: colors.brandOnPrimary,
-                              disabledBackgroundColor: colors.surfaceChip,
-                              disabledForegroundColor: colors.textTextMuted,
-                              textStyle: SchoolType.body.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(
-                                  SchoolRadius.button,
-                                ),
-                              ),
-                            ),
                             child: Text(widget.primaryLabel!),
                           ),
                         ),

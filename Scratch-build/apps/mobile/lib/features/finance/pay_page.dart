@@ -1,3 +1,4 @@
+import '../../core/ui/pickers.dart';
 import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -176,118 +177,101 @@ class _PayPageState extends State<PayPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : invoice == null
-                  ? ScreenStates.empty(
-                      title: 'Invoice not found',
-                      body: 'This invoice is not available.',
-                    )
-                  : _payment != null
-                      ? _success(context)
-                      : ListView(
-                          padding: EdgeInsets.all(SchoolSpacing.lg),
-                          children: [
-                            ObjectCard(
-                              title: 'Invoice ${invoice.invoiceNumber}',
-                              status: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  DetailRow(
-                                    label: 'Outstanding',
-                                    value: invoice.outstanding.display,
-                                  ),
-                                  DetailRow(
-                                    label: 'Total',
-                                    value: invoice.total.display,
-                                  ),
-                                  DetailRow(
-                                    label: 'Due date',
-                                    value: formatIsoDate(invoice.dueDate),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(height: SchoolSpacing.lg),
-                            if (!invoice.isPayable)
-                              Text(
-                                'This invoice is ${invoice.status} and cannot take a payment.',
-                              )
-                            else ...[
-                              TextField(
-                                controller: _amountController,
-                                decoration: InputDecoration(
-                                  labelText:
-                                      'Amount (${invoice.currency})',
-                                  helperText:
-                                      'For example 8500.50. No card details here.',
-                                ),
-                                keyboardType:
-                                    const TextInputType.numberWithOptions(
-                                  decimal: true,
-                                ),
-                              ),
-                              SizedBox(height: SchoolSpacing.md),
-                              DropdownButtonFormField<String>(
-                                initialValue: _method,
-                                decoration: const InputDecoration(
-                                  labelText: 'Method',
-                                ),
-                                items: [
-                                  for (final m in _methods)
-                                    DropdownMenuItem(
-                                      value: m,
-                                      child: Text(m),
-                                    ),
-                                ],
-                                onChanged: (v) {
-                                  if (v != null) {
-                                    setState(() => _method = v);
-                                  }
-                                },
-                              ),
-                              if (_method == 'gateway') ...[
-                                SizedBox(height: SchoolSpacing.md),
-                                TextField(
-                                  controller: _referenceController,
-                                  decoration: const InputDecoration(
-                                    labelText:
-                                        'Gateway reference (optional)',
-                                    helperText:
-                                        'A gateway reference only, never card data.',
-                                  ),
-                                ),
-                              ],
-                              if (_paymentError != null) ...[
-                                SizedBox(height: SchoolSpacing.md),
-                                Text(
-                                  _paymentError!,
-                                  style: SchoolType.body.copyWith(
-                                    color: schoolColorsOf(
-                                      context,
-                                    ).statusDanger,
-                                  ),
-                                ),
-                              ],
-                              SizedBox(height: SchoolSpacing.lg),
-                              FilledButton(
-                                style: FilledButton.styleFrom(
-                                  minimumSize: Size.fromHeight(
-                                    SchoolSpacing.xxxl + SchoolSpacing.xs,
-                                  ),
-                                  shape: const StadiumBorder(),
-                                ),
-                                onPressed:
-                                    _submitting ? null : _pay,
-                                child: Text(
-                                  _submitting
-                                      ? 'Recording payment…'
-                                      : 'Pay ${invoice.outstanding.display}',
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : invoice == null
+          ? ScreenStates.empty(
+              title: 'Invoice not found',
+              body: 'This invoice is not available.',
+            )
+          : _payment != null
+          ? _success(context)
+          : ListView(
+              padding: EdgeInsets.all(SchoolSpacing.lg),
+              children: [
+                ObjectCard(
+                  title: 'Invoice ${invoice.invoiceNumber}',
+                  status: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DetailRow(
+                        label: 'Outstanding',
+                        value: invoice.outstanding.rupees,
+                      ),
+                      DetailRow(label: 'Total', value: invoice.total.rupees),
+                      DetailRow(
+                        label: 'Due date',
+                        value: formatIsoDate(invoice.dueDate),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: SchoolSpacing.lg),
+                if (!invoice.isPayable)
+                  Text(
+                    'This invoice is ${humanizeStatus(invoice.status).toLowerCase()} and cannot take a payment.',
+                  )
+                else ...[
+                  TextField(
+                    controller: _amountController,
+                    decoration: InputDecoration(
+                      labelText:
+                          'Amount (${invoice.currency == 'INR' ? '₹' : invoice.currency})',
+                      helperText: 'For example 8500.50. No card details here.',
+                      helperMaxLines: 2,
+                    ),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                  ),
+                  SizedBox(height: SchoolSpacing.md),
+                  SheetDropdown<String>(
+                    label: 'Method',
+                    value: _method,
+                    options: [
+                      for (final m in _methods) (m, paymentMethodLabel(m)),
+                    ],
+                    onChanged: (v) {
+                      setState(() => _method = v);
+                    },
+                  ),
+                  if (_method == 'gateway') ...[
+                    SizedBox(height: SchoolSpacing.md),
+                    TextField(
+                      controller: _referenceController,
+                      decoration: const InputDecoration(
+                        labelText: 'Gateway reference (optional)',
+                        helperText:
+                            'A gateway reference only, never card data.',
+                      ),
+                    ),
+                  ],
+                  if (_paymentError != null) ...[
+                    SizedBox(height: SchoolSpacing.md),
+                    Text(
+                      _paymentError!,
+                      style: SchoolType.body.copyWith(
+                        color: schoolColorsOf(context).statusDanger,
+                      ),
+                    ),
+                  ],
+                  SizedBox(height: SchoolSpacing.lg),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: Size.fromHeight(
+                        SchoolSpacing.xxxl + SchoolSpacing.sm,
+                      ),
+                      shape: const StadiumBorder(),
+                    ),
+                    onPressed: _submitting ? null : _pay,
+                    child: Text(
+                      _submitting
+                          ? 'Recording payment…'
+                          : 'Pay ${invoice.outstanding.rupees}',
+                    ),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 
@@ -301,24 +285,22 @@ class _PayPageState extends State<PayPage> {
           status: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              DetailRow(label: 'Amount', value: payment.amount.display),
-              DetailRow(label: 'Method', value: payment.method),
-              if (payment.receiptId != null)
-                DetailRow(label: 'Receipt', value: payment.receiptId!),
+              DetailRow(label: 'Amount', value: payment.amount.rupees),
+              DetailRow(
+                label: 'Method',
+                value: paymentMethodLabel(payment.method),
+              ),
             ],
           ),
         ),
         SizedBox(height: SchoolSpacing.lg),
         FilledButton(
           style: FilledButton.styleFrom(
-            minimumSize: Size.fromHeight(
-              SchoolSpacing.xxxl + SchoolSpacing.xs,
-            ),
+            minimumSize: Size.fromHeight(SchoolSpacing.xxxl + SchoolSpacing.sm),
             shape: const StadiumBorder(),
           ),
-          onPressed: () => context.go(
-            '/fees/invoices/${widget.invoiceId}/receipt',
-          ),
+          onPressed: () =>
+              context.go('/fees/invoices/${widget.invoiceId}/receipt'),
           child: const Text('View receipt'),
         ),
         SizedBox(height: SchoolSpacing.sm),

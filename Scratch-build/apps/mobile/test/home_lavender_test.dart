@@ -24,9 +24,18 @@ import 'package:school_platform/features/home/home_models.dart';
 import 'package:school_platform/theme/theme_mode.dart';
 
 import 'app_router_test.dart'
-    show LenientFakeClient, buildAuth, depsFor, pageHandlers;
+    show
+        LenientFakeClient,
+        buildAuth,
+        depsFor,
+        pageHandlers,
+        studentTimetableResponse;
 import 'bento_live_test.dart'
-    show bentoDashboardScript, bentoHandlers, bentoStudentJson;
+    show
+        bentoDashboardScript,
+        bentoHandlers,
+        bentoInvoiceJson,
+        bentoStudentJson;
 import 'finance_repository_test.dart' show apiWithFake;
 import 'chat_repository_test.dart' show conversationJson, messageJson, pageOf;
 import 'test_client.dart';
@@ -99,7 +108,7 @@ Future<GoRouter> learningRouter(http.Response timetableResponse) async {
   await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final handlers = pageHandlers();
-  handlers['/api/v1/timetable'] = (_) => timetableResponse;
+  handlers['/api/v1/timetable/students/child-1'] = (_) => timetableResponse;
   final deps = depsFor(
     auth: built.auth,
     repo: built.repo,
@@ -159,7 +168,49 @@ void main() {
       expect(find.text('Nothing to show yet'), findsNothing);
     });
 
-    testWidgets('the overview fits a phone without scrolling', (tester) async {
+    testWidgets('late fees come first on Home, from the real invoices', (
+      tester,
+    ) async {
+      final api = ApiClient(
+        baseUrl: Uri.parse('http://localhost:8080'),
+        httpClient: LenientFakeClient({
+          '/api/v1/students': (_) =>
+              jsonResponse(pageOf([bentoStudentJson()]), 200),
+          '/api/v1/finance/invoices': (_) => jsonResponse(
+            pageOf([
+              {...bentoInvoiceJson(), 'due_date': '2026-06-15'},
+            ]),
+            200,
+          ),
+        }),
+        maxAttempts: 1,
+      );
+      await tester.pumpWidget(
+        wrap(
+          DashboardPage(
+            apiClient: api,
+            currentUserId: 'user-1',
+            initialChildId: 'child-1',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final notice = find.bySemanticsLabel(RegExp('^Fees not paid: ₹6,000'));
+      expect(
+        tester.getTopLeft(notice).dy,
+        lessThan(
+          tester.getTopLeft(find.bySemanticsLabel(RegExp('^Homework: '))).dy,
+        ),
+      );
+      expect(
+        tester.getTopLeft(notice).dy,
+        lessThan(tester.getTopLeft(find.text('Timetable not loaded')).dy),
+      );
+    });
+
+    testWidgets('the first row shows at once and every row can be reached', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(402, 874);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -175,9 +226,12 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      // The last tile row sits fully inside the viewport.
-      final events = tester.getRect(find.bySemanticsLabel(RegExp('^Events: ')));
-      expect(events.bottom, lessThanOrEqualTo(874));
+      final first = find.bySemanticsLabel(RegExp('^Timetable: '));
+      expect(tester.getRect(first).bottom, lessThanOrEqualTo(874));
+      final last = find.bySemanticsLabel(RegExp('^Events: '));
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(last).bottom, lessThanOrEqualTo(874));
     });
 
     testWidgets('each tile opens its full detail in a sheet', (tester) async {
@@ -261,6 +315,10 @@ void main() {
         find.bySemanticsLabel(RegExp(r'^Maths: Exercise 6\.2.*\. Done')),
         findsOneWidget,
       );
+      // Home's own card follows the tick.
+      Navigator.of(tester.element(find.byType(BottomSheet))).pop();
+      await tester.pumpAndSettle();
+      expect(find.text('2 due'), findsOneWidget);
     });
   });
 
@@ -304,7 +362,7 @@ void main() {
       );
     });
 
-    testWidgets('an overdue fee puts a Pay pill on the child card', (
+    testWidgets('an overdue fee says where to pay on the child card', (
       tester,
     ) async {
       final child = HomeChild(id: 'child-1', name: 'Riya Singh');
@@ -336,9 +394,9 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Pay ₹6,000'), findsOneWidget);
+      expect(find.textContaining('school fees department.'), findsOneWidget);
       expect(find.text('See attendance'), findsNothing);
-      await tester.tap(find.text('Pay ₹6,000'));
+      await tester.tap(find.text('See invoice'));
       expect(tapped, ['/fees/invoices/inv-overdue']);
     });
 
@@ -434,14 +492,11 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      // Exactly what the backend returns for a parent: gap 3
-      // option (i) lets reads accept academics.structure.read,
-      // which the parent preset does not hold.
       final router = await learningRouter(
         jsonResponse(
           errorBody(
             'identity.forbidden',
-            'Permission academics.timetable.manage or academics.structure.read is required.',
+            'Permission students.record.read is required.',
           ),
           403,
         ),
@@ -451,7 +506,7 @@ void main() {
       router.go('/learning');
       await tester.pumpAndSettle();
       expect(find.text('Timetable coming soon'), findsOneWidget);
-      expect(find.text('08:00–08:45'), findsNothing);
+      expect(find.text('08:00'), findsNothing);
     });
 
     testWidgets('the same route renders when the read is allowed', (
@@ -461,30 +516,13 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final router = await learningRouter(
-        jsonResponse(
-          pageOf([
-            {
-              'id': 'slot-1',
-              'structure_id': 'struct-1',
-              'subject_id': 'subj-1',
-              'staff_user_id': 'teacher-1',
-              'day_of_week': DateTime.now().weekday,
-              'starts_at': '08:00',
-              'ends_at': '08:45',
-              'status': 'scheduled',
-              'room': 'Room 8-A',
-            },
-          ]),
-          200,
-        ),
-      );
+      final router = await learningRouter(studentTimetableResponse(Uri()));
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       router.go('/learning');
       await tester.pumpAndSettle();
       expect(find.text('Timetable coming soon'), findsNothing);
-      expect(find.text('08:00–08:45'), findsWidgets);
+      expect(find.text('Social Studies'), findsWidgets);
     });
   });
 }

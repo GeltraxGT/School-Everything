@@ -30,7 +30,7 @@ Future<GoRouter> routerWithTimetableForbidden() async {
   await built.auth.login(identifier: 'riya@example.school', password: 'secret');
   expect(built.auth.status, AuthStatus.authenticated);
   final handlers = pageHandlers();
-  handlers['/api/v1/timetable'] = (_) => jsonResponse(
+  handlers['/api/v1/timetable/students/child-1'] = (_) => jsonResponse(
     errorBody('identity.forbidden', 'Timetable is not available.'),
     403,
   );
@@ -59,7 +59,7 @@ void main() {
       expect(pill.items.map((i) => i.label).toList(), [
         'Home',
         'Learning',
-        'Pay',
+        'Fees',
         'Messages',
       ]);
       final shell = tester.widget<Scaffold>(
@@ -69,7 +69,7 @@ void main() {
         ),
       );
       expect(shell.extendBody, isTrue);
-      for (final label in ['Home', 'Learning', 'Pay', 'Messages']) {
+      for (final label in ['Home', 'Learning', 'Fees', 'Messages']) {
         expect(find.bySemanticsLabel(label), findsOneWidget);
       }
       expect(pill.items.map((i) => i.label), isNot(contains('Me')));
@@ -80,7 +80,7 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.bySemanticsLabel('Pay'));
+      await tester.tap(find.bySemanticsLabel('Fees'));
       await tester.pumpAndSettle();
       expect(find.byType(FeesPage), findsOneWidget);
 
@@ -105,9 +105,14 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(currentLocation(router), '/me');
       expect(find.byType(ProfilePage), findsOneWidget);
       expect(find.byType(FloatingPillNav), findsNothing);
+
+      // Me is pushed over the shell, so back returns to the tab.
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfilePage), findsNothing);
+      expect(find.byType(FloatingPillNav), findsOneWidget);
     });
 
     testWidgets('the bell opens the Alerts inbox as a sheet', (tester) async {
@@ -138,17 +143,28 @@ void main() {
       expect(find.text('Link a child'), findsOneWidget);
       expect(find.text('Apply leave'), findsOneWidget);
       expect(find.text('Upload document'), findsOneWidget);
-      expect(find.text('Pay fee'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Fees due'),
+        ),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('Pay fee in the + sheet goes to /fees', (tester) async {
+    testWidgets('Fees due in the + sheet goes to /fees', (tester) async {
       final router = await routerFor(['parent']);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 
       await tester.tap(find.bySemanticsLabel('Quick actions'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Pay fee'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Fees due'),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(find.byType(FeesPage), findsOneWidget);
       expect(currentLocation(router).split('?').first, '/fees');
@@ -242,7 +258,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(TimetablePage), findsOneWidget);
         expect(find.text('Timetable coming soon'), findsNothing);
-        expect(find.text('08:00–08:45'), findsOneWidget);
+        expect(find.text('Social Studies'), findsOneWidget);
       },
     );
 

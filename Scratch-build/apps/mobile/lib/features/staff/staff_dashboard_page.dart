@@ -5,11 +5,10 @@ import 'package:go_router/go_router.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
-import '../../core/ui/illustrations.dart';
 import '../../core/ui/glass.dart';
-import '../../core/ui/large_title.dart';
 import '../../core/ui/motion.dart';
-import '../../core/ui/object_card.dart';
+import '../../core/ui/sky.dart';
+import '../../core/ui/large_title.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
@@ -215,7 +214,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   void _openAttendance(PeriodItem p) {
     final period = Uri.encodeQueryComponent(p.startsAt);
     final slot = Uri.encodeQueryComponent(p.slotId);
-    context.go(
+    context.push(
       '/classes/${p.structureId}/attendance?period=$period&slot=$slot',
     );
   }
@@ -237,12 +236,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   Widget _caps(String text) {
     final colors = schoolColorsOf(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        SchoolSpacing.lg,
-        SchoolSpacing.xl,
-        SchoolSpacing.lg,
-        SchoolSpacing.sm,
-      ),
+      padding: EdgeInsets.fromLTRB(0, SchoolSpacing.xl, 0, SchoolSpacing.sm),
       child: Text(
         text,
         style: SchoolType.headline.copyWith(
@@ -257,269 +251,240 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   @override
   Widget build(BuildContext context) {
     if (_loadError != null) {
-      return ScreenStates.error(_loadError!, onRetry: _load);
+      return SkyHomeNotice(
+        child: ScreenStates.error(_loadError!, onRetry: _load),
+      );
     }
+    if (_loading) return SkyHomeNotice(child: ScreenStates.loading());
     final colors = schoolColorsOf(context);
     final now = _now();
-    if (_loading) {
-      return ListView(
-        padding: EdgeInsets.only(
-          top: SchoolSpacing.lg,
-          bottom: SchoolSpacing.lg,
-        ),
-        physics: const NeverScrollableScrollPhysics(),
+    final n = _periods.length;
+    final marked = _periods.where((p) => p.done).length;
+    final next = _periods.where((p) => !p.done).firstOrNull;
+    final body = SchoolType.body.copyWith(color: colors.textTextSecondary);
+
+    return SkyHomeScroll(
+      onRefresh: _load,
+      header: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Shimmer(
-                child: Container(
-                  width: 220,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    color: colors.surfaceChip,
-                    borderRadius: BorderRadius.circular(SchoolRadius.control),
-                  ),
-                ),
+          if (!ShellTitleScope.of(context))
+            Padding(
+              padding: const EdgeInsets.all(SchoolSpacing.lg),
+              child: Semantics(
+                header: true,
+                child: ShellTitle(_greeting(now), color: colors.skyOn),
               ),
             ),
-          ),
-          SizedBox(height: SchoolSpacing.lg),
-          PeriodStrip.skeleton(),
+          SkyDateLine(_caption(now)),
         ],
-      );
-    }
-    final padH = EdgeInsets.symmetric(horizontal: SchoolSpacing.lg);
-    final header = <Widget>[
-      // The shell's top bar already greets by name.
-      if (!ShellTitleScope.of(context))
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            SchoolSpacing.lg,
-            SchoolSpacing.sm,
-            SchoolSpacing.lg,
-            0,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    _greeting(now),
-                    style: SchoolType.display.copyWith(
-                      color: colors.textTextPrimary,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      Padding(
-        padding: EdgeInsets.fromLTRB(
-          SchoolSpacing.lg,
-          SchoolSpacing.xs,
-          SchoolSpacing.lg,
-          SchoolSpacing.lg,
-        ),
-        child: Text(
-          _caption(now),
-          style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
+      ),
+      hero: SkyStagger(
+        index: 0,
+        child: _Registers(
+          total: n,
+          marked: marked,
+          next: next,
+          period: next == null ? 0 : _periods.indexOf(next) + 1,
+          onMark: _openAttendance,
         ),
       ),
-    ];
-    if (_periods.isEmpty) {
-      return RefreshIndicator(
-        onRefresh: _load,
-        child: ListView(
-          children: [
-            ...header,
-            ScreenStates.empty(
-              title: 'No classes today. Enjoy the break.',
-              body: 'Your timetable has nothing scheduled for today.',
-              illustration: SchoolIllustrations.image(
-                SchoolIllustrations.timetable,
-                height: 120,
-                semanticsLabel: 'Timetable illustration',
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    PeriodItem? next;
-    for (final p in _periods) {
-      if (!p.done) {
-        next = p;
-        break;
-      }
-    }
-    final nextTitle = next == null
-        ? null
-        : 'Mark attendance · ${next.classLabel} ${next.subjectName}'.trim();
-    return RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 120),
-        children: [
-          ...header,
+      children: [
+        if (n > 0) ...[
+          _caps("Today's classes"),
           PeriodStrip(periods: _periods, now: now, onOpen: _openAttendance),
-          SizedBox(height: SchoolSpacing.lg),
-          Padding(
-            padding: padH,
-            child: next == null
-                ? ObjectCard(
-                    title: 'All registers done for today ✓',
-                    trailingImage: SchoolIllustrations.image(
-                      SchoolIllustrations.attendance,
-                      semanticsLabel: 'Attendance illustration',
-                    ),
-                  )
-                : _NextRegister(
-                    title: nextTitle!,
-                    onMark: () => _openAttendance(next!),
-                  ),
-          ),
-          _caps('Needs you'),
-          if (_pendingCorrections == 0)
+        ],
+        _caps('Needs you'),
+        SkyStagger(
+          index: 4,
+          child: _pendingCorrections == 0
+              ? HomeCard(child: Text('Nothing waiting on you.', style: body))
+              : _ActionCard(
+                  icon: CupertinoIcons.checkmark_seal,
+                  title: 'Attendance corrections',
+                  caption: 'Approve or reject each one',
+                  count: _pendingCorrections,
+                  onTap: () => context.go('/approvals'),
+                ),
+        ),
+        _caps('Notices'),
+        if (_notices.isEmpty)
+          HomeCard(child: Text('No notices yet.', style: body))
+        else ...[
+          for (final (i, x) in _notices.indexed)
             Padding(
-              padding: padH,
-              child: Text(
-                'Nothing waiting on you.',
-                style: SchoolType.body.copyWith(
-                  color: colors.textTextSecondary,
-                ),
-              ),
-            )
-          else
-            _rowCard([
-              ListTile(
-                leading: IconBadge(
-                  icon: CupertinoIcons.checkmark_seal_fill,
-                  color: colors.subjectsPe,
-                  size: 36,
-                ),
-                title: Text(
-                  _pendingCorrections == 1
-                      ? 'Review 1 attendance correction'
-                      : 'Review $_pendingCorrections attendance corrections',
-                ),
-                trailing: Icon(
-                  CupertinoIcons.chevron_right,
-                  size: 16,
-                  color: colors.textTextMuted,
-                ),
-                onTap: () => context.go('/approvals'),
-              ),
-            ]),
-          if (_notices.isEmpty) ...[
-            _caps('Notices'),
-            Padding(
-              padding: padH,
-              child: Text(
-                'No notices yet.',
-                style: SchoolType.body.copyWith(
-                  color: colors.textTextSecondary,
-                ),
-              ),
-            ),
-          ] else ...[
-            _caps('Notices'),
-            _rowCard([
-              for (final n in _notices)
-                ListTile(
-                  leading: IconBadge(
-                    icon: CupertinoIcons.doc_text_fill,
-                    color: colors.subjectsEnglish,
-                    size: 36,
-                  ),
-                  title: Text(
-                    n.displayTitle(),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+              padding: const EdgeInsets.only(bottom: SchoolSpacing.sm),
+              child: SkyStagger(
+                index: i + 5,
+                child: _ActionCard(
+                  icon: CupertinoIcons.doc_text,
+                  title: x.displayTitle(),
                   onTap: () => context.go('/messages'),
                 ),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: SchoolSpacing.xs),
-                  child: TextButton(
-                    onPressed: () => context.go('/messages'),
-                    child: const Text('See all'),
-                  ),
-                ),
               ),
-            ]),
-          ],
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => context.go('/messages'),
+              child: const Text('See all'),
+            ),
+          ),
         ],
-      ),
+      ],
     );
   }
+}
 
-  Widget _rowCard(List<Widget> rows) {
-    final colors = schoolColorsOf(context);
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(SchoolRadius.card),
-          boxShadow: cardShadow(context),
-        ),
-        child: Material(
-          color: colors.surfaceSurface,
-          borderRadius: BorderRadius.circular(SchoolRadius.card),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: rows,
-          ),
-        ),
+/// The next register to mark, over one bar per register today.
+class _Registers extends StatelessWidget {
+  const _Registers({
+    required this.total,
+    required this.marked,
+    required this.next,
+    required this.period,
+    required this.onMark,
+  });
+
+  final int total, marked, period;
+  final PeriodItem? next;
+  final void Function(PeriodItem period) onMark;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = schoolColorsOf(context);
+    final title = SchoolType.title.copyWith(
+      fontWeight: FontWeight.w600,
+      color: c.textTextPrimary,
+    );
+    final body = SchoolType.body.copyWith(color: c.textTextSecondary);
+    final next = this.next;
+    return HomeCard(
+      lifted: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (total == 0) ...[
+            Text('No classes today. Enjoy the break.', style: title),
+            const SizedBox(height: SchoolSpacing.xs),
+            Text('Your timetable has nothing scheduled.', style: body),
+          ] else if (next == null) ...[
+            Row(
+              children: [
+                const _Tick(),
+                const SizedBox(width: SchoolSpacing.md),
+                Expanded(child: Text('All registers marked', style: title)),
+              ],
+            ),
+            const SizedBox(height: SchoolSpacing.lg),
+          ] else ...[
+            Text(
+              'Mark attendance · ${next.classLabel} ${next.subjectName}'.trim(),
+              style: title,
+            ),
+            const SizedBox(height: SchoolSpacing.xs),
+            Text(
+              'Period $period · ${next.startsAt} – ${next.endsAt}',
+              style: body,
+            ),
+            const SizedBox(height: SchoolSpacing.lg),
+          ],
+          if (total > 0) ...[
+            StepBar(total: total, value: marked.toDouble()),
+            const SizedBox(height: SchoolSpacing.sm),
+            Text(
+              '$marked of $total registers marked',
+              style: SchoolType.caption.copyWith(color: c.textTextSecondary),
+            ),
+          ],
+          if (next != null) ...[
+            const SizedBox(height: SchoolSpacing.lg),
+            FilledButton(
+              onPressed: () => onMark(next),
+              child: const Text('Mark now'),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-/// The one solid-colour card on the page: the next register to mark.
-class _NextRegister extends StatelessWidget {
-  const _NextRegister({required this.title, required this.onMark});
+/// Green tick that lands with a small pop.
+class _Tick extends StatelessWidget {
+  const _Tick();
 
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+    tween: Tween(begin: 0.6, end: 1),
+    duration: motionDur(context, const Duration(milliseconds: 420)),
+    curve: Curves.easeOutBack,
+    builder: (_, v, child) => Transform.scale(scale: v, child: child),
+    child: Icon(
+      CupertinoIcons.checkmark_circle_fill,
+      size: 32,
+      color: schoolColorsOf(context).statusSuccess,
+    ),
+  );
+}
+
+/// Icon, title, and a count or chevron. The whole card is the button.
+class _ActionCard extends StatelessWidget {
+  const _ActionCard({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+    this.caption,
+    this.count,
+  });
+
+  final IconData icon;
   final String title;
-  final VoidCallback onMark;
+  final String? caption;
+  final int? count;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = schoolColorsOf(context);
-    return Container(
-      padding: const EdgeInsets.all(SchoolSpacing.xl),
-      decoration: BoxDecoration(
-        color: colors.brandPrimary,
-        borderRadius: BorderRadius.circular(SchoolRadius.card),
-        boxShadow: cardShadow(context),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final c = schoolColorsOf(context);
+    return HomeCard(
+      onTap: onTap,
+      child: Row(
         children: [
-          Text(
-            title,
-            style: SchoolType.title.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.4,
-              color: colors.brandOnPrimary,
+          IconBadge(icon: icon, color: c.brandPrimary, size: 44),
+          const SizedBox(width: SchoolSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: SchoolType.body.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: c.textTextPrimary,
+                  ),
+                ),
+                if (caption != null)
+                  Text(
+                    caption!,
+                    style: SchoolType.caption.copyWith(
+                      color: c.textTextSecondary,
+                    ),
+                  ),
+              ],
             ),
           ),
-          const SizedBox(height: SchoolSpacing.lg),
-          FilledButton(
-            onPressed: onMark,
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.brandOnPrimary,
-              foregroundColor: colors.brandPrimary,
+          const SizedBox(width: SchoolSpacing.sm),
+          if (count != null)
+            SoftPill('$count waiting')
+          else
+            Icon(
+              CupertinoIcons.chevron_right,
+              size: 16,
+              color: c.textTextMuted,
             ),
-            child: const Text('Mark now'),
-          ),
         ],
       ),
     );

@@ -159,8 +159,8 @@ void main() {
     expect(find.textContaining('academics.'), findsNothing);
   });
 
-  testWidgets('period pre-selects the session, lands on Mark; Review '
-      'enables once every student is marked', (tester) async {
+  testWidgets('period pre-selects the session, lands on Mark; one '
+      'tap marks all present, the next reviews', (tester) async {
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -182,14 +182,12 @@ void main() {
     await tester.pumpAndSettle();
 
     // Step 2 (Mark) is active.
-    expect(find.text('Mark every student to review'), findsOneWidget);
     FilledButton pill() =>
         tester.widget<FilledButton>(find.byType(FilledButton));
-    expect(pill().onPressed, isNull);
 
     await tester.tap(find.text('Mark all present'));
     await tester.pumpAndSettle();
-    expect(find.text('Review 2 present · 0 absent'), findsOneWidget);
+    expect(find.text('Review · nobody absent'), findsOneWidget);
     expect(pill().onPressed, isNotNull);
 
     await tester.tap(find.byType(FilledButton));

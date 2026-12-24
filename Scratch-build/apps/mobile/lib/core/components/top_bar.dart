@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
+import '../ui/pickers.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../ui/initials_avatar.dart';
@@ -36,6 +37,7 @@ class ShellTopBarActions extends StatelessWidget {
         RoundIconButton(
           icon: CupertinoIcons.add,
           size: 42,
+          onSky: true,
           tooltip: 'Quick actions',
           semanticsLabel: 'Quick actions',
           onPressed: onQuickAction,
@@ -44,16 +46,27 @@ class ShellTopBarActions extends StatelessWidget {
         RoundIconButton(
           icon: CupertinoIcons.bell,
           size: 42,
+          onSky: true,
           tooltip: 'Alerts',
           semanticsLabel: 'Alerts',
           onPressed: onAlerts,
         ),
         const SizedBox(width: SchoolSpacing.sm),
-        InitialsAvatar(
-          name: displayName,
-          semanticsLabel: 'Me',
-          size: 42,
-          onTap: onAvatar,
+        DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: schoolColorsOf(context).skyOn,
+              width: 1.5,
+            ),
+          ),
+          child: InitialsAvatar(
+            name: displayName,
+            semanticsLabel: 'Me',
+            size: 42,
+            onTap: onAvatar,
+          ),
         ),
         const SizedBox(width: SchoolSpacing.lg),
       ],
@@ -155,28 +168,11 @@ class ChildSwitcher extends StatelessWidget {
         overflow: TextOverflow.ellipsis,
       );
     }
-    return DropdownButtonFormField<String>(
-      initialValue: selectedId,
-      decoration: InputDecoration(
-        labelText: 'Child',
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(SchoolRadius.control),
-        ),
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: SchoolSpacing.md,
-          vertical: SchoolSpacing.sm,
-        ),
-      ),
-      items: [
-        for (final child in children)
-          DropdownMenuItem<String>(
-            value: child.value,
-            child: Text(child.label, overflow: TextOverflow.ellipsis),
-          ),
-      ],
-      onChanged: (value) {
-        if (value != null) onSelected(value);
-      },
+    return SheetDropdown<String>(
+      label: 'Child',
+      value: selectedId,
+      options: [for (final child in children) (child.value, child.label)],
+      onChanged: (value) => onSelected(value),
     );
   }
 }
@@ -200,7 +196,8 @@ class ThemeModeSelector extends StatelessWidget {
           label: 'Theme',
           child: Wrap(
             spacing: SchoolSpacing.sm,
-            runSpacing: SchoolSpacing.sm,
+            // The chips' 48 tap targets already space the rows.
+            runSpacing: 0,
             children: [
               for (final option in _themeOptions)
                 ChoiceChip(
@@ -218,15 +215,9 @@ class ThemeModeSelector extends StatelessWidget {
 
   static const List<SwitcherOption<SchoolThemeMode>> _themeOptions = [
     SwitcherOption(value: SchoolThemeMode.lavender, label: 'Default'),
-    SwitcherOption(
-      value: SchoolThemeMode.lavenderDark,
-      label: 'Default dark',
-    ),
+    SwitcherOption(value: SchoolThemeMode.lavenderDark, label: 'Default dark'),
     SwitcherOption(value: SchoolThemeMode.light, label: 'Light'),
     SwitcherOption(value: SchoolThemeMode.dark, label: 'Dark'),
-    SwitcherOption(
-      value: SchoolThemeMode.highContrast,
-      label: 'High contrast',
-    ),
+    SwitcherOption(value: SchoolThemeMode.highContrast, label: 'High contrast'),
   ];
 }

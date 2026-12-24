@@ -86,56 +86,53 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('Receipt ${_receipt.receiptNumber}')),
+      // The number is on the card below.
+      appBar: AppBar(title: const Text('Receipt')),
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(
-                  _error!,
-                  title: 'Could not load receipt',
-                  onRetry: _load,
-                )
-              : RefreshIndicator(
-                  onRefresh: _load,
-                  child: ListView(
-                    padding: EdgeInsets.all(SchoolSpacing.lg),
-                    children: [
-                      ObjectCard(
-                        title: 'Receipt ${_receipt.receiptNumber}',
-                        status: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            DetailRow(
-                              label: 'Amount',
-                              value: _receipt.amount.display,
-                            ),
-                            DetailRow(
-                              label: 'Issued',
-                              value: shortDateTime(_receipt.issuedAt),
-                            ),
-                            DetailRow(
-                              label: 'Payment',
-                              value: _receipt.paymentId,
-                            ),
-                            DetailRow(
-                              label: 'Invoice',
-                              value: _invoice == null
-                                  ? _receipt.invoiceId
-                                  : 'Invoice ${_invoice!.invoiceNumber}',
-                            ),
-                          ],
+          ? ScreenStates.error(
+              _error!,
+              title: 'Could not load receipt',
+              onRetry: _load,
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: EdgeInsets.all(SchoolSpacing.lg),
+                children: [
+                  ObjectCard(
+                    title: 'Receipt ${_receipt.receiptNumber}',
+                    status: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        DetailRow(
+                          label: 'Amount',
+                          value: _receipt.amount.rupees,
                         ),
-                      ),
-                      if (_invoice != null) ...[
-                        SizedBox(height: SchoolSpacing.lg),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            minimumSize: Size.fromHeight(
-                              SchoolSpacing.xxxl + SchoolSpacing.xs,
-                            ),
-                            shape: const StadiumBorder(),
+                        DetailRow(
+                          label: 'Issued',
+                          value: shortDateTime(_receipt.issuedAt),
+                        ),
+                        if (_invoice != null)
+                          DetailRow(
+                            label: 'Invoice',
+                            value: _invoice!.invoiceNumber,
                           ),
-                          onPressed: () => Navigator.of(context).push(
+                      ],
+                    ),
+                  ),
+                  if (_invoice != null) ...[
+                    SizedBox(height: SchoolSpacing.lg),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: Size.fromHeight(
+                          SchoolSpacing.xxxl + SchoolSpacing.sm,
+                        ),
+                        shape: const StadiumBorder(),
+                      ),
+                      onPressed: () =>
+                          Navigator.of(context, rootNavigator: true).push(
                             MaterialPageRoute(
                               builder: (context) => InvoiceDetailPage(
                                 apiClient: widget.apiClient,
@@ -143,12 +140,12 @@ class _ReceiptDetailPageState extends State<ReceiptDetailPage> {
                               ),
                             ),
                           ),
-                          child: const Text('Open invoice'),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+                      child: const Text('Open invoice'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
     );
   }
 }

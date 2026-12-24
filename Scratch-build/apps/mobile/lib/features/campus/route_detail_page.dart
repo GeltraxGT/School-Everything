@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/campus_models.dart';
 import '../../core/network/api_client.dart';
+import '../academics/academic_repository.dart';
 import '../home/screen_states.dart';
 import 'campus_repository.dart';
 import 'campus_widgets.dart';
@@ -31,6 +32,7 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
   TransportRoute? _route;
   List<TransportStop> _stops = const [];
   List<TransportAssignment> _assignments = const [];
+  Map<String, String> _names = const {};
   ApiError? _error;
   bool _loading = true;
 
@@ -50,13 +52,20 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       final route = await _repo.fetchRoute(widget.routeId);
       final stops = await _repo.fetchRouteStops(route.id);
       final assignments = await _repo.fetchAssignments();
+      final riders = assignments
+          .where((a) => a.routeId == route.id)
+          .toList(growable: false);
+      final names = riders.isEmpty
+          ? const <String, String>{}
+          : await AcademicRepository(
+              apiClient: widget.apiClient,
+            ).fetchStudentNames(riders.map((a) => a.studentId));
       if (!mounted) return;
       setState(() {
         _route = route;
         _stops = stops;
-        _assignments = assignments
-            .where((a) => a.routeId == route.id)
-            .toList(growable: false);
+        _assignments = riders;
+        _names = names;
         _loading = false;
       });
     } catch (e) {
@@ -76,92 +85,85 @@ class _RouteDetailPageState extends State<RouteDetailPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(_error!, onRetry: _load)
-              : route == null
-                  ? ScreenStates.empty(
-                      title: 'Route not found',
-                      body: 'This route is not available.',
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView(
-                        padding: const EdgeInsets.all(16),
+          ? ScreenStates.error(_error!, onRetry: _load)
+          : route == null
+          ? ScreenStates.empty(
+              title: 'Route not found',
+              body: 'This route is not available.',
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Card(
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    route.displayName,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.titleMedium,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  DetailRow(
-                                    label: 'From',
-                                    value: route.startPoint,
-                                  ),
-                                  DetailRow(
-                                    label: 'To',
-                                    value: route.endPoint,
-                                  ),
-                                  DetailRow(
-                                    label: 'Status',
-                                    value: route.status,
-                                  ),
-                                  if (route.estimatedDurationMinutes != null)
-                                    DetailRow(
-                                      label: 'Estimated duration',
-                                      value:
-                                          '${route.estimatedDurationMinutes} min',
-                                    ),
-                                ],
-                              ),
+                          Text(
+                            route.displayName,
+                            style: cardTitleStyle(context),
+                          ),
+                          const SizedBox(height: 8),
+                          DetailRow(label: 'From', value: route.startPoint),
+                          DetailRow(label: 'To', value: route.endPoint),
+                          DetailRow(
+                            label: 'Status',
+                            value: humanizeStatus(route.status),
+                          ),
+                          if (route.estimatedDurationMinutes != null)
+                            DetailRow(
+                              label: 'Estimated duration',
+                              value: '${route.estimatedDurationMinutes} min',
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Stops',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          if (_stops.isEmpty)
-                            const Text('No stops listed for this route.')
-                          else
-                            for (final stop in _stops)
-                              Card(
-                                child: ListTile(
-                                  title: Text(stop.name),
-                                  subtitle: Text(
-                                    'Stop ${stop.sequence}${stop.pickupTime == null ? '' : ' · pickup ${stop.pickupTime}'}',
-                                  ),
-                                ),
-                              ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'Riders (${_assignments.length})',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 8),
-                          if (_assignments.isEmpty)
-                            const Text('No riders assigned to this route.')
-                          else
-                            for (final a in _assignments)
-                              Card(
-                                child: ListTile(
-                                  title: Text(a.studentId),
-                                  subtitle: Text(
-                                    'Pickup ${a.pickupStatus} · Drop ${a.dropStatus}',
-                                  ),
-                                ),
-                              ),
                         ],
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('Stops', style: sectionTitleStyle(context)),
+                  const SizedBox(height: 8),
+                  if (_stops.isEmpty)
+                    const Text('No stops listed for this route.')
+                  else
+                    for (final stop in _stops)
+                      Card(
+                        child: ListTile(
+                          title: Text(
+                            stop.name,
+                            style: cardTitleStyle(context),
+                          ),
+                          subtitle: Text(
+                            'Stop ${stop.sequence}${stop.pickupTime == null ? '' : ' · pickup ${stop.pickupTime}'}',
+                          ),
+                        ),
+                      ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Riders (${_assignments.length})',
+                    style: sectionTitleStyle(context),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_assignments.isEmpty)
+                    const Text('No riders assigned to this route.')
+                  else
+                    for (final a in _assignments)
+                      Card(
+                        child: ListTile(
+                          title: Text(
+                            _names[a.studentId] ?? 'Student',
+                            style: cardTitleStyle(context),
+                          ),
+                          subtitle: Text(
+                            'Pickup ${humanizeStatus(a.pickupStatus)} · Drop ${humanizeStatus(a.dropStatus)}',
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
     );
   }
 }

@@ -58,7 +58,9 @@ class EditorialTabs extends StatelessWidget {
                   heightFactor: 1,
                   child: DecoratedBox(
                     decoration: ShapeDecoration(
-                      color: enabled ? colors.brandPrimary : colors.surfaceChip,
+                      color: enabled
+                          ? colors.brandPrimary
+                          : schoolTrack(colors),
                       shape: const StadiumBorder(),
                     ),
                   ),

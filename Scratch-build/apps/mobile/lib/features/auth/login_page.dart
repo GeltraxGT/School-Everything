@@ -1,20 +1,17 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/auth/auth_state.dart';
 import '../../core/auth/biometric_unlock.dart';
 import '../../core/errors/api_error.dart';
-import '../../core/ui/illustrations.dart';
 import '../../core/ui/ui.dart';
-import '../../core/ui/glass.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 
-/// Login screen (phoneUI §1, refs 9 and 8). No app bar: a lavender
-/// canvas with the sign-in illustration, a Display title, and a
-/// white sheet holding two filled fields and a primary pill. The
-/// pill stays disabled until both fields hold text.
+/// Login screen. No app bar: the full sky with the app name and one
+/// line of welcome, then a sheet that fills to the bottom holding two
+/// filled fields and the black "Sign in" button. The button stays disabled until both fields hold text.
 ///
 /// First login works without biometrics; biometric re-entry is
 /// offered only after a successful password login, and only with
@@ -35,20 +32,12 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage>
-    with SingleTickerProviderStateMixin {
+class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _identifier = TextEditingController();
   final _password = TextEditingController();
   bool _obscurePassword = true;
   bool _submitting = false;
-
-  /// Sheet entrance: a spring from the bottom (kSheetSpring). Under
-  /// reduced motion it jumps to rest.
-  late final AnimationController _sheet = AnimationController.unbounded(
-    vsync: this,
-  );
-  bool _sheetStarted = false;
 
   @override
   void initState() {
@@ -57,25 +46,12 @@ class _LoginPageState extends State<LoginPage>
     _password.addListener(_onFieldChanged);
   }
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_sheetStarted) return;
-    _sheetStarted = true;
-    if (reduceMotion(context)) {
-      _sheet.value = 1;
-    } else {
-      _sheet.animateWith(SpringSimulation(kSheetSpring, 0, 1, 0));
-    }
-  }
-
   void _onFieldChanged() => setState(() {});
 
   @override
   void dispose() {
     _identifier.removeListener(_onFieldChanged);
     _password.removeListener(_onFieldChanged);
-    _sheet.dispose();
     _identifier.dispose();
     _password.dispose();
     super.dispose();
@@ -140,29 +116,24 @@ class _LoginPageState extends State<LoginPage>
     String label, {
     Widget? suffixIcon,
   }) {
-    final radius = BorderRadius.circular(kFieldRadius);
+    final border = FilledFieldBorder(
+      borderRadius: BorderRadius.circular(kFieldRadius),
+      borderSide: schoolModeOf(context) == SchoolThemeMode.highContrast
+          ? BorderSide(color: colors.surfaceBorder)
+          : BorderSide.none,
+    );
     return InputDecoration(
       labelText: label,
-      // Filled iOS-style field: the label is a placeholder, it never
-      // floats above the fill (which would sit outside the field).
-      floatingLabelBehavior: FloatingLabelBehavior.never,
       labelStyle: SchoolType.body.copyWith(color: colors.textTextSecondary),
       filled: true,
-      fillColor: colors.surfaceSurfaceRaised,
-      contentPadding: EdgeInsets.symmetric(
+      fillColor: colors.skyRow,
+      contentPadding: const EdgeInsets.symmetric(
         horizontal: SchoolSpacing.lg,
-        vertical: SchoolSpacing.md,
+        vertical: SchoolSpacing.sm,
       ),
-      border: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide.none,
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: radius,
-        borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: radius,
+      border: border,
+      enabledBorder: border,
+      focusedBorder: border.copyWith(
         borderSide: BorderSide(color: colors.brandPrimary, width: 2),
       ),
       suffixIcon: suffixIcon,
@@ -172,171 +143,200 @@ class _LoginPageState extends State<LoginPage>
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
-    return TintScaffold(
-      body: ListenableBuilder(
-        listenable: widget.auth,
-        builder: (context, _) {
-          if (widget.auth.status == AuthStatus.authenticated ||
-              widget.auth.status == AuthStatus.needsTenant) {
-            WidgetsBinding.instance.addPostFrameCallback(
-              (_) => _offerBiometricOptIn(),
-            );
-          }
-          final error = widget.auth.lastError;
-          return SingleChildScrollView(
-            padding: EdgeInsets.only(
-              top: SchoolSpacing.xl,
-              bottom: SchoolSpacing.xl,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Center(
-                  child: ExcludeSemantics(
-                    // The PNG has an opaque white ground: a card
-                    // radius makes it read as a tile, not a box.
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(SchoolRadius.card),
-                      child: SchoolIllustrations.image(
-                        SchoolIllustrations.onboarding,
-                        height: SchoolSpacing.xxxl * 3 + SchoolSpacing.xl,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(height: SchoolSpacing.lg),
-                Text(
-                  'EduConnect',
-                  textAlign: TextAlign.center,
-                  style: SchoolType.display.copyWith(
-                    color: colors.textTextPrimary,
-                  ),
-                ),
-                SizedBox(height: SchoolSpacing.sm),
-                Text(
-                  'Sign in with the account your school gave you.',
-                  textAlign: TextAlign.center,
-                  style: SchoolType.body.copyWith(
-                    color: colors.textTextSecondary,
-                  ),
-                ),
-                SizedBox(height: SchoolSpacing.xl),
-                AnimatedBuilder(
-                  animation: _sheet,
-                  builder: (context, child) => Transform.translate(
-                    offset: Offset(
-                      0,
-                      (1 - _sheet.value.clamp(0.0, 1.0).toDouble()) *
-                          SchoolSpacing.xxxl *
-                          2,
-                    ),
-                    child: child,
-                  ),
-                  child: Container(
-                    padding: EdgeInsets.all(SchoolSpacing.lg),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceSurface,
-                      borderRadius: BorderRadius.circular(SchoolRadius.sheet),
-                      boxShadow: cardShadow(context),
-                    ),
-                    child: Form(
-                      key: _formKey,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: SkyBackground(
+        full: true,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: ListenableBuilder(
+            listenable: widget.auth,
+            builder: (context, _) {
+              if (widget.auth.status == AuthStatus.authenticated ||
+                  widget.auth.status == AuthStatus.needsTenant) {
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _offerBiometricOptIn(),
+                );
+              }
+              final error = widget.auth.lastError;
+              return SafeArea(
+                bottom: false,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      // The sky takes the free height; the panel hugs the form.
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          TextFormField(
-                            controller: _identifier,
-                            keyboardType: TextInputType.emailAddress,
-                            textInputAction: TextInputAction.next,
-                            autofillHints: const [AutofillHints.username],
-                            decoration: _fieldDecoration(
-                              colors,
-                              'Email or username',
-                            ),
-                            validator: (value) {
-                              if (value == null || value.trim().isEmpty) {
-                                return 'Enter your email or username.';
-                              }
-                              return null;
-                            },
-                          ),
-                          SizedBox(height: SchoolSpacing.md),
-                          TextFormField(
-                            controller: _password,
-                            obscureText: _obscurePassword,
-                            textInputAction: TextInputAction.done,
-                            onFieldSubmitted: (_) {
-                              if (_canSubmit) _submit();
-                            },
-                            autofillHints: const [AutofillHints.password],
-                            decoration: _fieldDecoration(
-                              colors,
-                              'Password',
-                              suffixIcon: IconButton(
-                                tooltip: _obscurePassword
-                                    ? 'Show password'
-                                    : 'Hide password',
-                                icon: Icon(
-                                  _obscurePassword
-                                      ? CupertinoIcons.eye
-                                      : CupertinoIcons.eye_slash,
-                                  color: colors.textTextSecondary,
+                          Expanded(child: Center(child: _header(colors))),
+                          SkyStagger(
+                            index: 0,
+                            child: SkyPanel(
+                              hug: true,
+                              color: colors.skySheet,
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  SchoolSpacing.xl,
+                                  SchoolSpacing.xl,
+                                  SchoolSpacing.xl,
+                                  SchoolSpacing.xl +
+                                      MediaQuery.paddingOf(context).bottom,
                                 ),
-                                onPressed: () => setState(
-                                  () => _obscurePassword = !_obscurePassword,
-                                ),
-                              ),
-                            ),
-                            validator: (value) {
-                              if (value == null || value.isEmpty) {
-                                return 'Enter your password.';
-                              }
-                              return null;
-                            },
-                          ),
-                          SizedBox(height: SchoolSpacing.sm),
-                          if (error != null &&
-                              widget.auth.status == AuthStatus.failure)
-                            _ErrorBanner(error: error),
-                          SizedBox(height: SchoolSpacing.lg),
-                          SizedBox(
-                            height: SchoolSpacing.xxxl + SchoolSpacing.xs,
-                            child: FilledButton(
-                              onPressed: _canSubmit ? _submit : null,
-                              child: _submitting
-                                  ? const SizedBox(
-                                      height: SchoolSpacing.lg,
-                                      width: SchoolSpacing.lg,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                                child: Form(
+                                  key: _formKey,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      TextFormField(
+                                        controller: _identifier,
+                                        keyboardType:
+                                            TextInputType.emailAddress,
+                                        textInputAction: TextInputAction.next,
+                                        autofillHints: const [
+                                          AutofillHints.username,
+                                        ],
+                                        decoration: _fieldDecoration(
+                                          colors,
+                                          'Email or username',
+                                        ),
+                                        validator: (value) {
+                                          if (value == null ||
+                                              value.trim().isEmpty) {
+                                            return 'Enter your email or username.';
+                                          }
+                                          return null;
+                                        },
                                       ),
-                                    )
-                                  : const Text('Sign in'),
-                            ),
-                          ),
-                          if (error != null && error.isRateLimited)
-                            Padding(
-                              padding: EdgeInsets.only(top: SchoolSpacing.md),
-                              child: Text(
-                                'Too many attempts. Wait before trying again.',
-                                textAlign: TextAlign.center,
-                                style: SchoolType.caption.copyWith(
-                                  color: colors.textTextSecondary,
+                                      SizedBox(height: SchoolSpacing.md),
+                                      TextFormField(
+                                        controller: _password,
+                                        obscureText: _obscurePassword,
+                                        textInputAction: TextInputAction.done,
+                                        onFieldSubmitted: (_) {
+                                          if (_canSubmit) _submit();
+                                        },
+                                        autofillHints: const [
+                                          AutofillHints.password,
+                                        ],
+                                        decoration: _fieldDecoration(
+                                          colors,
+                                          'Password',
+                                          suffixIcon: IconButton(
+                                            tooltip: _obscurePassword
+                                                ? 'Show password'
+                                                : 'Hide password',
+                                            icon: Icon(
+                                              _obscurePassword
+                                                  ? CupertinoIcons.eye
+                                                  : CupertinoIcons.eye_slash,
+                                              color: colors.textTextSecondary,
+                                            ),
+                                            onPressed: () => setState(
+                                              () => _obscurePassword =
+                                                  !_obscurePassword,
+                                            ),
+                                          ),
+                                        ),
+                                        validator: (value) {
+                                          if (value == null || value.isEmpty) {
+                                            return 'Enter your password.';
+                                          }
+                                          return null;
+                                        },
+                                      ),
+                                      SizedBox(height: SchoolSpacing.sm),
+                                      if (error != null &&
+                                          widget.auth.status ==
+                                              AuthStatus.failure)
+                                        _ErrorBanner(error: error),
+                                      SizedBox(height: SchoolSpacing.lg),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          minHeight:
+                                              SchoolSpacing.xxxl +
+                                              SchoolSpacing.sm,
+                                        ),
+                                        child: FilledButton(
+                                          onPressed: _canSubmit
+                                              ? _submit
+                                              : null,
+                                          child: _submitting
+                                              ? const SizedBox(
+                                                  height: SchoolSpacing.lg,
+                                                  width: SchoolSpacing.lg,
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                      ),
+                                                )
+                                              : const Text('Sign in'),
+                                        ),
+                                      ),
+                                      if (error != null && error.isRateLimited)
+                                        Padding(
+                                          padding: EdgeInsets.only(
+                                            top: SchoolSpacing.md,
+                                          ),
+                                          child: Text(
+                                            'Too many attempts. Wait before trying again.',
+                                            textAlign: TextAlign.center,
+                                            style: SchoolType.caption.copyWith(
+                                              color: colors.textTextSecondary,
+                                            ),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
+                          ),
                         ],
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          );
-        },
+              );
+            },
+          ),
+        ),
       ),
     );
   }
+
+  Widget _header(SchoolColors colors) => Padding(
+    padding: const EdgeInsets.fromLTRB(
+      SchoolSpacing.xl,
+      SchoolSpacing.xxl,
+      SchoolSpacing.xl,
+      SchoolSpacing.xxl,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'EduConnect',
+          textAlign: TextAlign.center,
+          style: SchoolType.display.copyWith(color: colors.skyOn),
+        ),
+        const SizedBox(height: SchoolSpacing.sm),
+        Text(
+          'Your school day, in one place.',
+          textAlign: TextAlign.center,
+          style: SchoolType.headline.copyWith(color: colors.skyOn),
+        ),
+        const SizedBox(height: SchoolSpacing.sm),
+        Text(
+          'Sign in with the account your school gave you.',
+          textAlign: TextAlign.center,
+          style: SchoolType.body.copyWith(fontSize: 15, color: colors.skyOn),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ErrorBanner extends StatelessWidget {
@@ -350,8 +350,8 @@ class _ErrorBanner extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(SchoolSpacing.md),
       decoration: BoxDecoration(
-        color: colors.surfaceSurfaceRaised,
-        borderRadius: BorderRadius.circular(SchoolRadius.control),
+        color: colors.skyRow,
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
         border: Border.all(color: colors.statusDanger),
       ),
       child: Text(

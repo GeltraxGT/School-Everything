@@ -158,7 +158,7 @@ void main() {
       await tester.pumpWidget(wrap(FeesPage(apiClient: apiWithFake(fake))));
       await tester.pumpAndSettle();
       expect(find.text('Invoice INV-001'), findsOneWidget);
-      expect(find.textContaining('INR 6,000.00'), findsWidgets);
+      expect(find.textContaining('₹6,000'), findsWidgets);
       expect(find.text('Fees are not available yet'), findsNothing);
     });
   });

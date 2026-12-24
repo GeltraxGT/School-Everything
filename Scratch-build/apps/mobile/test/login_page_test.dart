@@ -69,4 +69,26 @@ void main() {
     await tester.pump();
     expect(_signInButton(tester).onPressed, isNotNull);
   });
+
+  testWidgets('sign-in fits at 1.35 text and scrolls with the keyboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.35;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(_app(_auth()));
+    await tester.pumpAndSettle();
+    final button = find.widgetWithText(FilledButton, 'Sign in');
+    expect(tester.takeException(), isNull);
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo(844));
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 400);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(button).bottom, lessThanOrEqualTo(444));
+  });
 }

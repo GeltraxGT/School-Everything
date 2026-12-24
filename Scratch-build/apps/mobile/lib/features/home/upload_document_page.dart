@@ -199,9 +199,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
           ],
           SizedBox(height: SchoolSpacing.sm),
           Text(
-            'Document upload is not available yet: the server has '
-            'no document endpoint, so Upload stays off and '
-            'pages stay on this device.',
+            'Upload is not ready yet. Your pages stay on this phone.',
             style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
             textAlign: TextAlign.center,
           ),

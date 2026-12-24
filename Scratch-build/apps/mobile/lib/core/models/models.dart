@@ -21,7 +21,9 @@ class AppUser {
     return AppUser(
       id: _string(json, 'id'),
       email: _string(json, 'email'),
-      displayName: json['display_name'] is String ? json['display_name'] as String : '',
+      displayName: json['display_name'] is String
+          ? json['display_name'] as String
+          : '',
       status: _string(json, 'status'),
       createdAt: _dateTime(json, 'created_at'),
       updatedAt: _dateTime(json, 'updated_at'),
@@ -51,7 +53,9 @@ class RoleAssignment {
   factory RoleAssignment.fromJson(Map<String, dynamic> json) {
     return RoleAssignment(
       role: _string(json, 'role'),
-      scopeType: json['scope_type'] is String ? json['scope_type'] as String : '',
+      scopeType: json['scope_type'] is String
+          ? json['scope_type'] as String
+          : '',
       scopeId: json['scope_id'] is String ? json['scope_id'] as String : '',
       permissions: _stringList(json['permissions']),
     );
@@ -82,8 +86,13 @@ class Membership {
       id: _string(json, 'id'),
       userId: _string(json, 'user_id'),
       tenantId: _string(json, 'tenant_id'),
-      tenantName: json['tenant_name'] is String ? json['tenant_name'] as String : '',
-      roles: _list(json['roles']).whereType<Map<String, dynamic>>().map(RoleAssignment.fromJson).toList(growable: false),
+      tenantName: json['tenant_name'] is String
+          ? json['tenant_name'] as String
+          : '',
+      roles: _list(json['roles'])
+          .whereType<Map<String, dynamic>>()
+          .map(RoleAssignment.fromJson)
+          .toList(growable: false),
       status: json['status'] is String ? json['status'] as String : '',
     );
   }
@@ -98,8 +107,7 @@ class Membership {
   bool get isActive => status == 'active';
 
   /// Every permission this membership grants, across its roles.
-  Set<String> get permissions =>
-      roles.expand((r) => r.permissions).toSet();
+  Set<String> get permissions => roles.expand((r) => r.permissions).toSet();
 
   /// Role preset names, for example `teacher`, `parent`,
   /// `institution_administrator`. Role names are configurable per
@@ -130,11 +138,15 @@ class SessionInfo {
       tenantId: _string(json, 'tenant_id'),
       createdAt: _dateTime(json, 'created_at'),
       expiresAt: _dateTime(json, 'expires_at'),
-      deviceLabel: json['device_label'] is String ? json['device_label'] as String : null,
+      deviceLabel: json['device_label'] is String
+          ? json['device_label'] as String
+          : null,
       lastSeenAt: json['last_seen_at'] is String
           ? DateTime.tryParse(json['last_seen_at'] as String)
           : null,
-      isCurrent: json['is_current'] is bool ? json['is_current'] as bool : false,
+      isCurrent: json['is_current'] is bool
+          ? json['is_current'] as bool
+          : false,
     );
   }
 
@@ -160,8 +172,9 @@ class MeResponse {
   });
 
   factory MeResponse.fromJson(Map<String, dynamic> json) {
-    final activeTenantId =
-        json['active_tenant_id'] is String ? json['active_tenant_id'] as String : null;
+    final activeTenantId = json['active_tenant_id'] is String
+        ? json['active_tenant_id'] as String
+        : null;
     return MeResponse(
       user: AppUser.fromJson(_map(json, 'user')),
       memberships: _list(json['memberships'])
@@ -174,9 +187,9 @@ class MeResponse {
       rolesInActiveTenant: activeTenantId == null
           ? const []
           : _list(json['roles_in_active_tenant'])
-              .whereType<Map<String, dynamic>>()
-              .map(RoleAssignment.fromJson)
-              .toList(growable: false),
+                .whereType<Map<String, dynamic>>()
+                .map(RoleAssignment.fromJson)
+                .toList(growable: false),
       activeTenantId: activeTenantId,
     );
   }
@@ -225,9 +238,12 @@ class LoginResponse {
           .whereType<Map<String, dynamic>>()
           .map(Membership.fromJson)
           .toList(growable: false),
-      csrfToken: json['csrf_token'] is String ? json['csrf_token'] as String : '',
-      activeTenantId:
-          json['active_tenant_id'] is String ? json['active_tenant_id'] as String : null,
+      csrfToken: json['csrf_token'] is String
+          ? json['csrf_token'] as String
+          : '',
+      activeTenantId: json['active_tenant_id'] is String
+          ? json['active_tenant_id'] as String
+          : null,
     );
   }
 
@@ -321,7 +337,9 @@ class NotificationItem {
       deliveryStatus: json['delivery_status'] is String
           ? json['delivery_status'] as String
           : null,
-      deepLink: json['deep_link'] is String ? json['deep_link'] as String : null,
+      deepLink: json['deep_link'] is String
+          ? json['deep_link'] as String
+          : null,
       relatedResourceType: json['related_resource_type'] is String
           ? json['related_resource_type'] as String
           : null,
@@ -390,8 +408,9 @@ class ConversationSummary {
       memberCount: _int(json, 'member_count', fallback: 0),
       isMuted: json['is_muted'] is bool ? json['is_muted'] as bool : false,
       muteUntil: _optDateTime(json['mute_until']),
-      isArchived:
-          json['is_archived'] is bool ? json['is_archived'] as bool : false,
+      isArchived: json['is_archived'] is bool
+          ? json['is_archived'] as bool
+          : false,
     );
   }
 
@@ -505,7 +524,8 @@ class ReactionItem {
       emoji: json['emoji'] is String ? json['emoji'] as String : '',
       userId: json['user_id'] is String ? json['user_id'] as String : '',
       createdAt: json['created_at'] is String
-          ? DateTime.tryParse(json['created_at'] as String) ?? DateTime.fromMillisecondsSinceEpoch(0)
+          ? DateTime.tryParse(json['created_at'] as String) ??
+                DateTime.fromMillisecondsSinceEpoch(0)
           : DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
@@ -818,7 +838,9 @@ class StudentRecord {
   factory StudentRecord.fromJson(Map<String, dynamic> json) {
     return StudentRecord(
       id: _string(json, 'id'),
-      firstName: json['first_name'] is String ? json['first_name'] as String : '',
+      firstName: json['first_name'] is String
+          ? json['first_name'] as String
+          : '',
       lastName: json['last_name'] is String ? json['last_name'] as String : '',
       enrollmentStatus: json['enrollment_status'] is String
           ? json['enrollment_status'] as String
@@ -835,7 +857,9 @@ class StudentRecord {
       academicYearId: json['academic_year_id'] is String
           ? json['academic_year_id'] as String
           : null,
-      campusId: json['campus_id'] is String ? json['campus_id'] as String : null,
+      campusId: json['campus_id'] is String
+          ? json['campus_id'] as String
+          : null,
       dateOfBirth: json['date_of_birth'] is String
           ? json['date_of_birth'] as String
           : null,
@@ -1172,6 +1196,16 @@ class Transcript {
   final String? overallGrade;
 }
 
+/// The report card carries ids only; the transcript has the titles.
+extension TranscriptTitles on Transcript? {
+  String titleOf(String assessmentId) =>
+      this?.assessments
+          .where((e) => e.assessmentId == assessmentId && e.title.isNotEmpty)
+          .firstOrNull
+          ?.title ??
+      'Assessment';
+}
+
 /// An academic structure: grade, section, programme, course,
 /// semester, or batch (openapi `AcademicStructure`).
 class AcademicStructure {
@@ -1191,11 +1225,15 @@ class AcademicStructure {
       name: json['name'] is String ? json['name'] as String : '',
       kind: json['kind'] is String ? json['kind'] as String : '',
       code: json['code'] is String ? json['code'] as String : null,
-      parentId: json['parent_id'] is String ? json['parent_id'] as String : null,
+      parentId: json['parent_id'] is String
+          ? json['parent_id'] as String
+          : null,
       academicYearId: json['academic_year_id'] is String
           ? json['academic_year_id'] as String
           : null,
-      campusId: json['campus_id'] is String ? json['campus_id'] as String : null,
+      campusId: json['campus_id'] is String
+          ? json['campus_id'] as String
+          : null,
     );
   }
 
@@ -1207,7 +1245,8 @@ class AcademicStructure {
   final String? academicYearId;
   final String? campusId;
 
-  String get displayName => code != null && code!.isNotEmpty ? '$name ($code)' : name;
+  String get displayName =>
+      code != null && code!.isNotEmpty ? '$name ($code)' : name;
 }
 
 /// One roster entry: a student on a structure (openapi
@@ -1471,14 +1510,10 @@ class GuardianRecord {
       firstName: json['first_name'] is String
           ? json['first_name'] as String
           : '',
-      lastName: json['last_name'] is String
-          ? json['last_name'] as String
-          : '',
+      lastName: json['last_name'] is String ? json['last_name'] as String : '',
       email: json['email'] is String ? json['email'] as String : null,
       phone: json['phone'] is String ? json['phone'] as String : null,
-      userId: json['user_id'] is String
-          ? json['user_id'] as String
-          : null,
+      userId: json['user_id'] is String ? json['user_id'] as String : null,
     );
   }
 

@@ -69,8 +69,9 @@ class SettingsRow extends StatelessWidget {
                   child: Text(
                     value!,
                     style: valueStyle,
-                    maxLines: 1,
+                    maxLines: 3, // Room for a long student name.
                     overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
                   ),
                 ),
               if (onTap != null) ...[

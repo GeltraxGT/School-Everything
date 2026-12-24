@@ -3,13 +3,18 @@ import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../core/errors/api_error.dart';
+import '../../core/format/dates.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
+import '../campus/campus_widgets.dart';
 import '../home/screen_states.dart';
+import 'roll.dart';
 
-/// Marks entry for `/classes/:classId/marks`: the class's
-/// assessments, then one assessment's roster with a marks field
+/// Marks entry for `/classes/:classId/marks`, or for every class at
+/// `/enter-marks` (no [classId]): the tests still open for marks, then one assessment's roster with a marks field
 /// per student and an absent toggle. Absent stays distinct from
 /// zero: an absent student sends `absent: true` with no marks,
 /// never a zero.
@@ -17,18 +22,23 @@ import '../home/screen_states.dart';
 /// Submitting posts `POST /assessment/assessments/{id}/marks`
 /// with one entry per roster student; resubmitting replaces the
 /// marks. One idempotency key is kept for the attempt and reused
-/// on retry. Only assigned teachers may enter marks; the server
-/// enforces it and a 403 renders as a permission state.
+/// on retry. The server checks the marks permission, not whether the
+/// teacher takes this class.
 class MarksEntryPage extends StatefulWidget {
   const MarksEntryPage({
     super.key,
     required this.apiClient,
-    required this.classId,
+    this.classId,
+    this.staffUserId,
     this.initialSubject,
   });
 
   final ApiClient apiClient;
-  final String classId;
+  final String? classId;
+
+  /// With no [classId], keeps the list to the classes this teacher has on
+  /// the timetable.
+  final String? staffUserId;
   final String? initialSubject;
 
   @override
@@ -38,8 +48,10 @@ class MarksEntryPage extends StatefulWidget {
 class _MarksEntryPageState extends State<MarksEntryPage> {
   late final AcademicRepository _repo;
   List<AssessmentItem> _assessments = const [];
+  Map<String, String> _classNames = const {};
   AssessmentItem? _selected;
   List<RosterEntry> _roster = const [];
+  Map<String, StudentRecord> _students = const {};
   final Map<String, TextEditingController> _controllers = {};
   final Map<String, bool> _absent = {};
   ApiError? _error;
@@ -70,12 +82,36 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
       _error = null;
     });
     try {
-      final assessments = await _repo.fetchAssessments();
+      // Only tests the server still takes marks for, asked for by status:
+      // its plain list starts with the oldest, long since published.
+      final open = {
+        for (final page in await Future.wait([
+          for (final status in const ['draft', 'marks_open', 'moderated'])
+            _repo.fetchAssessments(status: status),
+        ]))
+          for (final a in page) a.id: a,
+      }.values;
+      var classNames = const <String, String>{};
+      var mine = {?widget.classId};
+      if (widget.classId == null) {
+        try {
+          final (structures, slots) = await (
+            _repo.fetchStructures(),
+            _repo.fetchTimetable(staffUserId: widget.staffUserId),
+          ).wait;
+          classNames = {for (final s in structures) s.id: s.name};
+          mine = {for (final s in slots) s.structureId};
+        } catch (_) {
+          // Then every open test is listed, without its class name.
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _assessments = assessments
-            .where((a) => a.structureId == widget.classId)
-            .toList(growable: false);
+        _assessments = [
+          for (final a in open)
+            if (mine.isEmpty || mine.contains(a.structureId)) a,
+        ]..sort((a, b) => b.heldOn.compareTo(a.heldOn));
+        _classNames = classNames;
         _loading = false;
       });
     } catch (e) {
@@ -91,12 +127,18 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
     setState(() {
       _selected = assessment;
       _loading = true;
+      _error = null;
+      _submitKey = null;
       _submitError = null;
       _savedMessage = null;
     });
     try {
       final roster = await _repo.fetchRoster(assessment.structureId);
       final existing = await _repo.fetchMarks(assessment.id);
+      final students = await _repo.fetchStudentsById(
+        roster.map((e) => e.studentId),
+        structureId: assessment.structureId,
+      );
       if (!mounted) return;
       for (final c in _controllers.values) {
         c.dispose();
@@ -113,7 +155,8 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
         _absent[entry.studentId] = mark?.absent ?? false;
       }
       setState(() {
-        _roster = roster;
+        _roster = byRoll(roster, students);
+        _students = students;
         _loading = false;
       });
     } catch (e) {
@@ -147,7 +190,7 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
       if (value == null || value < 0 || value > assessment.maxMarks) {
         setState(
           () => _submitError =
-              'Enter a mark between 0 and ${assessment.maxMarks} for every student, or mark them absent.',
+              'Enter a mark between 0 and ${formatMarks(assessment.maxMarks)} for every student, or mark them absent.',
         );
         return;
       }
@@ -183,34 +226,159 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
     }
   }
 
+  List<Widget> _rows(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    final caption = SchoolType.caption.copyWith(
+      color: colors.textTextSecondary,
+    );
+    final rollColumn = rollsFitColumn(_students.values);
+    // Large phone text: the box and button go under the name.
+    final large = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    return [
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
+        child: Row(
+          children: [
+            if (rollColumn) const RollCell('Roll'),
+            Expanded(child: Text('Tap A if absent', style: caption)),
+          ],
+        ),
+      ),
+      const SizedBox(height: SchoolSpacing.xs),
+      for (final entry in _roster)
+        _row(context, entry, rollColumn: rollColumn, large: large),
+    ];
+  }
+
+  Widget _row(
+    BuildContext context,
+    RosterEntry entry, {
+    required bool rollColumn,
+    required bool large,
+  }) {
+    final colors = schoolColorsOf(context);
+    final id = entry.studentId;
+    final name = _students[id]?.displayName ?? unnamedStudent(id);
+    final roll = rollOf(_students[id]);
+    final absent = _absent[id] ?? false;
+    final student = Row(
+      children: [
+        if (rollColumn) RollCell(roll ?? '–'),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name,
+                style: SchoolType.body.copyWith(fontWeight: FontWeight.w500),
+              ),
+              if (!rollColumn)
+                Text(
+                  roll == null ? 'No roll number' : 'Roll $roll',
+                  style: SchoolType.caption.copyWith(
+                    color: colors.textTextSecondary,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: SchoolSpacing.sm,
+      children: [
+        SizedBox(
+          width: 96,
+          child: TextField(
+            controller: _controllers[id],
+            enabled: !absent,
+            decoration: const InputDecoration(
+              labelText: 'Marks',
+              // Leaves room for the word at large text.
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: SchoolSpacing.md,
+                vertical: SchoolSpacing.lg,
+              ),
+            ),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          ),
+        ),
+        MarkButton(
+          code: 'A',
+          label: '$name Absent',
+          color: colors.statusDanger,
+          selected: absent,
+          onTap: () => setState(() => _absent[id] = !absent),
+        ),
+      ],
+    );
+    return Card(
+      key: ValueKey(id),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: SchoolSpacing.lg,
+          vertical: SchoolSpacing.sm,
+        ),
+        child: large
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: SchoolSpacing.sm,
+                children: [student, controls],
+              )
+            : Row(
+                children: [
+                  Expanded(child: student),
+                  const SizedBox(width: SchoolSpacing.sm),
+                  controls,
+                ],
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final selected = _selected;
     return Scaffold(
-      appBar: AppBar(title: Text('Marks entry · ${widget.classId}')),
+      appBar: AppBar(title: const Text('Marks entry')),
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-          ? ScreenStates.error(_error!, onRetry: _load)
+          ? ScreenStates.error(
+              _error!,
+              onRetry: selected == null
+                  ? _load
+                  : () => _selectAssessment(selected),
+            )
           : selected == null
           ? _assessments.isEmpty
                 ? ScreenStates.empty(
-                    title: 'No assessments for this class',
-                    body:
-                        'No assessments exist for class ${widget.classId} yet. Create one from the assessments surface, then enter marks here.',
+                    title: 'No tests waiting for marks',
+                    body: 'Tests show here until their marks are approved.',
                     actionLabel: 'Retry',
                     onAction: _load,
                   )
                 : ListView.separated(
                     padding: const EdgeInsets.all(16),
                     itemCount: _assessments.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    // The card margin gives the 8 gap.
+                    separatorBuilder: (_, _) => const SizedBox.shrink(),
                     itemBuilder: (context, index) {
                       final a = _assessments[index];
                       return Card(
                         child: ListTile(
-                          title: Text(a.title ?? '${a.kind} · ${a.heldOn}'),
-                          subtitle: Text('Max ${a.maxMarks} · ${a.status}'),
+                          title: Text(
+                            a.title ??
+                                '${humanizeStatus(a.kind)} · ${formatIsoDate(a.heldOn)}',
+                          ),
+                          subtitle: Text(
+                            [
+                              ?_classNames[a.structureId],
+                              formatIsoDate(a.heldOn),
+                              'Max ${formatMarks(a.maxMarks)}',
+                            ].join(' · '),
+                          ),
                           trailing: const Icon(CupertinoIcons.chevron_right),
                           onTap: () => _selectAssessment(a),
                         ),
@@ -223,10 +391,11 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Text(
-                    selected.title ?? selected.kind,
-                    style: Theme.of(context).textTheme.titleMedium,
+                    selected.title ?? humanizeStatus(selected.kind),
+                    style: sectionTitleStyle(context),
                   ),
-                  Text('Max marks ${selected.maxMarks}'),
+                  const SizedBox(height: 4),
+                  Text('Max marks ${formatMarks(selected.maxMarks)}'),
                   const SizedBox(height: 12),
                   if (_roster.isEmpty)
                     ScreenStates.empty(
@@ -235,48 +404,7 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
                           'This class has no roster yet, so there is nobody to mark.',
                     )
                   else
-                    for (final entry in _roster)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 4,
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(child: Text(entry.studentId)),
-                              SizedBox(
-                                width: 96,
-                                child: TextField(
-                                  controller: _controllers[entry.studentId],
-                                  enabled: !(_absent[entry.studentId] ?? false),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Marks',
-                                  ),
-                                  keyboardType:
-                                      const TextInputType.numberWithOptions(
-                                        decimal: true,
-                                      ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Checkbox(
-                                    value: _absent[entry.studentId] ?? false,
-                                    onChanged: (v) => setState(
-                                      () =>
-                                          _absent[entry.studentId] = v ?? false,
-                                    ),
-                                  ),
-                                  const Text('Absent'),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    ..._rows(context),
                   if (_submitError != null) ...[
                     const SizedBox(height: 12),
                     Text(

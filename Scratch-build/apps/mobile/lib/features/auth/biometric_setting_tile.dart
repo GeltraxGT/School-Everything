@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/auth/biometric_unlock.dart';
 import '../../core/storage/secure_credential_store.dart';
 import '../../core/ui/caps_list.dart';
+import '../../core/ui/sky.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 
@@ -98,47 +99,47 @@ class _BiometricSettingTileState extends State<BiometricSettingTile> {
             ),
           )
         : available
-            ? Switch.adaptive(
-                value: _enabled!,
-                onChanged: _busy ? null : _toggle,
-              )
-            : const SizedBox.shrink();
+        ? Switch.adaptive(value: _enabled!, onChanged: _busy ? null : _toggle)
+        : const SizedBox.shrink();
 
     return MergeSemantics(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: kCapsRowHeight),
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: SchoolSpacing.sm),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+      child: Container(
+        constraints: const BoxConstraints(minHeight: kCapsRowHeight),
+        decoration: BoxDecoration(
+          color: colors.surfaceSurface,
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+          border: skyEdge(context),
+        ),
+        padding: const EdgeInsets.all(SchoolSpacing.lg),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Biometric unlock',
+                    style: SchoolType.body.copyWith(
+                      color: colors.textTextPrimary,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  if (caption.isNotEmpty) ...[
+                    SizedBox(height: SchoolSpacing.xs),
                     Text(
-                      'Biometric unlock',
-                      style: SchoolType.body.copyWith(
-                        color: colors.textTextPrimary,
-                        fontWeight: FontWeight.w500,
+                      caption,
+                      style: SchoolType.caption.copyWith(
+                        color: colors.textTextSecondary,
                       ),
                     ),
-                    if (caption.isNotEmpty) ...[
-                      SizedBox(height: SchoolSpacing.xs),
-                      Text(
-                        caption,
-                        style: SchoolType.caption.copyWith(
-                          color: colors.textTextSecondary,
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-              SizedBox(width: SchoolSpacing.md),
-              trailing,
-            ],
-          ),
+            ),
+            SizedBox(width: SchoolSpacing.md),
+            trailing,
+          ],
         ),
       ),
     );

@@ -14,7 +14,9 @@ import '../../core/navigation/navigation_scope.dart';
 import '../../core/network/connectivity_monitor.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/ui/floating_pill_nav.dart';
-import '../../core/ui/glass.dart';
+import '../../core/ui/motion.dart';
+import '../../core/ui/pickers.dart';
+import '../../core/ui/sky.dart';
 import '../../core/ui/large_title.dart';
 import '../../features/flows/post_notice_sheet.dart';
 import '../../theme/app_theme.dart';
@@ -93,71 +95,64 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  /// A tab remembers the address it was left at, with the child chosen
+  /// then. Open it with the child chosen now.
+  void _openTab(int i) {
+    final path = widget.tabs[i].rootPath;
+    final child = widget.scope.selectedChildId;
+    if (child == null || !isChildScoped(path)) {
+      widget.navigationShell.goBranch(i);
+    } else {
+      context.go('$path?child=${Uri.encodeQueryComponent(child)}');
+    }
+  }
+
   List<AppRole> get _availableRoles => availableRoles(_auth.me);
 
   @override
   Widget build(BuildContext context) {
-    final location = GoRouterState.of(context).uri;
-    if (isDetailWithOwnScaffold(location.path)) {
-      // No second Scaffold: the detail page brings its own AppBar
-      // and back arrow. A bare Material keeps the offstage branch
-      // pages (which are built too) supplied with a Material
-      // ancestor for their dropdowns and cards.
-      return Material(child: widget.navigationShell);
-    }
+    // The shell only ever draws tab roots: details cover it on the root
+    // navigator. Read the tab from the shell, never from the URL, so the
+    // screen under a swipe-back keeps its own header.
+    final tab = widget.tabs[widget.navigationShell.currentIndex];
     final me = _auth.me;
     final name = me?.user.displayName.isNotEmpty == true
         ? me!.user.displayName
         : (me?.user.email ?? '');
     // Tab roots show their title here, level with the round buttons;
     // [ShellTitleScope] tells the page not to repeat it.
-    final detailTitle = routeTitleFor(location);
-    final tabLabel = [
-      for (final t in widget.tabs)
-        if (t.rootPath == location.path) t.label,
-      if (location.path == meTab.rootPath) meTab.label,
-    ].firstOrNull;
-    final canvas = schoolColorsOf(context).surfaceBg;
-    final onDetail = isShellDetailLocation(location);
-    return Scaffold(
+    final c = schoolColorsOf(context);
+    final home = tab.rootPath == '/home';
+    final scaffold = Scaffold(
       extendBody: true,
-      backgroundColor: canvas,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: canvas,
-        toolbarHeight: onDetail ? null : 68,
-        centerTitle: onDetail,
-        titleSpacing: onDetail ? null : SchoolSpacing.lg,
-        systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
-        leading: onDetail ? BackButton(onPressed: () => context.pop()) : null,
-        title: detailTitle != null
-            ? Text(detailTitle)
-            : location.path == '/home' && name.isNotEmpty
+        backgroundColor: Colors.transparent,
+        toolbarHeight: 68,
+        centerTitle: false,
+        titleSpacing: SchoolSpacing.lg,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
+        title: home && name.isNotEmpty
             ? ShellTitle(
                 name.split(' ').first,
                 eyebrow: greetingFor(DateTime.now()),
+                color: c.skyOn,
               )
-            : ShellTitle(tabLabel ?? ''),
-        // A pushed detail keeps its title readable: the round actions
-        // only sit on tab roots.
-        actions: onDetail
-            ? null
-            : [
-                if (_availableRoles.length > 1)
-                  _RoleSwitcher(
-                    roles: _availableRoles,
-                    selected: widget.scope.effectiveRole(me),
-                    onSelected: (role) => widget.scope.selectRole(role),
-                  ),
-                ShellTopBarActions(
-                  displayName: name,
-                  onQuickAction: () =>
-                      _showQuickActionSheet(context, widget.role),
-                  onAlerts: () => showAlertsSheet(context, widget.deps),
-                  onAvatar: () => context.go('/me'),
-                ),
-              ],
+            : ShellTitle(tab.label, color: c.skyOn),
+        actions: [
+          if (_availableRoles.length > 1)
+            _RoleSwitcher(
+              roles: _availableRoles,
+              selected: widget.scope.effectiveRole(me),
+              onSelected: (role) => widget.scope.selectRole(role),
+            ),
+          ShellTopBarActions(
+            displayName: name,
+            onQuickAction: () => _showQuickActionSheet(context, widget.role),
+            onAlerts: () => showAlertsSheet(context, widget.deps),
+            onAvatar: () => context.push('/me'),
+          ),
+        ],
       ),
       body: Column(
         children: [
@@ -168,11 +163,20 @@ class _HomeShellState extends State<HomeShell> {
               if (snapshot.data == true) return const SizedBox.shrink();
               return Container(
                 width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  vertical: 8,
-                  horizontal: 16,
+                margin: const EdgeInsets.fromLTRB(
+                  SchoolSpacing.lg,
+                  0,
+                  SchoolSpacing.lg,
+                  SchoolSpacing.sm,
                 ),
-                color: Theme.of(context).colorScheme.errorContainer,
+                padding: const EdgeInsets.symmetric(
+                  vertical: SchoolSpacing.sm,
+                  horizontal: SchoolSpacing.lg,
+                ),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(SchoolRadius.card),
+                ),
                 child: const Text(
                   'You are offline. Changes will be queued and sent when you reconnect.',
                   textAlign: TextAlign.center,
@@ -182,27 +186,27 @@ class _HomeShellState extends State<HomeShell> {
           ),
           Expanded(
             child: ShellTitleScope(
-              child: Stack(
-                children: [
-                  Positioned.fill(child: widget.navigationShell),
-                  // Content dissolves under the bar instead of being
-                  // cut by a hard line.
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: SchoolSpacing.md,
-                    child: _EdgeFade(color: canvas, fromTop: true),
-                  ),
-                ],
-              ),
+              child: home
+                  ? widget.navigationShell
+                  : Padding(
+                      padding: const EdgeInsets.only(top: SchoolSpacing.sm),
+                      child: SkyPanel(
+                        color: c.skyCanvas,
+                        // Pages start 16 down, so with this the first
+                        // content clears the round corners by 24.
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: SchoolSpacing.sm),
+                          child: widget.navigationShell,
+                        ),
+                      ),
+                    ),
             ),
           ),
         ],
       ),
       bottomNavigationBar: Stack(
         children: [
-          Positioned.fill(child: _EdgeFade(color: canvas, fromTop: false)),
+          Positioned.fill(child: _EdgeFade(color: c.skyCanvas)),
           SafeArea(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
@@ -223,7 +227,7 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                   ],
                   activeIndex: widget.navigationShell.currentIndex,
-                  onTap: widget.navigationShell.goBranch,
+                  onTap: _openTab,
                 ),
               ),
             ),
@@ -231,27 +235,26 @@ class _HomeShellState extends State<HomeShell> {
         ],
       ),
     );
+    return SkyBackground(child: scaffold);
   }
 }
 
 /// Fades scrolling content into the canvas at a floating bar's edge.
 class _EdgeFade extends StatelessWidget {
-  const _EdgeFade({required this.color, required this.fromTop});
+  const _EdgeFade({required this.color});
 
   final Color color;
-  final bool fromTop;
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: fromTop ? Alignment.topCenter : Alignment.bottomCenter,
-          end: fromTop ? Alignment.bottomCenter : Alignment.topCenter,
-          colors: [
-            color.withValues(alpha: fromTop ? 1 : 0.9),
-            color.withValues(alpha: 0),
-          ],
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          // Solid up to the middle of the pill, so no text shows below it.
+          colors: [color, color, color.withValues(alpha: 0)],
+          stops: const [0, 0.6, 1],
         ),
       ),
     ),
@@ -289,7 +292,7 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
         onTap: () => push('/upload-document'),
       ),
       (
-        label: 'Pay fee',
+        label: 'Fees due',
         icon: CupertinoIcons.creditcard,
         onTap: () => go('/fees'),
       ),
@@ -299,6 +302,16 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
         label: 'Mark attendance',
         icon: CupertinoIcons.person_crop_circle_badge_checkmark,
         onTap: () => go('/classes'),
+      ),
+      (
+        label: 'Enter marks',
+        icon: CupertinoIcons.square_pencil,
+        onTap: () => push('/enter-marks'),
+      ),
+      (
+        label: 'My timetable',
+        icon: CupertinoIcons.calendar,
+        onTap: () => push('/my-timetable'),
       ),
       (
         label: 'Post notice',
@@ -336,80 +349,14 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
 /// The `+` quick-action sheet (CHANGES.md §3.1): the role's
 /// actions from [_quickActionsFor]. A tap closes the sheet first,
 /// then navigates to the action's screen.
-Future<void> _showQuickActionSheet(BuildContext context, AppRole role) {
+Future<void> _showQuickActionSheet(BuildContext context, AppRole role) async {
   final actions = _quickActionsFor(context, role);
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    elevation: 0,
-    barrierColor: Colors.black.withValues(alpha: 0.22),
-    builder: (sheetContext) {
-      final colors = schoolColorsOf(sheetContext);
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            SchoolSpacing.sm,
-            0,
-            SchoolSpacing.sm,
-            SchoolSpacing.sm,
-          ),
-          child: Glass(
-            fillAlpha: 0.78,
-            shape: RoundedSuperellipseBorder(
-              borderRadius: BorderRadius.circular(SchoolRadius.sheet + 6),
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(SchoolSpacing.lg),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      SchoolSpacing.xs,
-                      SchoolSpacing.xs,
-                      SchoolSpacing.xs,
-                      SchoolSpacing.md,
-                    ),
-                    child: Text(
-                      'Quick actions',
-                      style: SchoolType.title.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: colors.textTextPrimary,
-                      ),
-                    ),
-                  ),
-                  for (final action in actions)
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: SchoolSpacing.xs,
-                      ),
-                      minTileHeight: 58,
-                      leading: IconBadge(
-                        icon: action.icon,
-                        color: colors.brandPrimary,
-                        size: 38,
-                      ),
-                      title: Text(action.label),
-                      trailing: Icon(
-                        CupertinoIcons.chevron_right,
-                        size: 16,
-                        color: colors.textTextMuted,
-                      ),
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        action.onTap();
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
+  final i = await showChoiceSheet(
+    context,
+    title: 'Quick actions',
+    options: [for (final a in actions) (icon: a.icon, label: a.label)],
   );
+  if (i != null && context.mounted) actions[i].onTap();
 }
 
 class _RoleSwitcher extends StatelessWidget {
@@ -423,21 +370,43 @@ class _RoleSwitcher extends StatelessWidget {
   final AppRole selected;
   final ValueChanged<AppRole> onSelected;
 
+  static String _name(AppRole role) => switch (role) {
+    AppRole.family => 'Family',
+    AppRole.teacher => 'Teacher',
+    AppRole.warden => 'Warden',
+    AppRole.driver => 'Driver',
+  };
+
   @override
   Widget build(BuildContext context) {
+    final c = schoolColorsOf(context);
     return Padding(
-      padding: const EdgeInsets.only(right: 4),
-      child: DropdownButton<AppRole>(
-        value: selected,
-        underline: const SizedBox.shrink(),
-        icon: const Icon(CupertinoIcons.chevron_down),
-        items: [
-          for (final role in roles)
-            DropdownMenuItem(value: role, child: Text(role.name)),
-        ],
-        onChanged: (role) {
-          if (role != null) onSelected(role);
+      padding: const EdgeInsets.only(right: SchoolSpacing.xs),
+      child: Pressable(
+        onTap: () async {
+          final i = await showOptionSheet(
+            context,
+            title: 'Use the app as',
+            options: [for (final role in roles) _name(role)],
+            selected: roles.indexOf(selected),
+          );
+          if (i != null && roles[i] != selected) onSelected(roles[i]);
         },
+        semanticsLabel: 'Role: ${_name(selected)}. Change',
+        child: SizedBox(
+          height: 48,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                _name(selected),
+                style: SchoolType.body.copyWith(color: c.skyOn),
+              ),
+              const SizedBox(width: SchoolSpacing.xs),
+              Icon(CupertinoIcons.chevron_down, size: 16, color: c.skyOn),
+            ],
+          ),
+        ),
       ),
     );
   }

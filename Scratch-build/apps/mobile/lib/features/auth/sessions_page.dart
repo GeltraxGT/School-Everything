@@ -14,7 +14,11 @@ import '../home/screen_states.dart';
 /// still succeeds on that device. Revoking the current session
 /// signs this device out too.
 class SessionsPage extends StatefulWidget {
-  const SessionsPage({super.key, required this.repository, required this.onSignedOut});
+  const SessionsPage({
+    super.key,
+    required this.repository,
+    required this.onSignedOut,
+  });
 
   final AuthRepository repository;
   final VoidCallback onSignedOut;
@@ -56,7 +60,11 @@ class _SessionsPageState extends State<SessionsPage> {
     } on TransportException catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = ApiError(code: 'platform.offline', module: 'platform', message: e.message);
+        _error = ApiError(
+          code: 'platform.offline',
+          module: 'platform',
+          message: e.message,
+        );
         _loading = false;
       });
     }
@@ -96,7 +104,9 @@ class _SessionsPageState extends State<SessionsPage> {
       await _load();
     } on ApiError catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
       if (mounted) setState(() => _revokingId = null);
     }
@@ -109,50 +119,49 @@ class _SessionsPageState extends State<SessionsPage> {
       body: _loading
           ? ScreenStates.loading()
           : _error != null
-              ? ScreenStates.error(
-                  _error!,
-                  title: 'Could not load sessions',
-                  onRetry: _load,
-                )
-              : _sessions == null || _sessions!.isEmpty
-                  ? ScreenStates.empty(
-                      title: 'No sessions found',
-                      body: 'No devices are signed in to this account yet.',
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _sessions!.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 8),
-                        itemBuilder: (context, index) {
-                          final session = _sessions![index];
-                          final revoking = _revokingId == session.id;
-                          return Card(
-                            child: ListTile(
-                              title: Text(
-                                session.deviceLabel ?? 'Unnamed device',
-                              ),
-                              subtitle: Text(
-                                session.isCurrent
-                                    ? 'This device'
-                                    : 'Last seen ${_format(session.lastSeenAt ?? session.createdAt)}',
-                              ),
-                              trailing: revoking
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
-                                    )
-                                  : TextButton(
-                                      onPressed: () => _revoke(session),
-                                      child: const Text('Revoke'),
-                                    ),
-                            ),
-                          );
-                        },
+          ? ScreenStates.error(
+              _error!,
+              title: 'Could not load sessions',
+              onRetry: _load,
+            )
+          : _sessions == null || _sessions!.isEmpty
+          ? ScreenStates.empty(
+              title: 'No sessions found',
+              body: 'No devices are signed in to this account yet.',
+            )
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: _sessions!.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final session = _sessions![index];
+                  final revoking = _revokingId == session.id;
+                  return Card(
+                    margin: EdgeInsets.zero,
+                    child: ListTile(
+                      title: Text(session.deviceLabel ?? 'Unnamed device'),
+                      subtitle: Text(
+                        session.isCurrent
+                            ? 'This device'
+                            : 'Last seen ${_format(session.lastSeenAt ?? session.createdAt)}',
                       ),
+                      trailing: revoking
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : TextButton(
+                              onPressed: () => _revoke(session),
+                              child: const Text('Revoke'),
+                            ),
                     ),
+                  );
+                },
+              ),
+            ),
     );
   }
 

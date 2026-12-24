@@ -51,6 +51,27 @@ type TimetableSlotListResponse struct {
 	Pagination PaginationMeta  `json:"pagination"`
 }
 
+// StudentTimetableSlot is one weekly period of a student's class.
+// It carries names, not staff or subject ids: the reader is a
+// parent or student, who may not look those ids up.
+type StudentTimetableSlot struct {
+	ID          string `json:"id"`
+	DayOfWeek   int    `json:"day_of_week"`
+	StartsAt    string `json:"starts_at"`
+	EndsAt      string `json:"ends_at"`
+	SubjectName string `json:"subject_name"`
+	TeacherName string `json:"teacher_name"`
+	Room        string `json:"room"`
+}
+
+// StudentTimetableResponse is the
+// GET /api/v1/timetable/students/{studentId} shape.
+type StudentTimetableResponse struct {
+	StudentID string                 `json:"student_id"`
+	ClassName string                 `json:"class_name"`
+	Data      []StudentTimetableSlot `json:"data"`
+}
+
 // TimetableSlotCreateRequest is the POST /api/v1/timetable/slots body.
 type TimetableSlotCreateRequest struct {
 	StructureID    string  `json:"structure_id"`

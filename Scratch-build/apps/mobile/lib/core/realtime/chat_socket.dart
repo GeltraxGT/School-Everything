@@ -29,7 +29,7 @@ class WebSocketEvent {
       tenantId: json['tenant_id'] is String ? json['tenant_id'] as String : '',
       occurredAt: json['occurred_at'] is String
           ? DateTime.tryParse(json['occurred_at'] as String) ??
-              DateTime.fromMillisecondsSinceEpoch(0)
+                DateTime.fromMillisecondsSinceEpoch(0)
           : DateTime.fromMillisecondsSinceEpoch(0),
       correlationId: json['correlation_id'] is String
           ? json['correlation_id'] as String
@@ -58,7 +58,8 @@ class WebSocketEvent {
   bool get isNotificationCreated =>
       type == 'notifications.notification.created';
   bool get isTyping => type == 'presence.typing';
-  bool get isPresence => type == 'presence.online' || type == 'presence.offline';
+  bool get isPresence =>
+      type == 'presence.online' || type == 'presence.offline';
 
   /// Message id carried by message events, when present.
   String? get messageId {
@@ -102,7 +103,9 @@ class SocketErrorFrame {
 
   factory SocketErrorFrame.fromJson(Map<String, dynamic> json) {
     return SocketErrorFrame(
-      code: json['code'] is String ? json['code'] as String : 'platform.unknown',
+      code: json['code'] is String
+          ? json['code'] as String
+          : 'platform.unknown',
       message: json['message'] is String ? json['message'] as String : '',
       conversationId: json['conversation_id'] is String
           ? json['conversation_id'] as String
@@ -170,8 +173,8 @@ class RealChatSocket implements ChatSocket {
     required ApiClient apiClient,
     WebSocketConnector connector = WebSocket.connect,
     this.maxReconnectDelay = const Duration(seconds: 30),
-  })  : _api = apiClient,
-        _connector = connector;
+  }) : _api = apiClient,
+       _connector = connector;
 
   final ApiClient _api;
   final WebSocketConnector _connector;
@@ -232,9 +235,7 @@ class RealChatSocket implements ChatSocket {
           ? ChatSocketState.connecting
           : ChatSocketState.reconnecting,
     );
-    final query = <String, String>{
-      'last_event_id': ?_lastEventId,
-    };
+    final query = <String, String>{'last_event_id': ?_lastEventId};
     final uri = _api.wsUri('/api/v1/ws', query.isEmpty ? null : query);
     try {
       final socket = await _connector(
@@ -322,7 +323,10 @@ class RealChatSocket implements ChatSocket {
   }
 
   @override
-  Future<void> subscribe(String conversationId, {String? afterMessageId}) async {
+  Future<void> subscribe(
+    String conversationId, {
+    String? afterMessageId,
+  }) async {
     _subscriptions.add(conversationId);
     await _sendFrame({
       'type': 'subscribe',
@@ -382,11 +386,12 @@ class RealChatSocket implements ChatSocket {
 
 /// Signature of `WebSocket.connect`, injectable so tests can drive
 /// [RealChatSocket] against a fake transport.
-typedef WebSocketConnector = Future<WebSocket> Function(
-  String url, {
-  Map<String, dynamic>? headers,
-  Iterable<String>? protocols,
-});
+typedef WebSocketConnector =
+    Future<WebSocket> Function(
+      String url, {
+      Map<String, dynamic>? headers,
+      Iterable<String>? protocols,
+    });
 
 /// Fake socket for tests and previews. Records every frame the code
 /// under test sends; tests drive inbound events with
@@ -452,10 +457,7 @@ class FakeChatSocket implements ChatSocket {
     connectResumeIds.add(_lastEventId);
     _setState(ChatSocketState.connected);
     for (final conversationId in subscriptions) {
-      sentFrames.add({
-        'type': 'subscribe',
-        'conversation_id': conversationId,
-      });
+      sentFrames.add({'type': 'subscribe', 'conversation_id': conversationId});
     }
   }
 
@@ -472,7 +474,10 @@ class FakeChatSocket implements ChatSocket {
   }
 
   @override
-  Future<void> subscribe(String conversationId, {String? afterMessageId}) async {
+  Future<void> subscribe(
+    String conversationId, {
+    String? afterMessageId,
+  }) async {
     subscriptions.add(conversationId);
     sentFrames.add({
       'type': 'subscribe',
