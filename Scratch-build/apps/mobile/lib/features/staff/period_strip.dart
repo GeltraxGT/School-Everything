@@ -1,9 +1,9 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/components/components.dart';
-import '../../core/ui/illustrations.dart';
+import '../../core/ui/glass.dart';
 import '../../core/ui/motion.dart';
-import '../../core/ui/object_card.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 
@@ -72,16 +72,10 @@ class PeriodItem {
 }
 
 /// Horizontal snap list of today's periods (phoneUI §1 Teacher
-/// Home, ref 8). Each period is a 280pt [ObjectCard]: "P3 · Maths",
-/// a link subtitle with the class, the timetable object on the
-/// right, and one attendance bar. The current period comes first
-/// and carries a 2pt primary ring; with no current period the
+/// Home, ref 8): subject badge, name, class, and time per card, with a
+/// chip for whether the register is marked. The current period comes
+/// first and carries a 2pt primary ring; with no current period the
 /// timetable order is kept. Scrolling snaps card by card.
-///
-/// The bar is honest to the data we have: the timetable and the
-/// attendance sessions say whether a register is closed, not how
-/// many students were marked, so the bar is full (success) when
-/// the register is marked and an empty track when it is pending.
 class PeriodStrip extends StatelessWidget {
   const PeriodStrip({
     super.key,
@@ -94,8 +88,8 @@ class PeriodStrip extends StatelessWidget {
   final DateTime now;
   final void Function(PeriodItem period) onOpen;
 
-  static const double cardWidth = 280;
-  static const double cardHeight = 232;
+  static const double cardWidth = 236;
+  static const double cardHeight = 172;
 
   /// Current period first, the rest in timetable order. The
   /// "P3" label keeps the timetable position, not the list one.
@@ -140,23 +134,14 @@ class PeriodStrip extends StatelessWidget {
                   color: colors.surfaceChip,
                   borderRadius: BorderRadius.circular(SchoolRadius.card),
                 ),
-                child: Row(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          block(120, SchoolSpacing.xl),
-                          SizedBox(height: SchoolSpacing.sm),
-                          block(80, SchoolSpacing.lg),
-                          SizedBox(height: SchoolSpacing.xl),
-                          block(double.infinity, 6, SchoolRadius.pill),
-                        ],
-                      ),
-                    ),
-                    SizedBox(width: SchoolSpacing.md),
-                    block(88, 88, SchoolRadius.tile),
+                    block(40, 40, SchoolRadius.tile),
+                    const SizedBox(height: SchoolSpacing.lg),
+                    block(140, SchoolSpacing.xl),
+                    const SizedBox(height: SchoolSpacing.sm),
+                    block(90, SchoolSpacing.md),
                   ],
                 ),
               ),
@@ -279,83 +264,110 @@ class _PeriodCard extends StatelessWidget {
         ? (period.done ? 'now, done' : 'now, pending')
         : (period.done ? 'done' : 'pending');
     final subject = period.subjectName;
-    final card = ObjectCard(
-      title: 'P$number · $subject',
-      linkSubtitle: period.classLabel.isEmpty ? null : period.classLabel,
-      trailingImage: SchoolIllustrations.image(
-        SchoolIllustrations.timetable,
-        semanticsLabel: 'Timetable illustration',
-      ),
-      onTap: onTap,
-      semanticsLabel:
-          '${period.startsAt}, ${period.classLabel} $subject, $status',
-      status: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${period.startsAt} – ${period.endsAt}',
-                  style: SchoolType.caption.copyWith(
-                    color: colors.textTextSecondary,
-                  ),
-                ),
-              ),
-              chip,
-            ],
-          ),
-          SizedBox(height: SchoolSpacing.sm),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Attendance',
-                  style: SchoolType.caption.copyWith(
-                    color: colors.textTextSecondary,
-                  ),
-                ),
-              ),
-              Text(
-                period.done ? 'Marked' : 'Not marked',
-                style: SchoolType.caption.copyWith(
-                  color: colors.textTextSecondary,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: SchoolSpacing.xs),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(SchoolRadius.pill),
-            child: SizedBox(
-              height: 6,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ColoredBox(color: colors.surfaceChip),
-                  if (period.done) ColoredBox(color: colors.statusSuccess),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+    final where = [
+      if (period.classLabel.isNotEmpty) period.classLabel,
+      'Period $number',
+    ].join(' · ');
+    final caption = SchoolType.caption.copyWith(
+      color: colors.textTextSecondary,
+      fontWeight: FontWeight.w500,
     );
     return SizedBox(
       width: PeriodStrip.cardWidth,
-      child: Container(
-        foregroundDecoration: current
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(SchoolRadius.card),
-                border: Border.all(color: colors.brandPrimary, width: 2),
-              )
-            : null,
-        child: card,
+      child: Pressable(
+        onTap: onTap,
+        semanticsLabel:
+            '${period.startsAt}, ${period.classLabel} $subject, $status',
+        child: Container(
+          padding: const EdgeInsets.all(SchoolSpacing.lg),
+          decoration: BoxDecoration(
+            color: colors.surfaceSurface,
+            borderRadius: BorderRadius.circular(SchoolRadius.card),
+            boxShadow: cardShadow(context),
+          ),
+          foregroundDecoration: current
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(SchoolRadius.card),
+                  border: Border.all(color: colors.brandPrimary, width: 2),
+                )
+              : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  IconBadge(
+                    icon: _subjectIcon(period.subject),
+                    color: _subjectHue(colors, period.subject),
+                    size: 40,
+                  ),
+                  const Spacer(),
+                  chip,
+                ],
+              ),
+              const SizedBox(height: SchoolSpacing.lg),
+              Text(
+                subject,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: SchoolType.headline.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: colors.textTextPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(where, style: caption),
+              const SizedBox(height: SchoolSpacing.md),
+              Row(
+                children: [
+                  Icon(
+                    CupertinoIcons.clock,
+                    size: 15,
+                    color: colors.textTextMuted,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      '${period.startsAt} – ${period.endsAt}',
+                      style: caption,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
+
+IconData _subjectIcon(Subject? s) => switch (s) {
+  Subject.maths => CupertinoIcons.function,
+  Subject.science => CupertinoIcons.lab_flask_solid,
+  Subject.english => CupertinoIcons.textformat,
+  Subject.hindi => CupertinoIcons.textformat_alt,
+  Subject.social => CupertinoIcons.globe,
+  Subject.cs => CupertinoIcons.desktopcomputer,
+  Subject.art => CupertinoIcons.paintbrush_fill,
+  Subject.pe => CupertinoIcons.sportscourt_fill,
+  null => CupertinoIcons.book_fill,
+};
+
+Color _subjectHue(SchoolColors c, Subject? s) => switch (s) {
+  Subject.maths => c.subjectsMaths,
+  Subject.science => c.subjectsScience,
+  Subject.english => c.subjectsEnglish,
+  Subject.hindi => c.subjectsHindi,
+  Subject.social => c.subjectsSocial,
+  Subject.cs => c.subjectsCs,
+  Subject.art => c.subjectsArt,
+  Subject.pe => c.subjectsPe,
+  null => c.brandPrimary,
+};
 
 class _NowChip extends StatelessWidget {
   const _NowChip({required this.label});

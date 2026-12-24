@@ -1,12 +1,13 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../core/components/components.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
 import '../../core/ui/illustrations.dart';
-import '../../core/ui/hero_promo_card.dart';
+import '../../core/ui/glass.dart';
+import '../../core/ui/large_title.dart';
 import '../../core/ui/motion.dart';
 import '../../core/ui/object_card.dart';
 import '../../theme/app_theme.dart';
@@ -220,11 +221,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   }
 
   String _greeting(DateTime now) {
-    final part = now.hour < 12
-        ? 'Good morning'
-        : now.hour < 17
-        ? 'Good afternoon'
-        : 'Good evening';
+    final part = greetingFor(now);
     return _firstName.isEmpty ? part : '$part, $_firstName';
   }
 
@@ -247,8 +244,12 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
         SchoolSpacing.sm,
       ),
       child: Text(
-        text.toUpperCase(),
-        style: SchoolType.label.copyWith(color: colors.textTextSecondary),
+        text,
+        style: SchoolType.headline.copyWith(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: colors.textTextPrimary,
+        ),
       ),
     );
   }
@@ -291,30 +292,32 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     }
     final padH = EdgeInsets.symmetric(horizontal: SchoolSpacing.lg);
     final header = <Widget>[
-      Padding(
-        padding: EdgeInsets.fromLTRB(
-          SchoolSpacing.lg,
-          SchoolSpacing.sm,
-          SchoolSpacing.lg,
-          0,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(
-                  _greeting(now),
-                  style: SchoolType.display.copyWith(
-                    color: colors.textTextPrimary,
+      // The shell's top bar already greets by name.
+      if (!ShellTitleScope.of(context))
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            SchoolSpacing.lg,
+            SchoolSpacing.sm,
+            SchoolSpacing.lg,
+            0,
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    _greeting(now),
+                    style: SchoolType.display.copyWith(
+                      color: colors.textTextPrimary,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       Padding(
         padding: EdgeInsets.fromLTRB(
           SchoolSpacing.lg,
@@ -360,7 +363,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: EdgeInsets.only(bottom: SchoolSpacing.xxxl * 2),
+        padding: const EdgeInsets.only(bottom: 120),
         children: [
           ...header,
           PeriodStrip(periods: _periods, now: now, onOpen: _openAttendance),
@@ -375,24 +378,9 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
                       semanticsLabel: 'Attendance illustration',
                     ),
                   )
-                : ObjectCard(
+                : _NextRegister(
                     title: nextTitle!,
-                    trailingImage: SchoolIllustrations.image(
-                      SchoolIllustrations.attendance,
-                      semanticsLabel: 'Attendance illustration',
-                    ),
-                    status: Align(
-                      alignment: Alignment.centerLeft,
-                      child: FilledButton(
-                        onPressed: () => _openAttendance(next!),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.textLink,
-                          foregroundColor: colors.brandOnPrimary,
-                          shape: const StadiumBorder(),
-                        ),
-                        child: const Text('Mark now'),
-                      ),
-                    ),
+                    onMark: () => _openAttendance(next!),
                   ),
           ),
           _caps('Needs you'),
@@ -408,11 +396,22 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
             )
           else
             _rowCard([
-              ListRow(
-                label: _pendingCorrections == 1
-                    ? 'Review 1 attendance correction'
-                    : 'Review $_pendingCorrections attendance corrections',
-                value: '›',
+              ListTile(
+                leading: IconBadge(
+                  icon: CupertinoIcons.checkmark_seal_fill,
+                  color: colors.subjectsPe,
+                  size: 36,
+                ),
+                title: Text(
+                  _pendingCorrections == 1
+                      ? 'Review 1 attendance correction'
+                      : 'Review $_pendingCorrections attendance corrections',
+                ),
+                trailing: Icon(
+                  CupertinoIcons.chevron_right,
+                  size: 16,
+                  color: colors.textTextMuted,
+                ),
                 onTap: () => context.go('/approvals'),
               ),
             ]),
@@ -428,21 +427,32 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
               ),
             ),
           ] else ...[
-            SizedBox(height: SchoolSpacing.xl),
-            Padding(
-              padding: padH,
-              child: HeroPromoCard(
-                eyebrow: 'Next up',
-                headline: _notices.first.displayTitle(),
-                linkLabel: 'Read',
-                onTap: () => context.go('/messages'),
-              ),
-            ),
             _caps('Notices'),
             _rowCard([
-              for (final n in _notices.skip(1).take(2))
-                ListRow(label: n.displayTitle()),
-              ListRow(label: 'See all ›', onTap: () => context.go('/messages')),
+              for (final n in _notices)
+                ListTile(
+                  leading: IconBadge(
+                    icon: CupertinoIcons.doc_text_fill,
+                    color: colors.subjectsEnglish,
+                    size: 36,
+                  ),
+                  title: Text(
+                    n.displayTitle(),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onTap: () => context.go('/messages'),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Padding(
+                  padding: const EdgeInsets.only(left: SchoolSpacing.xs),
+                  child: TextButton(
+                    onPressed: () => context.go('/messages'),
+                    child: const Text('See all'),
+                  ),
+                ),
+              ),
             ]),
           ],
         ],
@@ -454,12 +464,63 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     final colors = schoolColorsOf(context);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
-      child: Material(
-        color: colors.surfaceSurface,
-        elevation: SchoolElevation.row,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+          boxShadow: cardShadow(context),
+        ),
+        child: Material(
+          color: colors.surfaceSurface,
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: rows,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The one solid-colour card on the page: the next register to mark.
+class _NextRegister extends StatelessWidget {
+  const _NextRegister({required this.title, required this.onMark});
+
+  final String title;
+  final VoidCallback onMark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    return Container(
+      padding: const EdgeInsets.all(SchoolSpacing.xl),
+      decoration: BoxDecoration(
+        color: colors.brandPrimary,
         borderRadius: BorderRadius.circular(SchoolRadius.card),
-        clipBehavior: Clip.antiAlias,
-        child: Column(children: rows),
+        boxShadow: cardShadow(context),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: SchoolType.title.copyWith(
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
+              color: colors.brandOnPrimary,
+            ),
+          ),
+          const SizedBox(height: SchoolSpacing.lg),
+          FilledButton(
+            onPressed: onMark,
+            style: FilledButton.styleFrom(
+              backgroundColor: colors.brandOnPrimary,
+              foregroundColor: colors.brandPrimary,
+            ),
+            child: const Text('Mark now'),
+          ),
+        ],
       ),
     );
   }

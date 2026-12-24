@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -49,7 +50,6 @@ class _SearchFieldState extends State<SearchField> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = schoolColorsOf(context);
     return TextField(
       controller: _controller,
       enabled: widget.enabled,
@@ -60,11 +60,11 @@ class _SearchFieldState extends State<SearchField> {
       decoration: InputDecoration(
         labelText: widget.labelText,
         hintText: widget.hintText,
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(CupertinoIcons.search),
         suffixIcon: _controller.text.isEmpty
             ? null
             : IconButton(
-                icon: const Icon(Icons.clear),
+                icon: const Icon(CupertinoIcons.xmark_circle_fill),
                 tooltip: 'Clear search',
                 onPressed: widget.enabled
                     ? () {
@@ -74,18 +74,6 @@ class _SearchFieldState extends State<SearchField> {
                       }
                     : null,
               ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(SchoolRadius.control),
-          borderSide: BorderSide(color: colors.surfaceBorder),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(SchoolRadius.control),
-          borderSide: BorderSide(color: colors.brandPrimary, width: 2),
-        ),
-        contentPadding: EdgeInsets.symmetric(
-          horizontal: SchoolSpacing.md,
-          vertical: SchoolSpacing.md,
-        ),
       ),
     );
   }
@@ -120,7 +108,6 @@ class FilterBar<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (options.isEmpty) return const SizedBox.shrink();
-    final colors = schoolColorsOf(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
@@ -135,8 +122,6 @@ class FilterBar<T> extends StatelessWidget {
                       if (chosen) onSelected(option.value);
                     }
                   : null,
-              selectedColor: colors.brandPrimaryContainer,
-              side: BorderSide(color: colors.surfaceBorder),
             ),
             SizedBox(width: SchoolSpacing.sm),
           ],

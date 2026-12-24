@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -266,14 +267,14 @@ class _LeavePageState extends State<LeavePage> {
           contentPadding: EdgeInsets.zero,
           title: const Text('From'),
           subtitle: Text(_from == null ? 'Pick a date' : shortDate(_from!)),
-          trailing: const Icon(Icons.calendar_today_outlined),
+          trailing: const Icon(CupertinoIcons.calendar),
           onTap: _pickFrom,
         ),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('To'),
           subtitle: Text(_to == null ? 'Pick a date' : shortDate(_to!)),
-          trailing: const Icon(Icons.calendar_today_outlined),
+          trailing: const Icon(CupertinoIcons.calendar),
           onTap: _pickTo,
         ),
         if (_from != null && _to != null && _to!.isBefore(_from!))

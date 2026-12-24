@@ -2,72 +2,74 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
-import 'motion.dart';
 
-/// Scroll distance after which a tab root's large title counts as
-/// collapsed and a small title takes its place in the top bar
-/// (phoneUI §2.1).
-const double kLargeTitleCollapseOffset = 40;
+/// Present when the shell's top bar already shows the page title, so
+/// the page below does not repeat it.
+class ShellTitleScope extends InheritedWidget {
+  const ShellTitleScope({super.key, required super.child});
 
-/// Listens to the vertical scrolling of whatever page sits below it
-/// and reports whether the page's large title has scrolled away.
-///
-/// The shell wraps the tab pages in one of these, so every tab root
-/// (Home, Pay, Learning, Messages, Me) collapses its large title
-/// without each page wiring a scroll controller. Horizontal lists
-/// and nested scrollables are ignored.
-class LargeTitleCollapseListener extends StatelessWidget {
-  const LargeTitleCollapseListener({
-    super.key,
-    required this.onCollapsedChanged,
-    required this.child,
-  });
-
-  final ValueChanged<bool> onCollapsedChanged;
-  final Widget child;
+  static bool of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ShellTitleScope>() != null;
 
   @override
-  Widget build(BuildContext context) {
-    return NotificationListener<ScrollNotification>(
-      onNotification: (n) {
-        if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
-          onCollapsedChanged(n.metrics.pixels > kLargeTitleCollapseOffset);
-        }
-        return false;
-      },
-      child: child,
-    );
-  }
+  bool updateShouldNotify(ShellTitleScope oldWidget) => false;
 }
 
-/// Small top-bar title that fades in once the large title has
-/// collapsed. Under reduced motion it swaps with no animation.
-class CollapsedBarTitle extends StatelessWidget {
-  const CollapsedBarTitle({
-    super.key,
-    required this.title,
-    required this.collapsed,
-  });
+/// "Good morning" before noon, "Good afternoon" before five.
+String greetingFor(DateTime now) => now.hour < 12
+    ? 'Good morning'
+    : now.hour < 17
+    ? 'Good afternoon'
+    : 'Good evening';
+
+/// Title at the left of the shell's top bar, level with the round
+/// buttons: the tab name, or on Home a greeting over the first name.
+class ShellTitle extends StatelessWidget {
+  const ShellTitle(this.title, {super.key, this.eyebrow});
 
   final String title;
-  final bool collapsed;
+  final String? eyebrow;
 
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
-    return AnimatedOpacity(
-      opacity: collapsed ? 1 : 0,
-      duration: motionDur(context, const Duration(milliseconds: 150)),
-      child: Text(
-        title,
-        style: SchoolType.title.copyWith(color: colors.textTextPrimary),
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (eyebrow != null)
+          Text(
+            eyebrow!,
+            style: SchoolType.caption.copyWith(
+              color: colors.textTextSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.2),
+          ),
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: SchoolType.display.copyWith(
+            fontSize: 26,
+            height: 1.15,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.6,
+            color: colors.textTextPrimary,
+          ),
+          textScaler: MediaQuery.textScalerOf(
+            context,
+          ).clamp(maxScaleFactor: 1.2),
+        ),
+      ],
     );
   }
 }
 
-/// The large page title a tab root shows at the top of its body
-/// ("My Children", "Pay", "Messages"), in the display style.
+/// The large page title a tab root shows at the top of its body. Hidden
+/// inside the shell, whose top bar carries the same title.
 class PageLargeTitle extends StatelessWidget {
   const PageLargeTitle(this.title, {super.key});
 
@@ -75,21 +77,15 @@ class PageLargeTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = schoolColorsOf(context);
+    if (ShellTitleScope.of(context)) return const SizedBox.shrink();
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: const EdgeInsets.fromLTRB(
         SchoolSpacing.lg,
         SchoolSpacing.sm,
         SchoolSpacing.lg,
         SchoolSpacing.xs,
       ),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Text(
-          title,
-          style: SchoolType.display.copyWith(color: colors.textTextPrimary),
-        ),
-      ),
+      child: Align(alignment: Alignment.centerLeft, child: ShellTitle(title)),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -56,7 +57,7 @@ Future<void> showAlertsSheet(
                 Text('Alerts', style: SchoolType.title),
                 const Spacer(),
                 IconButton(
-                  icon: const Icon(Icons.close),
+                  icon: const Icon(CupertinoIcons.xmark),
                   tooltip: 'Close alerts',
                   onPressed: () => Navigator.of(sheetContext).pop(),
                 ),

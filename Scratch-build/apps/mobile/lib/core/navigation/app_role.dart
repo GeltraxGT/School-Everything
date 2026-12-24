@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/models/models.dart';
@@ -58,15 +59,15 @@ class ShellTab {
 const _homeTab = ShellTab(
   tab: AppTab.home,
   label: 'Home',
-  icon: Icons.home_outlined,
-  activeIcon: Icons.home_rounded,
+  icon: CupertinoIcons.house,
+  activeIcon: CupertinoIcons.house_fill,
   rootPath: '/home',
 );
 const _messagesTab = ShellTab(
   tab: AppTab.messages,
   label: 'Messages',
-  icon: Icons.chat_bubble_outline_rounded,
-  activeIcon: Icons.chat_bubble_rounded,
+  icon: CupertinoIcons.chat_bubble,
+  activeIcon: CupertinoIcons.chat_bubble_fill,
   rootPath: '/messages',
 );
 
@@ -76,7 +77,7 @@ const _messagesTab = ShellTab(
 const ShellTab meTab = ShellTab(
   tab: AppTab.me,
   label: 'Me',
-  icon: Icons.person_outlined,
+  icon: CupertinoIcons.person,
   rootPath: '/me',
 );
 
@@ -97,15 +98,15 @@ List<ShellTab> tabsForRole(AppRole role) {
       ShellTab(
         tab: AppTab.learning,
         label: 'Learning',
-        icon: Icons.auto_stories_outlined,
-        activeIcon: Icons.auto_stories_rounded,
+        icon: CupertinoIcons.book,
+        activeIcon: CupertinoIcons.book_fill,
         rootPath: '/learning',
       ),
       ShellTab(
         tab: AppTab.fees,
         label: 'Pay',
-        icon: Icons.account_balance_wallet_outlined,
-        activeIcon: Icons.account_balance_wallet_rounded,
+        icon: CupertinoIcons.creditcard,
+        activeIcon: CupertinoIcons.creditcard_fill,
         rootPath: '/fees',
       ),
       _messagesTab,
@@ -115,15 +116,15 @@ List<ShellTab> tabsForRole(AppRole role) {
       ShellTab(
         tab: AppTab.classes,
         label: 'Classes',
-        icon: Icons.class_outlined,
-        activeIcon: Icons.class_rounded,
+        icon: CupertinoIcons.rectangle_stack_person_crop,
+        activeIcon: CupertinoIcons.rectangle_stack_person_crop_fill,
         rootPath: '/classes',
       ),
       ShellTab(
         tab: AppTab.approvals,
         label: 'Approvals',
-        icon: Icons.fact_check_outlined,
-        activeIcon: Icons.fact_check_rounded,
+        icon: CupertinoIcons.checkmark_seal,
+        activeIcon: CupertinoIcons.checkmark_seal_fill,
         rootPath: '/approvals',
       ),
       _messagesTab,
@@ -133,15 +134,15 @@ List<ShellTab> tabsForRole(AppRole role) {
       ShellTab(
         tab: AppTab.hostel,
         label: 'Hostel',
-        icon: Icons.bed_outlined,
-        activeIcon: Icons.bed_rounded,
+        icon: CupertinoIcons.bed_double,
+        activeIcon: CupertinoIcons.bed_double_fill,
         rootPath: '/hostel',
       ),
       ShellTab(
         tab: AppTab.approvals,
         label: 'Approvals',
-        icon: Icons.fact_check_outlined,
-        activeIcon: Icons.fact_check_rounded,
+        icon: CupertinoIcons.checkmark_seal,
+        activeIcon: CupertinoIcons.checkmark_seal_fill,
         rootPath: '/approvals',
       ),
       _messagesTab,
@@ -151,13 +152,13 @@ List<ShellTab> tabsForRole(AppRole role) {
       ShellTab(
         tab: AppTab.routes,
         label: 'Route',
-        icon: Icons.directions_bus_outlined,
+        icon: CupertinoIcons.bus,
         rootPath: '/routes',
       ),
       ShellTab(
         tab: AppTab.incidents,
         label: 'Incidents',
-        icon: Icons.report_problem_outlined,
+        icon: CupertinoIcons.exclamationmark_triangle,
         rootPath: '/incidents',
       ),
       _messagesTab,

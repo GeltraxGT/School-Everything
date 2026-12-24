@@ -58,19 +58,19 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ACCOUNT'), findsOneWidget);
-    expect(find.text('CHILDREN'), findsOneWidget);
-    expect(find.text('APP'), findsOneWidget);
-    expect(find.text('SIGN OUT'), findsNothing);
+    expect(find.text('Account'), findsOneWidget);
+    expect(find.text('Children'), findsOneWidget);
+    expect(find.text('App'), findsOneWidget);
+    expect(find.text('Sign out'), findsNothing);
 
-    await tester.tap(find.text('CHILDREN'));
+    await tester.tap(find.text('Children'));
     await tester.pumpAndSettle();
     expect(find.text('No children linked'), findsOneWidget);
     expect(find.byType(CapsList), findsNothing);
 
-    await tester.tap(find.text('APP'));
+    await tester.tap(find.text('App'));
     await tester.pumpAndSettle();
-    expect(find.text('SIGN OUT'), findsOneWidget);
+    expect(find.text('Sign out'), findsOneWidget);
     expect(find.byType(CapsList), findsWidgets);
   });
 }

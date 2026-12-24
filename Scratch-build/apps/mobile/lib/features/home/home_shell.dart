@@ -1,9 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/ui/aurora_backdrop.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/auth/auth_state.dart';
@@ -14,6 +14,7 @@ import '../../core/navigation/navigation_scope.dart';
 import '../../core/network/connectivity_monitor.dart';
 import '../../core/realtime/chat_socket.dart';
 import '../../core/ui/floating_pill_nav.dart';
+import '../../core/ui/glass.dart';
 import '../../core/ui/large_title.dart';
 import '../../features/flows/post_notice_sheet.dart';
 import '../../theme/app_theme.dart';
@@ -92,14 +93,6 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  /// Per tab root: has its large title scrolled away (phoneUI §2.1)?
-  final Map<String, bool> _collapsed = {};
-
-  void _setCollapsed(String path, bool value) {
-    if (_collapsed[path] == value) return;
-    setState(() => _collapsed[path] = value);
-  }
-
   List<AppRole> get _availableRoles => availableRoles(_auth.me);
 
   @override
@@ -116,116 +109,153 @@ class _HomeShellState extends State<HomeShell> {
     final name = me?.user.displayName.isNotEmpty == true
         ? me!.user.displayName
         : (me?.user.email ?? '');
-    // A tab root's page draws its own large title (phoneUI §2.1), so
-    // the bar stays empty there instead of repeating a greeting.
+    // Tab roots show their title here, level with the round buttons;
+    // [ShellTitleScope] tells the page not to repeat it.
     final detailTitle = routeTitleFor(location);
     final tabLabel = [
       for (final t in widget.tabs)
-        if (t.rootPath == location.path && t.rootPath != '/home') t.label,
+        if (t.rootPath == location.path) t.label,
       if (location.path == meTab.rootPath) meTab.label,
     ].firstOrNull;
-    return AuroraBackdrop(
-      child: Scaffold(
-        extendBody: true,
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          surfaceTintColor: Colors.transparent,
-          // Transparent bar can't infer contrast; pin it to the theme.
-          systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
-              ? SystemUiOverlayStyle.light
-              : SystemUiOverlayStyle.dark,
-          scrolledUnderElevation: SchoolElevation.row,
-          leading: isShellDetailLocation(location)
-              ? BackButton(onPressed: () => context.pop())
-              : null,
-          title: detailTitle != null
-              ? Text(detailTitle)
-              : (tabLabel == null
-                    ? const Text('')
-                    : CollapsedBarTitle(
-                        title: tabLabel,
-                        collapsed: _collapsed[location.path] ?? false,
-                      )),
-          // The child switcher lives as avatar chips under "My Children"
-          // (dashboard_page.dart) so this title is never truncated.
-          // A pushed detail keeps its title readable: the shell's
-          // round actions only sit on tab roots.
-          actions: isShellDetailLocation(location)
-              ? null
-              : [
-                  if (_availableRoles.length > 1)
-                    _RoleSwitcher(
-                      roles: _availableRoles,
-                      selected: widget.scope.effectiveRole(me),
-                      onSelected: (role) => widget.scope.selectRole(role),
-                    ),
-                  ShellTopBarActions(
-                    displayName: name,
-                    onQuickAction: () =>
-                        _showQuickActionSheet(context, widget.role),
-                    onAlerts: () => showAlertsSheet(context, widget.deps),
-                    onAvatar: () => context.go('/me'),
+    final canvas = schoolColorsOf(context).surfaceBg;
+    final onDetail = isShellDetailLocation(location);
+    return Scaffold(
+      extendBody: true,
+      backgroundColor: canvas,
+      appBar: AppBar(
+        backgroundColor: canvas,
+        toolbarHeight: onDetail ? null : 68,
+        centerTitle: onDetail,
+        titleSpacing: onDetail ? null : SchoolSpacing.lg,
+        systemOverlayStyle: Theme.of(context).brightness == Brightness.dark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
+        leading: onDetail ? BackButton(onPressed: () => context.pop()) : null,
+        title: detailTitle != null
+            ? Text(detailTitle)
+            : location.path == '/home' && name.isNotEmpty
+            ? ShellTitle(
+                name.split(' ').first,
+                eyebrow: greetingFor(DateTime.now()),
+              )
+            : ShellTitle(tabLabel ?? ''),
+        // A pushed detail keeps its title readable: the round actions
+        // only sit on tab roots.
+        actions: onDetail
+            ? null
+            : [
+                if (_availableRoles.length > 1)
+                  _RoleSwitcher(
+                    roles: _availableRoles,
+                    selected: widget.scope.effectiveRole(me),
+                    onSelected: (role) => widget.scope.selectRole(role),
+                  ),
+                ShellTopBarActions(
+                  displayName: name,
+                  onQuickAction: () =>
+                      _showQuickActionSheet(context, widget.role),
+                  onAlerts: () => showAlertsSheet(context, widget.deps),
+                  onAvatar: () => context.go('/me'),
+                ),
+              ],
+      ),
+      body: Column(
+        children: [
+          StreamBuilder<bool>(
+            stream: _connectivity.onConnectivityChanged,
+            initialData: _connectivity.isOnline,
+            builder: (context, snapshot) {
+              if (snapshot.data == true) return const SizedBox.shrink();
+              return Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 8,
+                  horizontal: 16,
+                ),
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: const Text(
+                  'You are offline. Changes will be queued and sent when you reconnect.',
+                  textAlign: TextAlign.center,
+                ),
+              );
+            },
+          ),
+          Expanded(
+            child: ShellTitleScope(
+              child: Stack(
+                children: [
+                  Positioned.fill(child: widget.navigationShell),
+                  // Content dissolves under the bar instead of being
+                  // cut by a hard line.
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    height: SchoolSpacing.md,
+                    child: _EdgeFade(color: canvas, fromTop: true),
                   ),
                 ],
-        ),
-        body: Column(
-          children: [
-            StreamBuilder<bool>(
-              stream: _connectivity.onConnectivityChanged,
-              initialData: _connectivity.isOnline,
-              builder: (context, snapshot) {
-                if (snapshot.data == true) return const SizedBox.shrink();
-                return Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 8,
-                    horizontal: 16,
-                  ),
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  child: const Text(
-                    'You are offline. Changes will be queued and sent when you reconnect.',
-                    textAlign: TextAlign.center,
-                  ),
-                );
-              },
-            ),
-            Expanded(
-              child: LargeTitleCollapseListener(
-                onCollapsedChanged: (v) => _setCollapsed(location.path, v),
-                child: widget.navigationShell,
-              ),
-            ),
-          ],
-        ),
-        bottomNavigationBar: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              SchoolSpacing.lg,
-              SchoolSpacing.sm,
-              SchoolSpacing.lg,
-              SchoolSpacing.md,
-            ),
-            child: Center(
-              heightFactor: 1,
-              child: FloatingPillNav(
-                items: [
-                  for (final tab in widget.tabs)
-                    FloatingPillNavItem(
-                      icon: tab.icon,
-                      activeIcon: tab.activeIcon,
-                      label: tab.label,
-                    ),
-                ],
-                activeIndex: widget.navigationShell.currentIndex,
-                onTap: widget.navigationShell.goBranch,
               ),
             ),
           ),
-        ),
+        ],
+      ),
+      bottomNavigationBar: Stack(
+        children: [
+          Positioned.fill(child: _EdgeFade(color: canvas, fromTop: false)),
+          SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                SchoolSpacing.lg,
+                SchoolSpacing.sm,
+                SchoolSpacing.lg,
+                0,
+              ),
+              child: Center(
+                heightFactor: 1,
+                child: FloatingPillNav(
+                  items: [
+                    for (final tab in widget.tabs)
+                      FloatingPillNavItem(
+                        icon: tab.icon,
+                        activeIcon: tab.activeIcon,
+                        label: tab.label,
+                      ),
+                  ],
+                  activeIndex: widget.navigationShell.currentIndex,
+                  onTap: widget.navigationShell.goBranch,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Fades scrolling content into the canvas at a floating bar's edge.
+class _EdgeFade extends StatelessWidget {
+  const _EdgeFade({required this.color, required this.fromTop});
+
+  final Color color;
+  final bool fromTop;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: fromTop ? Alignment.topCenter : Alignment.bottomCenter,
+          end: fromTop ? Alignment.bottomCenter : Alignment.topCenter,
+          colors: [
+            color.withValues(alpha: fromTop ? 1 : 0.9),
+            color.withValues(alpha: 0),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// One entry in the role quick-action sheet: its label, icon, and
@@ -240,63 +270,63 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
     AppRole.family => [
       (
         label: 'Link a child',
-        icon: Icons.person_add_alt_outlined,
+        icon: CupertinoIcons.person_add,
         onTap: () => push('/link-child'),
       ),
       (
         label: 'Apply leave',
-        icon: Icons.event_busy_outlined,
+        icon: CupertinoIcons.calendar_badge_minus,
         onTap: () => push('/leave/apply'),
       ),
       (
         label: 'Request out-pass',
-        icon: Icons.directions_walk_outlined,
+        icon: CupertinoIcons.arrow_right_square,
         onTap: () => push('/out-pass/new'),
       ),
       (
         label: 'Upload document',
-        icon: Icons.upload_file_outlined,
+        icon: CupertinoIcons.square_arrow_up,
         onTap: () => push('/upload-document'),
       ),
       (
         label: 'Pay fee',
-        icon: Icons.payments_outlined,
+        icon: CupertinoIcons.creditcard,
         onTap: () => go('/fees'),
       ),
     ],
     AppRole.teacher => [
       (
         label: 'Mark attendance',
-        icon: Icons.how_to_reg_outlined,
+        icon: CupertinoIcons.person_crop_circle_badge_checkmark,
         onTap: () => go('/classes'),
       ),
       (
         label: 'Post notice',
-        icon: Icons.campaign_outlined,
+        icon: CupertinoIcons.doc_text,
         onTap: () => unawaited(showPostNoticeSheet(context)),
       ),
     ],
     AppRole.warden => [
       (
         label: 'Review out-passes',
-        icon: Icons.list_alt_outlined,
+        icon: CupertinoIcons.list_bullet,
         onTap: () => go('/hostel/out-pass'),
       ),
       (
         label: 'Take roll call',
-        icon: Icons.groups_outlined,
+        icon: CupertinoIcons.person_3,
         onTap: () => go('/hostel/roll-call'),
       ),
     ],
     AppRole.driver => [
       (
         label: 'View route',
-        icon: Icons.directions_bus_outlined,
+        icon: CupertinoIcons.bus,
         onTap: () => go('/routes'),
       ),
       (
         label: 'Report incident',
-        icon: Icons.report_problem_outlined,
+        icon: CupertinoIcons.exclamationmark_triangle,
         onTap: () => go('/incidents'),
       ),
     ],
@@ -307,57 +337,78 @@ List<_QuickAction> _quickActionsFor(BuildContext context, AppRole role) {
 /// actions from [_quickActionsFor]. A tap closes the sheet first,
 /// then navigates to the action's screen.
 Future<void> _showQuickActionSheet(BuildContext context, AppRole role) {
-  final colors = schoolColorsOf(context);
   final actions = _quickActionsFor(context, role);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: colors.surfaceSurface,
-    shape: RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(SchoolRadius.sheet),
-      ),
-    ),
-    builder: (sheetContext) => SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const SizedBox(height: SchoolSpacing.sm),
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.surfaceChip,
-                  borderRadius: BorderRadius.circular(SchoolRadius.pill),
-                ),
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    barrierColor: Colors.black.withValues(alpha: 0.22),
+    builder: (sheetContext) {
+      final colors = schoolColorsOf(sheetContext);
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            SchoolSpacing.sm,
+            0,
+            SchoolSpacing.sm,
+            SchoolSpacing.sm,
+          ),
+          child: Glass(
+            fillAlpha: 0.78,
+            shape: RoundedSuperellipseBorder(
+              borderRadius: BorderRadius.circular(SchoolRadius.sheet + 6),
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(SchoolSpacing.lg),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      SchoolSpacing.xs,
+                      SchoolSpacing.xs,
+                      SchoolSpacing.xs,
+                      SchoolSpacing.md,
+                    ),
+                    child: Text(
+                      'Quick actions',
+                      style: SchoolType.title.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: colors.textTextPrimary,
+                      ),
+                    ),
+                  ),
+                  for (final action in actions)
+                    ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: SchoolSpacing.xs,
+                      ),
+                      minTileHeight: 58,
+                      leading: IconBadge(
+                        icon: action.icon,
+                        color: colors.brandPrimary,
+                        size: 38,
+                      ),
+                      title: Text(action.label),
+                      trailing: Icon(
+                        CupertinoIcons.chevron_right,
+                        size: 16,
+                        color: colors.textTextMuted,
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        action.onTap();
+                      },
+                    ),
+                ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                SchoolSpacing.lg,
-                SchoolSpacing.sm,
-                SchoolSpacing.lg,
-                SchoolSpacing.sm,
-              ),
-              child: Text('Quick actions', style: SchoolType.title),
-            ),
-            for (final action in actions)
-              ListTile(
-                leading: Icon(action.icon),
-                title: Text(action.label),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  action.onTap();
-                },
-              ),
-            const SizedBox(height: SchoolSpacing.sm),
-          ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }
 
@@ -379,7 +430,7 @@ class _RoleSwitcher extends StatelessWidget {
       child: DropdownButton<AppRole>(
         value: selected,
         underline: const SizedBox.shrink(),
-        icon: const Icon(Icons.expand_more),
+        icon: const Icon(CupertinoIcons.chevron_down),
         items: [
           for (final role in roles)
             DropdownMenuItem(value: role, child: Text(role.name)),

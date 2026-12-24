@@ -165,9 +165,10 @@ class _TimetablePageState extends State<TimetablePage> {
                       Padding(
                         padding: EdgeInsets.only(bottom: SchoolSpacing.sm),
                         child: Text(
-                          todayLabel.toUpperCase(),
-                          style: SchoolType.label.copyWith(
-                            color: schoolColorsOf(context).textTextSecondary,
+                          todayLabel,
+                          style: SchoolType.headline.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: schoolColorsOf(context).textTextPrimary,
                           ),
                         ),
                       ),

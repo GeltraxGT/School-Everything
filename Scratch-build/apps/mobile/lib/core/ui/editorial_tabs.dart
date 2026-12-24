@@ -2,24 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'glass.dart';
+import 'motion.dart';
 
-/// Editorial caps tabs (CHANGES.md §2.2, §3.2, ref 6).
+/// Segmented tabs: a white capsule track with a brand-coloured thumb
+/// that slides to the selected segment. Reduced motion moves it at once.
 ///
-/// Uppercase letter-spaced text tabs ([SchoolType.label]) across
-/// the top of a screen, for example TODAY · TIMETABLE · RESULTS ·
-/// HOMEWORK. The active tab is bold in
-/// [SchoolColors.textTextPrimary] with an accent underline in
-/// [SchoolColors.brandPrimary]; inactive tabs use
-/// [SchoolColors.textTextSecondary]. Labels are uppercased by the
-/// widget, so callers pass plain words.
-///
-/// States: default (active tab bold with accent underline);
-/// pressed/hover (ink across the tab hit area); focused (each tab
-/// is focusable in order); disabled ([enabled] false renders all
-/// tabs muted and ignores taps); loading (not applicable; tabs
-/// never load); empty (an empty [tabs] list renders nothing);
-/// error (not applicable; a tab whose content fails to load is
-/// reported by the screen, not the tab bar).
+/// [enabled] false mutes the labels and ignores taps; an empty [tabs]
+/// list renders nothing.
 class EditorialTabs extends StatelessWidget {
   const EditorialTabs({
     super.key,
@@ -38,55 +28,83 @@ class EditorialTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     if (tabs.isEmpty) return const SizedBox.shrink();
     final colors = schoolColorsOf(context);
-    final selected = selectedIndex.clamp(0, tabs.length - 1);
+    final n = tabs.length;
+    final selected = selectedIndex.clamp(0, n - 1);
     final minTarget = schoolMinTarget(context);
-    return Row(
-      children: [
-        for (var i = 0; i < tabs.length; i++)
-          Expanded(
-            child: Semantics(
-              label: tabs[i],
-              selected: i == selected,
-              button: true,
-              enabled: enabled,
-              child: InkWell(
-                onTap: enabled ? () => onSelected(i) : null,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: minTarget),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        tabs[i].toUpperCase(),
-                        style: SchoolType.label.copyWith(
-                          color: i == selected
-                              ? colors.textTextPrimary
-                              : enabled
-                              ? colors.textTextSecondary
-                              : colors.textTextMuted,
-                          fontWeight: i == selected
-                              ? FontWeight.w700
-                              : FontWeight.w600,
-                        ),
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      SizedBox(height: SchoolSpacing.sm),
-                      Container(
-                        height: SchoolSpacing.xs / 2,
-                        color: i == selected
-                            ? colors.brandPrimary
-                            : colors.surfaceSurface,
-                      ),
-                    ],
+    return DecoratedBox(
+      decoration: ShapeDecoration(
+        color: colors.surfaceSurface,
+        shape: StadiumBorder(
+          side: schoolModeOf(context) == SchoolThemeMode.highContrast
+              ? BorderSide(color: colors.surfaceBorder)
+              : BorderSide.none,
+        ),
+        shadows: cardShadow(context),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(SchoolSpacing.xs),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: AnimatedAlign(
+                alignment: Alignment(
+                  n == 1 ? 0 : -1 + 2 * selected / (n - 1),
+                  0,
+                ),
+                duration: motionDur(context, SchoolMotion.push),
+                curve: kMotionEasing,
+                child: FractionallySizedBox(
+                  widthFactor: 1 / n,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(
+                      color: enabled ? colors.brandPrimary : colors.surfaceChip,
+                      shape: const StadiumBorder(),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-      ],
+            Row(
+              children: [
+                for (var i = 0; i < n; i++)
+                  Expanded(
+                    child: Semantics(
+                      selected: i == selected,
+                      child: Pressable(
+                        onTap: enabled ? () => onSelected(i) : null,
+                        semanticsLabel: tabs[i],
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(minHeight: minTarget - 4),
+                          child: Center(
+                            heightFactor: 1,
+                            child: ExcludeSemantics(
+                              child: Text(
+                                tabs[i],
+                                style: SchoolType.caption.copyWith(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: !enabled
+                                      ? colors.textTextMuted
+                                      : i == selected
+                                      ? colors.brandOnPrimary
+                                      : colors.textTextSecondary,
+                                ),
+                                textAlign: TextAlign.center,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

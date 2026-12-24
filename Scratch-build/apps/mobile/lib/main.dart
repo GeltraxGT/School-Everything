@@ -250,7 +250,7 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
       builder: (context, _) {
         if (!_started) {
           return MaterialApp(
-            title: 'School Platform',
+            title: 'EduConnect',
             theme: schoolThemeDataFor(themeMode.mode),
             home: const Scaffold(body: SafeArea(child: SkeletonBento())),
           );
@@ -271,7 +271,7 @@ class _SchoolAppState extends State<SchoolApp> with WidgetsBindingObserver {
           }
         }
         return MaterialApp.router(
-          title: 'School Platform',
+          title: 'EduConnect',
           theme: schoolThemeDataFor(themeMode.mode),
           routerConfig: _router!,
         );

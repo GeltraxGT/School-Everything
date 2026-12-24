@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
-import '../../theme/theme_mode.dart';
 import '../components/list_row.dart';
 
 /// Initials avatar (CHANGES.md §2.1, §3.1).
@@ -52,7 +51,7 @@ class InitialsAvatar extends StatelessWidget {
       label: semanticsLabel ?? name,
       button: true,
       child: Material(
-        color: schoolColorsOf(context).surfaceBg,
+        color: Colors.transparent,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

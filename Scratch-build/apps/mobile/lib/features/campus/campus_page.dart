@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/network/api_client.dart';
@@ -22,7 +23,7 @@ class CampusPage extends StatelessWidget {
       children: [
         _card(
           context,
-          icon: Icons.bed_outlined,
+          icon: CupertinoIcons.bed_double,
           title: 'Hostel',
           body: 'Applications, your room and bed, out-passes, '
               'visitors, and the mess menu.',
@@ -30,7 +31,7 @@ class CampusPage extends StatelessWidget {
         ),
         _card(
           context,
-          icon: Icons.local_library_outlined,
+          icon: CupertinoIcons.book,
           title: 'Library',
           body: 'Catalogue search, issued books and returns, '
               'reservations, overdue loans, and fines.',
@@ -38,7 +39,7 @@ class CampusPage extends StatelessWidget {
         ),
         _card(
           context,
-          icon: Icons.directions_bus_outlined,
+          icon: CupertinoIcons.bus,
           title: 'Transport',
           body: 'Your route and stop assignment, and the pickup '
               'and drop status of the trip.',
@@ -46,7 +47,7 @@ class CampusPage extends StatelessWidget {
         ),
         _card(
           context,
-          icon: Icons.meeting_room_outlined,
+          icon: CupertinoIcons.square_grid_2x2,
           title: 'Facilities',
           body: 'Room and lab bookings, maintenance requests, '
               'and the rooms in each facility.',
@@ -68,7 +69,7 @@ class CampusPage extends StatelessWidget {
         leading: Icon(icon),
         title: Text(title),
         subtitle: Text(body),
-        trailing: const Icon(Icons.chevron_right),
+        trailing: const Icon(CupertinoIcons.chevron_right),
         onTap: () => Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => Scaffold(

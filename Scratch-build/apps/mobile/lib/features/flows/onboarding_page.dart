@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -316,7 +317,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
               contentPadding: EdgeInsets.zero,
               title: Text(child.displayName),
               subtitle: Text(child.enrollmentStatus),
-              trailing: const Icon(Icons.check_circle_outline),
+              trailing: const Icon(CupertinoIcons.checkmark_circle),
             ),
       ],
     );
@@ -332,7 +333,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SwitchListTile(
+        SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
           title: const Text('Push alerts'),
           subtitle: const Text(

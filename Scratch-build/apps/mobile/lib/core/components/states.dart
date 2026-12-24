@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -23,7 +24,7 @@ class EmptyState extends StatelessWidget {
     required this.body,
     this.actionLabel,
     this.onAction,
-    this.icon = Icons.inbox_outlined,
+    this.icon = CupertinoIcons.tray,
     this.illustration,
   });
 
@@ -97,7 +98,7 @@ class ErrorState extends StatelessWidget {
               SizedBox(height: 120, child: illustration)
             else
               Icon(
-                Icons.error_outline,
+                CupertinoIcons.exclamationmark_circle,
                 size: SchoolSpacing.xxxl,
                 color: colors.statusDanger,
               ),
@@ -151,7 +152,7 @@ class PermissionDeniedState extends StatelessWidget {
     return EmptyState(
       title: title,
       body: body,
-      icon: Icons.lock_outline,
+      icon: CupertinoIcons.lock,
       illustration: SchoolIllustrations.image(
         SchoolIllustrations.noPermission,
         semanticsLabel: 'No permission illustration',
@@ -246,7 +247,7 @@ class OfflineBanner extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.wifi_off_outlined,
+            CupertinoIcons.wifi_slash,
             size: SchoolSpacing.lg,
             color: colors.textTextPrimary,
           ),

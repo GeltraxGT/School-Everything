@@ -1,6 +1,8 @@
 import '../../core/format/dates.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/components/list_row.dart';
+
 /// Shared presentation helpers for the campus pages (hostel,
 /// library, transport, facilities). Every page renders the same
 /// loading, empty, error, and permission-denied states as the
@@ -35,24 +37,14 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final background = switch (tone) {
-      ChipTone.good => scheme.primaryContainer,
-      ChipTone.warn => scheme.tertiaryContainer,
-      ChipTone.bad => scheme.errorContainer,
-      ChipTone.neutral => scheme.surfaceContainerHighest,
-    };
-    final foreground = switch (tone) {
-      ChipTone.good => scheme.onPrimaryContainer,
-      ChipTone.warn => scheme.onTertiaryContainer,
-      ChipTone.bad => scheme.onErrorContainer,
-      ChipTone.neutral => scheme.onSurfaceVariant,
-    };
-    return Chip(
-      label: Text(humanizeStatus(label)),
-      backgroundColor: background,
-      labelStyle: TextStyle(color: foreground),
-      visualDensity: VisualDensity.compact,
+    return StatusPill(
+      label: humanizeStatus(label),
+      kind: switch (tone) {
+        ChipTone.good => PillKind.success,
+        ChipTone.warn => PillKind.warning,
+        ChipTone.bad => PillKind.danger,
+        ChipTone.neutral => PillKind.neutral,
+      },
     );
   }
 }

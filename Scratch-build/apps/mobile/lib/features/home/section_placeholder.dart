@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 /// The state a not-yet-built section is in. Every placeholder names
@@ -52,11 +53,11 @@ class SectionPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final icon = switch (state) {
-      SectionState.planned => Icons.construction_outlined,
-      SectionState.notImplemented => Icons.hourglass_empty,
-      SectionState.error => Icons.error_outline,
-      SectionState.empty => Icons.inbox_outlined,
-      SectionState.offline => Icons.wifi_off_outlined,
+      SectionState.planned => CupertinoIcons.wrench,
+      SectionState.notImplemented => CupertinoIcons.hourglass,
+      SectionState.error => CupertinoIcons.exclamationmark_circle,
+      SectionState.empty => CupertinoIcons.tray,
+      SectionState.offline => CupertinoIcons.wifi_slash,
     };
     return Center(
       child: Padding(

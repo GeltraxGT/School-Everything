@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_platform/core/ui/ui.dart';
@@ -428,7 +429,7 @@ void main() {
         ),
         SchoolThemeMode.lavender,
       );
-      await tester.tap(find.byIcon(Icons.add));
+      await tester.tap(find.byIcon(CupertinoIcons.add));
       await tester.pump();
       expect(value, 2);
       expect(find.text('2'), findsOneWidget);

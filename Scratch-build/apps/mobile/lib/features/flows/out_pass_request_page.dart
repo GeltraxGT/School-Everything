@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -348,7 +349,7 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
           subtitle: Text(
             _leaveAt == null ? 'Pick a date and time' : shortDateTime(_leaveAt!),
           ),
-          trailing: const Icon(Icons.calendar_today_outlined),
+          trailing: const Icon(CupertinoIcons.calendar),
           onTap: _pickLeave,
         ),
         ListTile(
@@ -359,7 +360,7 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
                 ? 'Pick a date and time'
                 : shortDateTime(_returnAt!),
           ),
-          trailing: const Icon(Icons.calendar_today_outlined),
+          trailing: const Icon(CupertinoIcons.calendar),
           onTap: _pickReturn,
         ),
         if (_leaveAt != null &&
@@ -434,7 +435,7 @@ class _OutPassRequestPageState extends State<OutPassRequestPage> {
         children: [
           SizedBox(height: SchoolSpacing.xl),
           Icon(
-            Icons.check_circle_outline,
+            CupertinoIcons.checkmark_circle,
             size: 64,
             color: colors.statusSuccess,
           ),

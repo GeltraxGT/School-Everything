@@ -38,25 +38,25 @@ class ChildHomeCard extends StatelessWidget {
 
   final ChildHealth health;
   final ValueChanged<String> onNavigate;
+
   /// Opens the child detail. Null on the detail page itself,
   /// where the card is already showing that child.
   final VoidCallback? onOpenChild;
   final bool primary;
 
-  String _key(String name) =>
-      primary ? name : '$name-${health.child.id}';
+  String _key(String name) => primary ? name : '$name-${health.child.id}';
 
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
     final child = health.child;
-    final childQuery =
-        'child=${Uri.encodeComponent(child.id)}';
+    final childQuery = 'child=${Uri.encodeComponent(child.id)}';
     final termQuery = health.termName == null
         ? ''
         : '&term=${Uri.encodeComponent(health.termName!)}';
     final feeInvoice = health.feeInvoice;
-    final feeOverdue = feeInvoice != null &&
+    final feeOverdue =
+        feeInvoice != null &&
         isFeeOverdue(
           status: feeInvoice.status,
           dueDate: feeInvoice.dueDate,
@@ -99,10 +99,10 @@ class ChildHomeCard extends StatelessWidget {
         valueText: feePercent == null
             ? ''
             : feeOverdue && outstanding != null
-                ? 'Overdue $outstanding'
-                : feePercent >= 100
-                    ? 'Paid ✓'
-                    : '${feePercent.toStringAsFixed(0)}% paid',
+            ? 'Overdue $outstanding'
+            : feePercent >= 100
+            ? 'Paid ✓'
+            : '${feePercent.toStringAsFixed(0)}% paid',
         destination: feeDestination,
         keyName: _key('fees'),
         overdue: feeOverdue,

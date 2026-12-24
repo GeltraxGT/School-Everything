@@ -28,7 +28,6 @@ class StudentPicker extends StatelessWidget {
         initialValue: selectedId,
         decoration: const InputDecoration(
           labelText: 'Student',
-          border: OutlineInputBorder(),
         ),
         items: [
           for (final student in students)

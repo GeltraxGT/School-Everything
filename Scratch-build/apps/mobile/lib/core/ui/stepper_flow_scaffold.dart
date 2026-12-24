@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
-import 'motion.dart';
 import 'tint_scaffold.dart';
 import 'vertical_stepper.dart';
 
@@ -81,17 +80,12 @@ class StepperFlowScaffold extends StatelessWidget {
     final minTarget = schoolMinTarget(context);
     final pillHeight = SchoolSpacing.xxxl + SchoolSpacing.xs;
     final pill = pillHeight < minTarget ? minTarget : pillHeight;
-    final pillShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(SchoolRadius.pill),
-    );
-    final fade = motionDur(context, SchoolMotion.press);
     final header = <Widget>[
       if (title.isNotEmpty) ...[
         Semantics(
           header: true,
           child: Text(
             title,
-            textAlign: TextAlign.center,
             style: SchoolType.title.copyWith(
               color: colors.textTextPrimary,
               fontWeight: FontWeight.w600,
@@ -100,24 +94,13 @@ class StepperFlowScaffold extends StatelessWidget {
         ),
         SizedBox(height: SchoolSpacing.sm),
       ],
-      if (illustration != null)
-        SizedBox(height: 96, child: illustration)
-      else
-        Container(
-          height: 96,
-          decoration: BoxDecoration(
-            color: colors.surfaceSurfaceRaised,
-            borderRadius: BorderRadius.circular(SchoolRadius.tile),
-          ),
-        ),
-      SizedBox(height: SchoolSpacing.sm),
       Text(
         instruction,
-        textAlign: TextAlign.center,
         style: SchoolType.body.copyWith(color: colors.textTextSecondary),
       ),
       SizedBox(height: SchoolSpacing.md),
-      VerticalStepper(steps: steps),
+      _StepProgress(steps: steps),
+      SizedBox(height: SchoolSpacing.lg),
     ];
     final Widget content;
     if (scrollAll) {
@@ -152,6 +135,8 @@ class StepperFlowScaffold extends StatelessWidget {
     // paint their ink on the sheet.
     final sheet = Material(
       color: colors.surfaceSurface,
+      elevation: 1.5,
+      shadowColor: Colors.black.withValues(alpha: 0.35),
       borderRadius: BorderRadius.circular(SchoolRadius.sheet),
       child: Padding(
         padding: EdgeInsets.all(SchoolSpacing.lg),
@@ -168,9 +153,6 @@ class StepperFlowScaffold extends StatelessWidget {
                       onPressed: onBack,
                       style: OutlinedButton.styleFrom(
                         minimumSize: Size.fromHeight(pill),
-                        shape: pillShape,
-                        foregroundColor: colors.textTextPrimary,
-                        side: BorderSide(color: colors.surfaceBorder),
                       ),
                       child: const Text('Back'),
                     ),
@@ -182,13 +164,7 @@ class StepperFlowScaffold extends StatelessWidget {
                           ? onContinue
                           : null,
                       style: FilledButton.styleFrom(
-                        animationDuration: fade,
                         minimumSize: Size.fromHeight(pill),
-                        shape: pillShape,
-                        backgroundColor: colors.brandPrimary,
-                        foregroundColor: colors.brandOnPrimary,
-                        disabledBackgroundColor: colors.surfaceChip,
-                        disabledForegroundColor: colors.textTextMuted,
                       ),
                       child: isSubmitting
                           ? SizedBox(
@@ -227,7 +203,7 @@ class StepperFlowScaffold extends StatelessWidget {
     return TintScaffold(
       onBack: onBack,
       body: Padding(
-        padding: EdgeInsets.only(bottom: SchoolSpacing.sm),
+        padding: EdgeInsets.symmetric(vertical: SchoolSpacing.sm),
         child: sheet,
       ),
     );
@@ -272,6 +248,54 @@ class StepperReviewRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Step 1 of 3 · Pick period" over one bar per step.
+class _StepProgress extends StatelessWidget {
+  const _StepProgress({required this.steps});
+
+  final List<VerticalStep> steps;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = schoolColorsOf(context);
+    final found = steps.indexWhere((s) => s.state == VerticalStepState.active);
+    final current = found < 0 ? steps.length - 1 : found;
+    if (steps.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Row(
+            children: [
+              for (var i = 0; i < steps.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Container(
+                    height: 5,
+                    decoration: ShapeDecoration(
+                      color: i <= current
+                          ? colors.brandPrimary
+                          : colors.surfaceChip,
+                      shape: const StadiumBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: SchoolSpacing.sm),
+        Text(
+          'Step ${current + 1} of ${steps.length} · ${steps[current].title}',
+          style: SchoolType.caption.copyWith(
+            fontWeight: FontWeight.w600,
+            color: colors.textTextPrimary,
+          ),
+        ),
+      ],
     );
   }
 }

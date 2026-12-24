@@ -63,7 +63,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Invoice INV-001'), findsOneWidget);
       expect(find.textContaining('INR 6,000.00'), findsWidgets);
-      expect(find.textContaining('Outstanding'), findsWidgets);
+      expect(find.text('Fees due'), findsWidgets);
 
       await tester.tap(find.text('Receipts'));
       await tester.pumpAndSettle();

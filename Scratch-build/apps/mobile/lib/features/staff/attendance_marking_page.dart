@@ -423,10 +423,7 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
           ),
         DropdownButtonFormField<String>(
           initialValue: _selectedStructureId,
-          decoration: const InputDecoration(
-            labelText: 'Class / section',
-            border: OutlineInputBorder(),
-          ),
+          decoration: const InputDecoration(labelText: 'Class / section'),
           items: [
             for (final structure in _structures)
               DropdownMenuItem(
@@ -446,10 +443,7 @@ class _AttendanceMarkingPageState extends State<AttendanceMarkingPage> {
           else
             DropdownButtonFormField<String>(
               initialValue: _selectedSessionId,
-              decoration: const InputDecoration(
-                labelText: 'Session today',
-                border: OutlineInputBorder(),
-              ),
+              decoration: const InputDecoration(labelText: 'Session today'),
               items: [
                 for (final session in _sessions)
                   DropdownMenuItem(

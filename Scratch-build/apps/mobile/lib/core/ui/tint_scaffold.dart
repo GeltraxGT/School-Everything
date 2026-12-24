@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'glass.dart';
 
 /// Named field radius (phoneUI §2.2): token `control` + 4. Only
 /// filled input fields use it; every other radius is a token.
@@ -57,7 +58,7 @@ class TintScaffold extends StatelessWidget {
               leading: onBack == null
                   ? null
                   : IconButton(
-                      icon: const Icon(Icons.arrow_back),
+                      icon: const GlassBackIcon(),
                       onPressed: onBack,
                       tooltip: 'Back',
                     ),

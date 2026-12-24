@@ -171,7 +171,6 @@ class _ResultsPageState extends State<ResultsPage> {
                 initialValue: _selectedTermId,
                 decoration: const InputDecoration(
                   labelText: 'Term',
-                  border: OutlineInputBorder(),
                 ),
                 items: [
                   for (final term in _terms)

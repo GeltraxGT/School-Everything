@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_error.dart';
@@ -198,7 +199,7 @@ class _TransportPageState extends State<TransportPage> {
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _submitting ? null : _showRequestDialog,
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
             label: const Text('Request a route assignment'),
           ),
           const SizedBox(height: 12),

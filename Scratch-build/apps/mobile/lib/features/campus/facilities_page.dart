@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_error.dart';
@@ -189,7 +190,7 @@ class _FacilitiesPageState extends State<FacilitiesPage>
         children: [
           FilledButton.icon(
             onPressed: _submitting ? null : _showBookingDialog,
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
             label: const Text('Book a room or lab'),
           ),
           const SizedBox(height: 12),
@@ -391,7 +392,7 @@ class _FacilitiesPageState extends State<FacilitiesPage>
         children: [
           FilledButton.icon(
             onPressed: _submitting ? null : _showMaintenanceDialog,
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
             label: const Text('Report a maintenance issue'),
           ),
           const SizedBox(height: 12),

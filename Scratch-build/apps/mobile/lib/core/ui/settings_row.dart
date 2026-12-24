@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -75,7 +76,7 @@ class SettingsRow extends StatelessWidget {
               if (onTap != null) ...[
                 SizedBox(width: SchoolSpacing.sm),
                 Icon(
-                  Icons.chevron_right,
+                  CupertinoIcons.chevron_right,
                   size: SchoolSpacing.xl,
                   color: enabled
                       ? colors.textTextSecondary
@@ -88,7 +89,7 @@ class SettingsRow extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               RoundIconButton(
-                icon: Icons.remove,
+                icon: CupertinoIcons.minus,
                 onPressed: enabled ? onDecrement : null,
                 tooltip: 'Decrease $label',
               ),
@@ -99,7 +100,7 @@ class SettingsRow extends StatelessWidget {
               ),
               SizedBox(width: SchoolSpacing.sm),
               RoundIconButton(
-                icon: Icons.add,
+                icon: CupertinoIcons.add,
                 onPressed: enabled ? onIncrement : null,
                 tooltip: 'Increase $label',
               ),

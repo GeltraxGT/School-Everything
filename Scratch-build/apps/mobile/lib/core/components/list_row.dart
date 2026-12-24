@@ -114,17 +114,22 @@ class StatusPill extends StatelessWidget {
     final color = _color(colors);
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: SchoolSpacing.sm,
+        horizontal: SchoolSpacing.md - 2,
         vertical: SchoolSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: colors.surfaceSurface,
-        borderRadius: BorderRadius.circular(SchoolRadius.control),
-        border: Border.all(color: color),
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(SchoolRadius.pill),
+        border: schoolModeOf(context) == SchoolThemeMode.highContrast
+            ? Border.all(color: color)
+            : null,
       ),
       child: Text(
         label,
-        style: SchoolType.caption.copyWith(color: color),
+        style: SchoolType.caption.copyWith(
+          color: color,
+          fontWeight: FontWeight.w600,
+        ),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
@@ -221,7 +226,12 @@ class Avatar extends StatelessWidget {
       ),
       child: Text(
         _initials,
-        style: SchoolType.headline.copyWith(color: colors.brandPrimary),
+        style: SchoolType.headline.copyWith(
+          color: colors.brandPrimary,
+          fontSize: size * 0.36,
+          height: 1,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
     if (photoUrl == null) return fallback;

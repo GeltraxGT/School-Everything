@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -153,12 +154,12 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
             spacing: SchoolSpacing.sm,
             children: [
               _OutlineChip(
-                icon: Icons.add,
+                icon: CupertinoIcons.add,
                 label: '+ Add page',
                 onTap: _addPage,
               ),
               _OutlineChip(
-                icon: Icons.crop_rotate,
+                icon: CupertinoIcons.crop_rotate,
                 label: 'Rotate',
                 onTap: _hasPages ? _rotateCurrent : null,
               ),
@@ -172,7 +173,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 RoundIconButton(
-                  icon: Icons.chevron_left,
+                  icon: CupertinoIcons.chevron_left,
                   onPressed: _currentIndex > 0
                       ? () => setState(() => _currentIndex -= 1)
                       : null,
@@ -187,7 +188,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
                 ),
                 SizedBox(width: SchoolSpacing.md),
                 RoundIconButton(
-                  icon: Icons.chevron_right,
+                  icon: CupertinoIcons.chevron_right,
                   onPressed: _currentIndex < _pages.length - 1
                       ? () => setState(() => _currentIndex += 1)
                       : null,
@@ -216,22 +217,22 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
               child: ActionDock(
                 items: [
                   ActionDockItem(
-                    icon: Icons.crop,
+                    icon: CupertinoIcons.crop,
                     label: 'Crop',
                     onTap: _hasPages ? _toggleCrop : null,
                   ),
                   ActionDockItem(
-                    icon: Icons.camera_alt_outlined,
+                    icon: CupertinoIcons.camera,
                     label: 'Retake',
                     onTap: _hasPages ? _retake : null,
                   ),
                   ActionDockItem(
-                    icon: Icons.edit_outlined,
+                    icon: CupertinoIcons.pencil,
                     label: 'Rename',
                     onTap: _hasPages ? _rename : null,
                   ),
                   const ActionDockItem(
-                    icon: Icons.upload_outlined,
+                    icon: CupertinoIcons.square_arrow_up,
                     label: 'Upload',
                     onTap: null,
                     enabled: false,
@@ -276,7 +277,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
-                      Icons.description_outlined,
+                      CupertinoIcons.doc_text,
                       size: SchoolSpacing.xxxl,
                       color: colors.brandPrimary,
                     ),
@@ -319,7 +320,7 @@ class _UploadDocumentPageState extends State<UploadDocumentPage> {
           right: SchoolSpacing.sm,
           child: RoundIconButton(
             accent: true,
-            icon: Icons.more_horiz,
+            icon: CupertinoIcons.ellipsis,
             onPressed: _showOverflowMenu,
             tooltip: 'More actions',
           ),

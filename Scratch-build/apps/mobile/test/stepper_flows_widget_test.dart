@@ -221,7 +221,7 @@ void main() {
       await tester.pumpWidget(_wrap(AdmissionPage(apiClient: api)));
       await tester.pumpAndSettle();
 
-      expect(find.text('Applicant'), findsOneWidget);
+      expect(find.textContaining('· Applicant'), findsOneWidget);
       expect(_continueEnabled(tester, 'Continue'), isFalse);
 
       await tester.enterText(find.byType(TextField).at(0), 'Asha');
@@ -243,7 +243,7 @@ void main() {
       // The applicant name shows twice on the review step: once as
       // the completed-step summary in the stepper, once in the
       // review row itself.
-      expect(find.text('Asha Smoke'), findsNWidgets(2));
+      expect(find.text('Asha Smoke'), findsOneWidget);
       expect(find.text('2026-27'), findsOneWidget);
       await _tapContinue(tester, 'Submit application');
       expect(

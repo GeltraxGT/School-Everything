@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
@@ -210,7 +211,7 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
                         child: ListTile(
                           title: Text(a.title ?? '${a.kind} · ${a.heldOn}'),
                           subtitle: Text('Max ${a.maxMarks} · ${a.status}'),
-                          trailing: const Icon(Icons.chevron_right),
+                          trailing: const Icon(CupertinoIcons.chevron_right),
                           onTap: () => _selectAssessment(a),
                         ),
                       );
@@ -251,7 +252,6 @@ class _MarksEntryPageState extends State<MarksEntryPage> {
                                   enabled: !(_absent[entry.studentId] ?? false),
                                   decoration: const InputDecoration(
                                     labelText: 'Marks',
-                                    border: OutlineInputBorder(),
                                   ),
                                   keyboardType:
                                       const TextInputType.numberWithOptions(

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -106,7 +107,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: RoundIconButton(
-                    icon: Icons.arrow_back,
+                    icon: CupertinoIcons.chevron_back,
                     tooltip: 'Back',
                     onPressed: () => context.canPop()
                         ? context.pop()

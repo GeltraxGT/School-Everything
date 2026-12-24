@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_error.dart';
@@ -9,6 +10,7 @@ import '../../core/realtime/chat_socket.dart';
 import '../../core/ui/illustrations.dart';
 import '../../core/ui/ui.dart';
 import '../../core/storage/outbox.dart';
+import '../../core/ui/glass.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../home/section_placeholder.dart';
@@ -69,12 +71,17 @@ class _ConversationsPageState extends State<ConversationsPage> {
   String? _typeFilter;
 
   /// Editorial tabs map to the server's conversation type filter.
-  static const List<String?> _tabFilters = [null, 'teacher_parent', 'announcement'];
+  static const List<String?> _tabFilters = [
+    null,
+    'teacher_parent',
+    'announcement',
+  ];
 
   int get _tabIndex {
     final index = _tabFilters.indexOf(_typeFilter);
     return index < 0 ? 0 : index;
   }
+
   bool _showArchived = false;
   String _searchQuery = '';
   List<ChatMessage>? _searchResults;
@@ -224,9 +231,9 @@ class _ConversationsPageState extends State<ConversationsPage> {
       await _loadSilently();
     } on ApiError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
   }
@@ -240,9 +247,9 @@ class _ConversationsPageState extends State<ConversationsPage> {
       await _loadSilently();
     } on ApiError catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(e.message)));
       }
     }
   }
@@ -260,7 +267,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
     if (_result?.notImplemented == true) {
       return const SectionPlaceholder(
         title: 'Chat is not available yet',
-        body: 'The server reports conversations as not implemented. '
+        body:
+            'The server reports conversations as not implemented. '
             'Chat will appear here once the backend serves it.',
         state: SectionState.notImplemented,
       );
@@ -274,8 +282,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
           child: TextField(
             decoration: const InputDecoration(
               hintText: 'Search messages',
-              prefixIcon: Icon(Icons.search_outlined),
-              border: OutlineInputBorder(),
+              prefixIcon: Icon(CupertinoIcons.search),
             ),
             onSubmitted: _search,
             onChanged: (value) {
@@ -301,67 +308,80 @@ class _ConversationsPageState extends State<ConversationsPage> {
               },
             ),
           ),
-        if (!widget.announcementsOnly)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FilterChip(
-                label: const Text('Archived'),
-                selected: _showArchived,
-                onSelected: (value) {
-                  setState(() => _showArchived = value);
-                  _load();
-                },
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  _unread.totalUnread > 0
+                      ? '${_unread.totalUnread} unread'
+                      : 'All caught up',
+                  style: SchoolType.caption.copyWith(
+                    color: schoolColorsOf(context).textTextSecondary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
-            ),
+              if (!widget.announcementsOnly)
+                FilterChip(
+                  avatar: Icon(
+                    CupertinoIcons.archivebox,
+                    size: 15,
+                    color: _showArchived
+                        ? schoolColorsOf(context).brandOnPrimary
+                        : schoolColorsOf(context).textTextSecondary,
+                  ),
+                  label: const Text('Archived'),
+                  selected: _showArchived,
+                  onSelected: (value) {
+                    setState(() => _showArchived = value);
+                    _load();
+                  },
+                ),
+            ],
           ),
-        if (_unread.totalUnread > 0)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                '${_unread.totalUnread} unread message(s)',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ),
+        ),
         Expanded(
           child: _searching
               ? _searchBody()
               : items.isEmpty
-                  ? ScreenStates.empty(
-                      title: widget.announcementsOnly
-                          ? 'No notices yet'
-                          : 'No conversations yet',
-                      body: widget.announcementsOnly
-                          ? 'Announcements from your institution will show up here.'
-                          : 'Your conversations with teachers, parents, and staff will show up here.',
-                      illustration: SchoolIllustrations.image(
-                        SchoolIllustrations.emptyMessages,
-                        semanticsLabel: 'Empty messages illustration',
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(SchoolSpacing.lg),
-                        itemCount: items.length,
-                        separatorBuilder: (_, _) =>
-                            const SizedBox(height: SchoolSpacing.md),
-                        itemBuilder: (context, index) {
-                          final item = items[index];
-                          final unread = _unread.forConversation(item.id);
-                          return _ConversationRow(
-                            item: item,
-                            unread: unread,
-                            onTap: () => _openThread(item),
-                            onLongPress: () => _showConversationActions(item),
-                          );
-                        },
-                      ),
+              ? ScreenStates.empty(
+                  title: widget.announcementsOnly
+                      ? 'No notices yet'
+                      : 'No conversations yet',
+                  body: widget.announcementsOnly
+                      ? 'Announcements from your institution will show up here.'
+                      : 'Your conversations with teachers, parents, and staff will show up here.',
+                  illustration: SchoolIllustrations.image(
+                    SchoolIllustrations.emptyMessages,
+                    semanticsLabel: 'Empty messages illustration',
+                  ),
+                )
+              : RefreshIndicator(
+                  onRefresh: _load,
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(
+                      SchoolSpacing.lg,
+                      SchoolSpacing.sm,
+                      SchoolSpacing.lg,
+                      SchoolSpacing.xxxl * 2.5,
                     ),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) =>
+                        const SizedBox(height: SchoolSpacing.sm),
+                    itemBuilder: (context, index) {
+                      final item = items[index];
+                      final unread = _unread.forConversation(item.id);
+                      return _ConversationRow(
+                        item: item,
+                        unread: unread,
+                        onTap: () => _openThread(item),
+                        onLongPress: () => _showConversationActions(item),
+                      );
+                    },
+                  ),
+                ),
         ),
       ],
     );
@@ -390,9 +410,7 @@ class _ConversationsPageState extends State<ConversationsPage> {
         return FeedCard(
           title: message.displayBody,
           subtitle: conversation?.displayTitle() ?? 'Conversation',
-          onTap: conversation == null
-              ? null
-              : () => _openThread(conversation),
+          onTap: conversation == null ? null : () => _openThread(conversation),
         );
       },
     );
@@ -408,8 +426,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
             ListTile(
               leading: Icon(
                 conversation.isMuted
-                    ? Icons.volume_up_outlined
-                    : Icons.volume_off_outlined,
+                    ? CupertinoIcons.bell
+                    : CupertinoIcons.bell_slash,
               ),
               title: Text(conversation.isMuted ? 'Unmute' : 'Mute'),
               onTap: () {
@@ -418,10 +436,8 @@ class _ConversationsPageState extends State<ConversationsPage> {
               },
             ),
             ListTile(
-              leading: const Icon(Icons.archive_outlined),
-              title: Text(
-                conversation.isArchived ? 'Unarchive' : 'Archive',
-              ),
+              leading: const Icon(CupertinoIcons.archivebox),
+              title: Text(conversation.isArchived ? 'Unarchive' : 'Archive'),
               onTap: () {
                 Navigator.of(context).pop();
                 _toggleArchive(conversation);
@@ -435,15 +451,26 @@ class _ConversationsPageState extends State<ConversationsPage> {
 }
 
 const List<String> _monthNames = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 String _timeLabel(DateTime? at) {
   if (at == null) return '';
   final local = at.toLocal();
   final now = DateTime.now();
-  final sameDay = local.year == now.year &&
+  final sameDay =
+      local.year == now.year &&
       local.month == now.month &&
       local.day == now.day;
   if (sameDay) {
@@ -483,6 +510,7 @@ class _ConversationRow extends StatelessWidget {
         decoration: BoxDecoration(
           color: colors.surfaceSurface,
           borderRadius: BorderRadius.circular(SchoolRadius.card),
+          boxShadow: cardShadow(context),
         ),
         child: Row(
           children: [
@@ -548,13 +576,13 @@ class _ConversationRow extends StatelessWidget {
                   )
                 else if (item.isMuted)
                   Icon(
-                    Icons.volume_off_outlined,
+                    CupertinoIcons.bell_slash,
                     size: SchoolSpacing.lg,
                     color: colors.textTextMuted,
                   )
                 else if (item.isArchived)
                   Icon(
-                    Icons.archive_outlined,
+                    CupertinoIcons.archivebox,
                     size: SchoolSpacing.lg,
                     color: colors.textTextMuted,
                   ),

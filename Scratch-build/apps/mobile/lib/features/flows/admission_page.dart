@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -310,7 +311,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
           subtitle: Text(
             _dob == null ? 'Pick a date' : shortDate(_dob!),
           ),
-          trailing: const Icon(Icons.calendar_today_outlined),
+          trailing: const Icon(CupertinoIcons.calendar),
           onTap: _pickDob,
         ),
       ],
@@ -530,7 +531,7 @@ class _AdmissionPageState extends State<AdmissionPage> {
         children: [
           SizedBox(height: SchoolSpacing.xl),
           Icon(
-            Icons.check_circle_outline,
+            CupertinoIcons.checkmark_circle,
             size: 64,
             color: colors.statusSuccess,
           ),

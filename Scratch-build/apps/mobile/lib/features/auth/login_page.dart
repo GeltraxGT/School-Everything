@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -6,6 +7,7 @@ import '../../core/auth/biometric_unlock.dart';
 import '../../core/errors/api_error.dart';
 import '../../core/ui/illustrations.dart';
 import '../../core/ui/ui.dart';
+import '../../core/ui/glass.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 
@@ -33,7 +35,8 @@ class LoginPage extends StatefulWidget {
   State<LoginPage> createState() => _LoginPageState();
 }
 
-class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMixin {
+class _LoginPageState extends State<LoginPage>
+    with SingleTickerProviderStateMixin {
   final _formKey = GlobalKey<FormState>();
   final _identifier = TextEditingController();
   final _password = TextEditingController();
@@ -42,7 +45,9 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
 
   /// Sheet entrance: a spring from the bottom (kSheetSpring). Under
   /// reduced motion it jumps to rest.
-  late final AnimationController _sheet = AnimationController.unbounded(vsync: this);
+  late final AnimationController _sheet = AnimationController.unbounded(
+    vsync: this,
+  );
   bool _sheetStarted = false;
 
   @override
@@ -92,9 +97,9 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
     setState(() => _submitting = false);
     final error = widget.auth.lastError;
     if (error != null && widget.auth.status == AuthStatus.failure) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.message)));
     }
   }
 
@@ -148,8 +153,14 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
         horizontal: SchoolSpacing.lg,
         vertical: SchoolSpacing.md,
       ),
-      border: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: radius, borderSide: BorderSide.none),
+      border: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: radius,
+        borderSide: BorderSide.none,
+      ),
       focusedBorder: OutlineInputBorder(
         borderRadius: radius,
         borderSide: BorderSide(color: colors.brandPrimary, width: 2),
@@ -167,7 +178,9 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
         builder: (context, _) {
           if (widget.auth.status == AuthStatus.authenticated ||
               widget.auth.status == AuthStatus.needsTenant) {
-            WidgetsBinding.instance.addPostFrameCallback((_) => _offerBiometricOptIn());
+            WidgetsBinding.instance.addPostFrameCallback(
+              (_) => _offerBiometricOptIn(),
+            );
           }
           final error = widget.auth.lastError;
           return SingleChildScrollView(
@@ -193,16 +206,19 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                 ),
                 SizedBox(height: SchoolSpacing.lg),
                 Text(
-                  'School Platform',
+                  'EduConnect',
                   textAlign: TextAlign.center,
-                  style: SchoolType.display.copyWith(color: colors.textTextPrimary),
+                  style: SchoolType.display.copyWith(
+                    color: colors.textTextPrimary,
+                  ),
                 ),
                 SizedBox(height: SchoolSpacing.sm),
                 Text(
-                  'Sign in with your school account. Your institution is '
-                  'picked from your memberships after sign-in.',
+                  'Sign in with the account your school gave you.',
                   textAlign: TextAlign.center,
-                  style: SchoolType.body.copyWith(color: colors.textTextSecondary),
+                  style: SchoolType.body.copyWith(
+                    color: colors.textTextSecondary,
+                  ),
                 ),
                 SizedBox(height: SchoolSpacing.xl),
                 AnimatedBuilder(
@@ -210,7 +226,9 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                   builder: (context, child) => Transform.translate(
                     offset: Offset(
                       0,
-                      (1 - _sheet.value.clamp(0.0, 1.0).toDouble()) * SchoolSpacing.xxxl * 2,
+                      (1 - _sheet.value.clamp(0.0, 1.0).toDouble()) *
+                          SchoolSpacing.xxxl *
+                          2,
                     ),
                     child: child,
                   ),
@@ -219,13 +237,7 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                     decoration: BoxDecoration(
                       color: colors.surfaceSurface,
                       borderRadius: BorderRadius.circular(SchoolRadius.sheet),
-                      boxShadow: [
-                        BoxShadow(
-                          color: colors.textTextPrimary.withValues(alpha: 0.08),
-                          offset: Offset(0, SchoolSpacing.xs),
-                          blurRadius: SchoolSpacing.lg,
-                        ),
-                      ],
+                      boxShadow: cardShadow(context),
                     ),
                     child: Form(
                       key: _formKey,
@@ -237,7 +249,10 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: TextInputAction.next,
                             autofillHints: const [AutofillHints.username],
-                            decoration: _fieldDecoration(colors, 'Email or username'),
+                            decoration: _fieldDecoration(
+                              colors,
+                              'Email or username',
+                            ),
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
                                 return 'Enter your email or username.';
@@ -263,8 +278,8 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                                     : 'Hide password',
                                 icon: Icon(
                                   _obscurePassword
-                                      ? Icons.visibility
-                                      : Icons.visibility_off,
+                                      ? CupertinoIcons.eye
+                                      : CupertinoIcons.eye_slash,
                                   color: colors.textTextSecondary,
                                 ),
                                 onPressed: () => setState(
@@ -280,27 +295,21 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                             },
                           ),
                           SizedBox(height: SchoolSpacing.sm),
-                          if (error != null && widget.auth.status == AuthStatus.failure)
+                          if (error != null &&
+                              widget.auth.status == AuthStatus.failure)
                             _ErrorBanner(error: error),
                           SizedBox(height: SchoolSpacing.lg),
                           SizedBox(
                             height: SchoolSpacing.xxxl + SchoolSpacing.xs,
                             child: FilledButton(
                               onPressed: _canSubmit ? _submit : null,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: colors.brandPrimary,
-                                foregroundColor: colors.brandOnPrimary,
-                                disabledBackgroundColor: colors.surfaceChip,
-                                disabledForegroundColor: colors.textTextMuted,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(SchoolRadius.button),
-                                ),
-                              ),
                               child: _submitting
                                   ? const SizedBox(
                                       height: SchoolSpacing.lg,
                                       width: SchoolSpacing.lg,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     )
                                   : const Text('Sign in'),
                             ),

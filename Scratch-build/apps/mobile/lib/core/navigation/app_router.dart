@@ -764,7 +764,7 @@ class _SplashPage extends StatelessWidget {
           children: [
             CircularProgressIndicator(),
             SizedBox(height: 16),
-            Text('School Platform'),
+            Text('EduConnect'),
           ],
         ),
       ),

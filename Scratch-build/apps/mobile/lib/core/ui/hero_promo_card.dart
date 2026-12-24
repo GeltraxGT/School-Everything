@@ -7,8 +7,7 @@ import 'motion.dart';
 
 /// Hero promo card (CHANGES.md §2.2, §3.2, ref 3).
 ///
-/// The token hero gradient ([gradientHeroFor] for the mode in
-/// effect) at the token card radius ([SchoolRadius.card]): an
+/// The flat token brand colour ([SchoolColors.brandPrimary]) at the token card radius ([SchoolRadius.card]): an
 /// eyebrow in caps ([SchoolType.label]), a headline in
 /// the display step at 26/600 (phoneUI §2.3), an accent link label in
 /// [SchoolColors.brandOnPrimary] (for example "Explore now"), and
@@ -53,13 +52,12 @@ class HeroPromoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = schoolColorsOf(context);
-    final mode = schoolModeOf(context);
     final minTarget = schoolMinTarget(context);
-    final onGradient = enabled ? colors.brandOnPrimary : colors.textTextMuted;
+    final onHero = enabled ? colors.brandOnPrimary : colors.textTextMuted;
     final imageSize = SchoolSpacing.xxxl + SchoolSpacing.xxl;
     final content = Container(
       decoration: BoxDecoration(
-        gradient: gradientHeroFor(mode),
+        color: colors.brandPrimary,
         borderRadius: BorderRadius.circular(SchoolRadius.card),
       ),
       padding: EdgeInsets.all(SchoolSpacing.lg),
@@ -82,27 +80,43 @@ class HeroPromoCard extends StatelessWidget {
                     children: [
                       if (eyebrow != null)
                         Text(
-                          eyebrow!.toUpperCase(),
-                          style: SchoolType.label.copyWith(color: onGradient),
+                          eyebrow!,
+                          style: SchoolType.caption.copyWith(
+                            color: onHero,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       if (eyebrow != null) SizedBox(height: SchoolSpacing.sm),
                       Text(
                         headline,
                         style: SchoolType.display.copyWith(
-                          color: onGradient,
+                          color: onHero,
                           fontSize: _kHeroHeadlineSize,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.6,
                         ),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
                       if (linkLabel != null) ...[
-                        SizedBox(height: SchoolSpacing.sm),
-                        Text(
-                          linkLabel!,
-                          style: SchoolType.body.copyWith(
-                            color: onGradient,
-                            fontWeight: FontWeight.w600,
+                        SizedBox(height: SchoolSpacing.md),
+                        DecoratedBox(
+                          decoration: ShapeDecoration(
+                            color: onHero,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: SchoolSpacing.lg,
+                              vertical: SchoolSpacing.sm,
+                            ),
+                            child: Text(
+                              linkLabel!,
+                              style: SchoolType.caption.copyWith(
+                                color: colors.brandPrimary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -111,7 +125,13 @@ class HeroPromoCard extends StatelessWidget {
           ),
           if (trailingImage != null) ...[
             SizedBox(width: SchoolSpacing.md),
-            SizedBox(width: imageSize, height: imageSize, child: trailingImage),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(SchoolRadius.tile),
+              child: SizedBox.square(
+                dimension: imageSize,
+                child: trailingImage,
+              ),
+            ),
           ],
         ],
       ),

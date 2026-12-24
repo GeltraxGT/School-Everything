@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_error.dart';
@@ -267,7 +268,7 @@ class _LibraryPageState extends State<LibraryPage>
             controller: _searchController,
             decoration: const InputDecoration(
               labelText: 'Search by title, author, or ISBN',
-              prefixIcon: Icon(Icons.search),
+              prefixIcon: Icon(CupertinoIcons.search),
             ),
             onChanged: (value) => setState(() => _query = value),
           ),

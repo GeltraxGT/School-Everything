@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'glass.dart';
 import 'motion.dart';
 
 /// Round icon button (phoneUI §1 Parent Home, ref 8 top-right
 /// controls).
 ///
-/// A [SchoolTouch.minTarget] circle on the token chip surface
-/// ([SchoolColors.surfaceChip]), icon in the token primary text
-/// colour. The accent variant fills with [SchoolColors.brandPrimary]
+/// A [SchoolTouch.minTarget] [Glass] circle, icon in the token primary
+/// text colour. The accent variant tints the glass with [SchoolColors.brandPrimary]
 /// and tints the icon [SchoolColors.brandOnPrimary]; it is for the
 /// single primary round action on a screen, not for every button.
 /// Presses use [Pressable] (scale 0.97, or opacity only under
@@ -46,9 +46,6 @@ class RoundIconButton extends StatelessWidget {
     final colors = schoolColorsOf(context);
     final diameter = size ?? schoolMinTarget(context);
     final enabled = onPressed != null;
-    final background = accent
-        ? colors.brandPrimary
-        : colors.surfaceSurface.withValues(alpha: 0.7);
     final foreground = accent
         ? colors.brandOnPrimary
         : enabled
@@ -59,14 +56,13 @@ class RoundIconButton extends StatelessWidget {
       child: Pressable(
         onTap: onPressed,
         semanticsLabel: semanticsLabel ?? tooltip ?? 'Action',
-        child: Material(
-          color: background,
+        child: Glass(
           shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
+          tint: accent ? colors.brandPrimary : null,
           child: SizedBox(
             width: diameter,
             height: diameter,
-            child: Icon(icon, size: 21, color: foreground),
+            child: Icon(icon, size: 20, color: foreground),
           ),
         ),
       ),

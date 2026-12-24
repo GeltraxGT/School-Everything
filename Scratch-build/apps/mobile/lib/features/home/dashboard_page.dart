@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -7,7 +8,9 @@ import '../../core/components/list_row.dart' show formatIndianRupees;
 import '../../core/errors/api_error.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/glass.dart';
 import '../../core/ui/illustrations.dart';
+import '../../core/ui/large_title.dart';
 import '../../core/ui/motion.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
@@ -20,7 +23,7 @@ import 'screen_states.dart';
 /// Children come from the API; everything below the switcher reads
 /// from [home_mock.dart] until the homework, grades, tests,
 /// circulars and events endpoints exist. Sections are inset groups
-/// on the lavender ground with hairline rows, not stacked cards.
+/// on the flat canvas with hairline rows, not stacked cards.
 /// The page enters once with a short stagger; switching child
 /// cross-fades the column.
 class DashboardPage extends StatefulWidget {
@@ -127,7 +130,7 @@ class _DashboardPageState extends State<DashboardPage> {
 
     final tiles = <Widget>[
       _Tile(
-        icon: Icons.schedule_rounded,
+        icon: CupertinoIcons.clock_fill,
         hue: (c) => c.brandPrimary,
         label: 'Timetable',
         value: period.name,
@@ -143,7 +146,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
       ),
       _Tile(
-        icon: Icons.edit_note_rounded,
+        icon: CupertinoIcons.square_pencil_fill,
         hue: (c) => c.subjectsPe,
         label: 'Homework',
         value: pending.isEmpty ? 'All done' : '${pending.length} due',
@@ -151,7 +154,7 @@ class _DashboardPageState extends State<DashboardPage> {
         onTap: () => open(_HomeworkSection(items: data.homework)),
       ),
       _Tile(
-        icon: Icons.workspace_premium_rounded,
+        icon: CupertinoIcons.rosette,
         hue: (c) => c.subjectsScience,
         label: 'Grades',
         value: _overallGrade(data.grades),
@@ -164,7 +167,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
       ),
       _Tile(
-        icon: Icons.insights_rounded,
+        icon: CupertinoIcons.chart_bar_alt_fill,
         hue: (c) => c.subjectsSocial,
         label: 'Test results',
         value:
@@ -178,7 +181,7 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
       ),
       _Tile(
-        icon: Icons.campaign_rounded,
+        icon: CupertinoIcons.doc_text_fill,
         hue: (c) => c.subjectsEnglish,
         label: 'Circulars',
         value: unread == 0 ? 'All read' : '$unread new',
@@ -186,7 +189,7 @@ class _DashboardPageState extends State<DashboardPage> {
         onTap: () => open(const _CircularsSection()),
       ),
       _Tile(
-        icon: Icons.event_rounded,
+        icon: CupertinoIcons.calendar,
         hue: (c) => c.subjectsHindi,
         label: 'Events',
         value: '${events.first.day} ${events.first.month}',
@@ -321,7 +324,7 @@ Future<void> _openDetail(BuildContext context, Widget detail) {
   );
 }
 
-/// Overview tile: tinted icon, label, one big fact, one line of context.
+/// Overview tile: solid icon badge, label, one big fact, one line of context.
 class _Tile extends StatelessWidget {
   const _Tile({
     required this.icon,
@@ -342,11 +345,6 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = schoolColorsOf(context);
     final color = hue(c);
-    // Soft wash of the tile's own hue: colour without weight.
-    final wash = Color.alphaBlend(
-      color.withValues(alpha: 0.09),
-      c.surfaceSurface,
-    );
     return Pressable(
       onTap: onTap,
       semanticsLabel: '$label: $value. $sub. Open details',
@@ -354,9 +352,9 @@ class _Tile extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 118),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: wash,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: color.withValues(alpha: 0.10)),
+          color: c.surfaceSurface,
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+          boxShadow: cardShadow(context),
         ),
         child: Stack(
           children: [
@@ -367,15 +365,7 @@ class _Tile extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                        child: Icon(icon, size: 16, color: c.surfaceSurface),
-                      ),
+                      IconBadge(icon: icon, color: color, size: 30),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -472,7 +462,7 @@ class _EventsList extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            e.month.toUpperCase(),
+                            e.month,
                             style: SchoolType.caption.copyWith(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -640,7 +630,7 @@ class _SectionTitle extends StatelessWidget {
                       ),
                     ),
                     Icon(
-                      Icons.chevron_right_rounded,
+                      CupertinoIcons.chevron_right,
                       size: 18,
                       color: c.brandPrimary,
                     ),
@@ -666,14 +656,8 @@ class _Group extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: c.surfaceSurface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: c.brandPrimary.withValues(alpha: 0.05),
-            offset: const Offset(0, 6),
-            blurRadius: 18,
-          ),
-        ],
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+        boxShadow: cardShadow(context),
       ),
       child: Column(
         children: [
@@ -713,38 +697,25 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = schoolColorsOf(context);
-    final hour = DateTime.now().hour;
-    final greeting = hour < 12
-        ? 'Good morning'
-        : hour < 17
-        ? 'Good afternoon'
-        : 'Good evening';
     return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.only(top: SchoolSpacing.sm, bottom: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            greeting,
-            style: SchoolType.display.copyWith(
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.6,
-              color: c.textTextPrimary,
-            ),
-          ),
-          if (students.length > 1) ...[
+          // The shell's top bar already greets by name.
+          if (!ShellTitleScope.of(context)) ...[
+            ShellTitle(greetingFor(DateTime.now())),
             const SizedBox(height: SchoolSpacing.md),
-            _ChildSwitch(students: students, index: index, onSelect: onSelect),
           ],
+          if (students.length > 1)
+            _ChildSwitch(students: students, index: index, onSelect: onSelect),
         ],
       ),
     );
   }
 }
 
-/// Segmented child switcher with a sliding white thumb.
+/// Segmented child switcher with a sliding brand thumb.
 class _ChildSwitch extends StatelessWidget {
   const _ChildSwitch({
     required this.students,
@@ -760,11 +731,12 @@ class _ChildSwitch extends StatelessWidget {
     final c = schoolColorsOf(context);
     final n = students.length;
     return Container(
-      height: 44,
+      height: 48,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: c.surfaceSurface.withValues(alpha: 0.6),
+        color: c.surfaceSurface,
         borderRadius: BorderRadius.circular(SchoolRadius.pill),
+        boxShadow: cardShadow(context),
       ),
       child: Stack(
         children: [
@@ -777,15 +749,8 @@ class _ChildSwitch extends StatelessWidget {
               heightFactor: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: c.surfaceSurface,
+                  color: c.brandPrimary,
                   borderRadius: BorderRadius.circular(SchoolRadius.pill),
-                  boxShadow: [
-                    BoxShadow(
-                      color: c.textTextPrimary.withValues(alpha: 0.08),
-                      offset: const Offset(0, 2),
-                      blurRadius: 8,
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -819,7 +784,7 @@ class _ChildSwitch extends StatelessWidget {
                                   ? FontWeight.w600
                                   : FontWeight.w500,
                               color: i == index
-                                  ? c.textTextPrimary
+                                  ? c.brandOnPrimary
                                   : c.textTextSecondary,
                             ),
                             child: Text(
@@ -857,7 +822,7 @@ class _Summary extends StatelessWidget {
       child: Row(
         children: [
           Icon(
-            Icons.check_circle_rounded,
+            CupertinoIcons.checkmark_circle_fill,
             size: 16,
             color: good ? c.statusSuccess : c.statusWarning,
           ),
@@ -1101,34 +1066,18 @@ class _FeeBand extends StatelessWidget {
       semanticsLabel:
           'Pay ${formatIndianRupees(fee.amountMinor)}, ${fee.label}, due ${fee.due}',
       child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+        padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              Color.alphaBlend(hue.withValues(alpha: 0.16), c.surfaceSurface),
-              Color.alphaBlend(
-                c.subjectsHindi.withValues(alpha: 0.12),
-                c.surfaceSurface,
-              ),
-            ],
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: hue.withValues(alpha: 0.10)),
+          color: hue,
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+          boxShadow: cardShadow(context),
         ),
         child: Row(
           children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: c.surfaceSurface,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(
-                Icons.account_balance_wallet_rounded,
-                size: 20,
-                color: hue,
-              ),
+            Icon(
+              CupertinoIcons.creditcard_fill,
+              size: 24,
+              color: c.brandOnPrimary,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1138,7 +1087,7 @@ class _FeeBand extends StatelessWidget {
                   Text(
                     formatIndianRupees(fee.amountMinor),
                     style: SchoolType.title.copyWith(
-                      color: c.textTextPrimary,
+                      color: c.brandOnPrimary,
                       fontWeight: FontWeight.w700,
                       fontSize: 18,
                       letterSpacing: -0.3,
@@ -1148,9 +1097,7 @@ class _FeeBand extends StatelessWidget {
                     '${fee.label} · due ${fee.due}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: SchoolType.caption.copyWith(
-                      color: c.textTextSecondary,
-                    ),
+                    style: SchoolType.caption.copyWith(color: c.brandOnPrimary),
                   ),
                 ],
               ),
@@ -1158,14 +1105,14 @@ class _FeeBand extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               decoration: BoxDecoration(
-                color: hue,
+                color: c.brandOnPrimary,
                 borderRadius: BorderRadius.circular(SchoolRadius.pill),
               ),
               child: Text(
                 'Pay',
                 style: SchoolType.body.copyWith(
                   fontWeight: FontWeight.w700,
-                  color: c.brandOnPrimary,
+                  color: hue,
                 ),
               ),
             ),
@@ -1264,7 +1211,7 @@ class _HomeworkRow extends StatelessWidget {
                 duration: d,
                 curve: Curves.easeOutBack,
                 child: Icon(
-                  Icons.check_rounded,
+                  CupertinoIcons.checkmark,
                   size: 14,
                   color: c.brandOnPrimary,
                 ),
@@ -1322,9 +1269,9 @@ class _GradesSection extends StatelessWidget {
     final c = schoolColorsOf(context);
     Widget cell(Grade g) {
       final trend = switch (g.trend) {
-        1 => (Icons.arrow_upward_rounded, c.statusSuccess),
-        -1 => (Icons.arrow_downward_rounded, c.statusDanger),
-        _ => (Icons.remove_rounded, c.textTextMuted),
+        1 => (CupertinoIcons.arrow_up, c.statusSuccess),
+        -1 => (CupertinoIcons.arrow_down, c.statusDanger),
+        _ => (CupertinoIcons.minus, c.textTextMuted),
       };
       return Expanded(
         child: Padding(
@@ -1566,7 +1513,7 @@ class _CircularsSection extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
                         child: Icon(
-                          Icons.attach_file_rounded,
+                          CupertinoIcons.paperclip,
                           size: 15,
                           color: c.textTextMuted,
                         ),

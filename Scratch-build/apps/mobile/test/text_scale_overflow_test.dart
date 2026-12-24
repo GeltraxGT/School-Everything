@@ -144,7 +144,7 @@ void main() {
             clock: () => DateTime(2026, 12, 10, 9, 50),
           ),
         );
-        expect(find.textContaining('P2'), findsWidgets);
+        expect(find.textContaining('Period 2'), findsWidgets);
       });
 
       testWidgets('parent Home', (tester) async {
@@ -191,7 +191,7 @@ void main() {
             store: InMemoryCredentialStore(),
           ),
         );
-        for (final tab in ['CHILDREN', 'APP']) {
+        for (final tab in ['Children', 'App']) {
           await tester.tap(find.text(tab));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);

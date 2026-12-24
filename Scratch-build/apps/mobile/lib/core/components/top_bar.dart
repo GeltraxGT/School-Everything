@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -33,16 +34,16 @@ class ShellTopBarActions extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         RoundIconButton(
-          icon: Icons.add,
-          size: 40,
+          icon: CupertinoIcons.add,
+          size: 42,
           tooltip: 'Quick actions',
           semanticsLabel: 'Quick actions',
           onPressed: onQuickAction,
         ),
         const SizedBox(width: SchoolSpacing.sm),
         RoundIconButton(
-          icon: Icons.notifications_outlined,
-          size: 40,
+          icon: CupertinoIcons.bell,
+          size: 42,
           tooltip: 'Alerts',
           semanticsLabel: 'Alerts',
           onPressed: onAlerts,
@@ -51,9 +52,10 @@ class ShellTopBarActions extends StatelessWidget {
         InitialsAvatar(
           name: displayName,
           semanticsLabel: 'Me',
+          size: 42,
           onTap: onAvatar,
         ),
-        const SizedBox(width: SchoolSpacing.sm),
+        const SizedBox(width: SchoolSpacing.lg),
       ],
     );
   }
@@ -189,7 +191,6 @@ class ThemeModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = schoolColorsOf(context);
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -207,14 +208,6 @@ class ThemeModeSelector extends StatelessWidget {
                   selected: controller.mode == option.value,
                   showCheckmark: false,
                   onSelected: (_) => controller.setMode(option.value),
-                  backgroundColor: colors.surfaceSurface,
-                  selectedColor: colors.brandPrimary,
-                  side: BorderSide(color: colors.surfaceBorder),
-                  labelStyle: SchoolType.body.copyWith(
-                    color: controller.mode == option.value
-                        ? colors.brandOnPrimary
-                        : colors.textTextPrimary,
-                  ),
                 ),
             ],
           ),
@@ -224,10 +217,10 @@ class ThemeModeSelector extends StatelessWidget {
   }
 
   static const List<SwitcherOption<SchoolThemeMode>> _themeOptions = [
-    SwitcherOption(value: SchoolThemeMode.lavender, label: 'Lavender'),
+    SwitcherOption(value: SchoolThemeMode.lavender, label: 'Default'),
     SwitcherOption(
       value: SchoolThemeMode.lavenderDark,
-      label: 'Lavender dark',
+      label: 'Default dark',
     ),
     SwitcherOption(value: SchoolThemeMode.light, label: 'Light'),
     SwitcherOption(value: SchoolThemeMode.dark, label: 'Dark'),

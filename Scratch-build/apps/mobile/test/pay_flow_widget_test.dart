@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -214,7 +215,7 @@ void main() {
         isFalse,
         reason: 'no ledger balance call is made',
       );
-      expect(find.text('Outstanding'), findsOneWidget);
+      expect(find.text('Fees due'), findsOneWidget);
       expect(find.text('₹8,000'), findsOneWidget);
       expect(find.text('Overdue'), findsWidgets);
       expect(
@@ -302,14 +303,14 @@ void main() {
       expect(find.text('Pay ₹6,000'), findsOneWidget);
       expect(find.bySemanticsLabel('Drag handle'), findsOneWidget);
       expect(find.text('₹6,000'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.add));
+      await tester.tap(find.byIcon(CupertinoIcons.add));
       await tester.pump();
       expect(find.text('Pay ₹3,000'), findsOneWidget);
       expect(find.text('₹3,000'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.add));
+      await tester.tap(find.byIcon(CupertinoIcons.add));
       await tester.pump();
       expect(find.text('Pay ₹4,500'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.remove));
+      await tester.tap(find.byIcon(CupertinoIcons.minus));
       await tester.pump();
       expect(find.text('Pay ₹3,000'), findsOneWidget);
     });

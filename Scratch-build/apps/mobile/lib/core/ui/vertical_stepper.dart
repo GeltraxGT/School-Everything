@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
@@ -177,7 +178,7 @@ class _StepCircle extends StatelessWidget {
           shape: BoxShape.circle,
         ),
         child: Icon(
-          Icons.check,
+          CupertinoIcons.checkmark,
           size: SchoolSpacing.lg,
           color: colors.brandOnPrimary,
         ),

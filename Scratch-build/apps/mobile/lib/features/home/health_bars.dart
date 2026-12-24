@@ -97,9 +97,7 @@ class HealthBars extends StatelessWidget {
           SizedBox(height: SchoolSpacing.sm),
           Text(
             caption!,
-            style: SchoolType.caption.copyWith(
-              color: colors.textTextSecondary,
-            ),
+            style: SchoolType.caption.copyWith(color: colors.textTextSecondary),
           ),
         ],
       ],
@@ -172,11 +170,7 @@ class HealthBars extends StatelessWidget {
     final label = '${bar.label}: ${bar.valueText}';
     final destination = bar.destination;
     if (destination == null) {
-      return Semantics(
-        label: label,
-        excludeSemantics: true,
-        child: body,
-      );
+      return Semantics(label: label, excludeSemantics: true, child: body);
     }
     return Pressable(
       key: bar.keyName == null ? null : ValueKey(bar.keyName!),

@@ -96,7 +96,7 @@ class SchoolIllustrations {
     double? height,
     String? semanticsLabel,
   }) {
-    return Image.asset(
+    final picture = Image.asset(
       asset,
       width: width,
       height: height,
@@ -113,6 +113,11 @@ class SchoolIllustrations {
           ),
         );
       },
+    );
+    // The artwork has an opaque pale ground; rounded, it reads as a tile.
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(SchoolRadius.tile),
+      child: picture,
     );
   }
 

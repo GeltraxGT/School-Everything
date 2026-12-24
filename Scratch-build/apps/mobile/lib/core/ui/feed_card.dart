@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../components/states.dart';
+import 'glass.dart';
 import 'motion.dart';
 
 /// Feed card (CHANGES.md §2.2, §3.2, ref 3).
@@ -71,6 +72,8 @@ class FeedCard extends StatelessWidget {
                       Text(
                         title,
                         style: SchoolType.headline.copyWith(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
                           color: enabled
                               ? colors.textTextPrimary
                               : colors.textTextMuted,
@@ -108,18 +111,31 @@ class FeedCard extends StatelessWidget {
           ),
           if (trailingImage != null) ...[
             SizedBox(width: SchoolSpacing.md),
-            SizedBox(width: imageSize, height: imageSize, child: trailingImage),
+            SizedBox(
+              width: imageSize,
+              height: imageSize,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(SchoolRadius.tile),
+                child: trailingImage,
+              ),
+            ),
           ],
         ],
       ),
     );
     final card = ConstrainedBox(
       constraints: BoxConstraints(minHeight: minTarget),
-      child: Material(
-        color: colors.surfaceSurface,
-        elevation: SchoolElevation.row,
-        borderRadius: BorderRadius.circular(SchoolRadius.card),
-        child: content,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+          boxShadow: cardShadow(context),
+        ),
+        child: Material(
+          color: colors.surfaceSurface,
+          elevation: SchoolElevation.row,
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+          child: content,
+        ),
       ),
     );
     if (onTap == null || !enabled || loading) {

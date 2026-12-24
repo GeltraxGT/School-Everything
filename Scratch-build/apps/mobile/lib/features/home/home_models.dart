@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/components/list_row.dart';
@@ -246,7 +247,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
         title: 'Attendance',
         value: '${data.attendancePercent!.toStringAsFixed(1)}%',
         detail: 'This term, ${data.child.name}',
-        icon: Icons.check_circle_outline,
+        icon: CupertinoIcons.checkmark_circle,
         destination:
             '/learning/attendance?${_childQuery(data.child, data.term)}',
         statusLabel: 'Present · all 6 periods',
@@ -261,7 +262,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
         title: 'Half-yearly results',
         value: '${data.grade!} · Rank ${data.rank}/${data.rankTotal}',
         detail: 'Report card for ${data.child.name}',
-        icon: Icons.school_outlined,
+        icon: CupertinoIcons.book,
         destination:
             '/learning/results/half-yearly?${_childQuery(data.child, data.term)}',
       ),
@@ -276,7 +277,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
         title: 'Next period',
         value: data.nextPeriod!,
         detail: '${data.nextPeriodSubject!} · ${data.nextPeriodTime!}',
-        icon: Icons.schedule_outlined,
+        icon: CupertinoIcons.clock,
         destination:
             '/learning/timetable?${_childQuery(data.child, data.term)}&period=${Uri.encodeComponent(data.nextPeriod!)}',
       ),
@@ -298,7 +299,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
         detail: overdue
             ? 'Overdue since ${data.feeDueLabel!}'
             : 'Due ${data.feeDueLabel!}',
-        icon: Icons.receipt_long_outlined,
+        icon: CupertinoIcons.doc_plaintext,
         destination: '/fees/invoices/${data.feeInvoiceId!}',
         statusLabel: overdue ? 'Overdue' : 'Due',
         statusKind: overdue ? TileStatus.danger : TileStatus.warning,
@@ -313,7 +314,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
         title: 'Bus ${data.busRoute!}',
         value: delay > 0 ? 'Delayed $delay min' : 'On time',
         detail: 'Live trip, route ${data.busRoute!}',
-        icon: Icons.directions_bus_outlined,
+        icon: CupertinoIcons.bus,
         destination:
             '/campus/transport/trips/${Uri.encodeComponent(data.busTripId!)}',
         statusLabel: delay > 0 ? 'Delayed' : 'On time',
@@ -330,7 +331,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
         title: 'Notice',
         value: data.noticeTitle!,
         detail: data.noticeDateLabel!,
-        icon: Icons.campaign_outlined,
+        icon: CupertinoIcons.doc_text,
         destination: '/messages/alerts/${data.noticeId!}',
       ),
     );
@@ -344,7 +345,7 @@ List<HomeTileData> parentHomeTiles(ParentHomeData data) {
             ? '${data.unreadChatCount} unread'
             : 'No unread messages',
         detail: 'Thread with the class teacher',
-        icon: Icons.chat_bubble_outline,
+        icon: CupertinoIcons.chat_bubble,
         destination: '/messages/${data.teacherThreadId!}',
         badgeCount: data.unreadChatCount > 0 ? data.unreadChatCount : null,
       ),
@@ -388,7 +389,7 @@ List<HomeTileData> teacherHomeTiles(TeacherHomeData data) {
         title: "Today's classes",
         value: '${data.todayClassCount} classes',
         detail: data.nextClassLabel,
-        icon: Icons.class_outlined,
+        icon: CupertinoIcons.rectangle_stack_person_crop,
         destination:
             '/classes/${Uri.encodeComponent(data.nextClassId ?? '')}/attendance?period=${Uri.encodeComponent(data.nextClassPeriod ?? '')}',
       ),
@@ -402,7 +403,7 @@ List<HomeTileData> teacherHomeTiles(TeacherHomeData data) {
       detail: data.pendingApprovals == 0
           ? 'Nothing waiting for you'
           : 'Requests waiting for approval',
-      icon: Icons.fact_check_outlined,
+      icon: CupertinoIcons.checkmark_seal,
       destination: '/approvals',
       badgeCount: data.pendingApprovals > 0 ? data.pendingApprovals : null,
     ),
@@ -415,7 +416,7 @@ List<HomeTileData> teacherHomeTiles(TeacherHomeData data) {
       detail: data.marksDueClass != null && data.marksDueSubject != null
           ? '${data.marksDueSubject!} · ${data.marksDueClass!}'
           : 'Marks entry',
-      icon: Icons.edit_note_outlined,
+      icon: CupertinoIcons.square_pencil_fill,
       destination:
           '/classes/${Uri.encodeComponent(data.marksDueClass ?? '')}/marks?subject=${Uri.encodeComponent(data.marksDueSubject ?? '')}',
     ),
@@ -435,7 +436,7 @@ List<HomeTileData> wardenHomeTiles(WardenHomeData data) {
         detail: data.occupiedBeds != null && data.totalBeds != null
             ? '${data.occupiedBeds} of ${data.totalBeds} beds · ${data.hostelName ?? ''}'
             : data.hostelName,
-        icon: Icons.bed_outlined,
+        icon: CupertinoIcons.bed_double,
         destination: '/hostel/rooms',
       ),
     );
@@ -446,7 +447,7 @@ List<HomeTileData> wardenHomeTiles(WardenHomeData data) {
       title: 'Out-passes',
       value: '${data.pendingOutPasses} pending',
       detail: 'Requests waiting for approval',
-      icon: Icons.exit_to_app_outlined,
+      icon: CupertinoIcons.square_arrow_right,
       destination: '/hostel/out-pass?status=pending',
       badgeCount: data.pendingOutPasses > 0 ? data.pendingOutPasses : null,
     ),
@@ -458,7 +459,7 @@ List<HomeTileData> wardenHomeTiles(WardenHomeData data) {
         title: 'Roll call',
         value: data.rollCallDueLabel!,
         detail: 'Evening roll call',
-        icon: Icons.how_to_reg_outlined,
+        icon: CupertinoIcons.person_crop_circle_badge_checkmark,
         destination: '/hostel/roll-call',
       ),
     );
@@ -478,7 +479,7 @@ List<HomeTileData> transportHomeTiles(TransportHomeData data) {
             ? 'Delayed ${data.delayMinutes} min'
             : 'On time',
         detail: 'Route ${data.routeLabel ?? data.routeId!}',
-        icon: Icons.route_outlined,
+        icon: CupertinoIcons.map,
         destination: '/routes/${data.routeId!}',
       ),
     );
@@ -490,8 +491,9 @@ List<HomeTileData> transportHomeTiles(TransportHomeData data) {
         title: 'Live trip',
         value: data.riderCount != null ? '${data.riderCount} riders' : 'Live',
         detail: 'Map and ETA',
-        icon: Icons.navigation_outlined,
-        destination: '/campus/transport/trips/${Uri.encodeComponent(data.tripId!)}',
+        icon: CupertinoIcons.location,
+        destination:
+            '/campus/transport/trips/${Uri.encodeComponent(data.tripId!)}',
       ),
     );
   }
@@ -503,9 +505,8 @@ List<HomeTileData> transportHomeTiles(TransportHomeData data) {
       detail: data.totalTrips != null
           ? '${data.completedTrips} of ${data.totalTrips} trips done'
           : 'Today',
-      icon: Icons.groups_outlined,
-      destination:
-          '/routes/${Uri.encodeComponent(data.routeId ?? '')}',
+      icon: CupertinoIcons.person_3,
+      destination: '/routes/${Uri.encodeComponent(data.routeId ?? '')}',
     ),
   );
   return tiles;

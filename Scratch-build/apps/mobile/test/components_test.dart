@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:school_platform/core/components/components.dart';
@@ -230,7 +231,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'maths');
       await tester.pump();
       expect(last, 'maths');
-      await tester.tap(find.byIcon(Icons.clear));
+      await tester.tap(find.byIcon(CupertinoIcons.xmark_circle_fill));
       await tester.pump();
       expect(last, '');
     });
@@ -314,9 +315,9 @@ void main() {
     test('lavender is the default theme and carries the §2.1 tokens', () {
       expect(ThemeModeController().mode, SchoolThemeMode.lavender);
       final theme = schoolThemeDataFor(SchoolThemeMode.lavender);
-      expect(theme.scaffoldBackgroundColor, const Color(0xFFF3F2FA));
-      expect(theme.colorScheme.primary, const Color(0xFF3B3BF5));
-      expect(theme.colorScheme.surface, const Color(0xFFFFFFFF));
+      expect(theme.scaffoldBackgroundColor, const Color(0xFFF1F1F2));
+      expect(theme.colorScheme.primary, const Color(0xFF1655F0));
+      expect(theme.colorScheme.surface, const Color(0xFFFCFCFC));
       final dark = schoolThemeDataFor(SchoolThemeMode.lavenderDark);
       expect(dark.scaffoldBackgroundColor, const Color(0xFF14131F));
       expect(dark.colorScheme.primary, const Color(0xFF8C8CFF));
@@ -325,13 +326,13 @@ void main() {
       expect(SchoolType.display.fontSize, 30);
       expect(
         gradientHeroFor(SchoolThemeMode.lavender).colors.first,
-        const Color(0xFF3B3BF5),
+        const Color(0xFF1655F0),
       );
     });
   });
 
   group('phoneUI H2 cards', () {
-    testWidgets('HeroPromoCard shows the eyebrow uppercase', (tester) async {
+    testWidgets('HeroPromoCard shows the eyebrow as written', (tester) async {
       await tester.pumpWidget(
         wrap(
           const HeroPromoCard(
@@ -341,8 +342,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('THIS WEEK'), findsOneWidget);
-      expect(find.text('This week'), findsNothing);
+      expect(find.text('This week'), findsOneWidget);
     });
 
     testWidgets('FeedCard fires onTap and meets the touch target', (

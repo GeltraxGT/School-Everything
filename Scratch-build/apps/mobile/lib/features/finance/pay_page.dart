@@ -221,7 +221,6 @@ class _PayPageState extends State<PayPage> {
                                       'Amount (${invoice.currency})',
                                   helperText:
                                       'For example 8500.50. No card details here.',
-                                  border: const OutlineInputBorder(),
                                 ),
                                 keyboardType:
                                     const TextInputType.numberWithOptions(
@@ -233,7 +232,6 @@ class _PayPageState extends State<PayPage> {
                                 initialValue: _method,
                                 decoration: const InputDecoration(
                                   labelText: 'Method',
-                                  border: OutlineInputBorder(),
                                 ),
                                 items: [
                                   for (final m in _methods)
@@ -257,7 +255,6 @@ class _PayPageState extends State<PayPage> {
                                         'Gateway reference (optional)',
                                     helperText:
                                         'A gateway reference only, never card data.',
-                                    border: OutlineInputBorder(),
                                   ),
                                 ),
                               ],

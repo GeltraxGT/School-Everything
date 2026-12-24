@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/auth/auth_state.dart';
@@ -51,7 +52,7 @@ class _LockScreenState extends State<LockScreen> {
     if (!enabled || !mounted) return;
     setState(() => _biometricOffered = true);
     final ok = await widget.biometric.authenticate(
-      reason: 'Unlock School Platform.',
+      reason: 'Unlock EduConnect.',
     );
     if (!mounted) return;
     if (ok) {
@@ -99,7 +100,7 @@ class _LockScreenState extends State<LockScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.lock_outlined, size: 48),
+              const Icon(CupertinoIcons.lock, size: 48),
               const SizedBox(height: 16),
               Text(
                 'Locked',
@@ -115,7 +116,7 @@ class _LockScreenState extends State<LockScreen> {
               if (_biometricOffered)
                 FilledButton.icon(
                   onPressed: _busy ? null : _tryBiometric,
-                  icon: const Icon(Icons.fingerprint),
+                  icon: const Icon(CupertinoIcons.lock_shield),
                   label: const Text('Unlock with biometrics'),
                 ),
               if (_biometricOffered) const SizedBox(height: 16),

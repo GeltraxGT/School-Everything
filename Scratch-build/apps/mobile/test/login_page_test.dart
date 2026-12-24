@@ -45,7 +45,7 @@ void main() {
     await tester.pumpWidget(_app(_auth()));
     await tester.pumpAndSettle();
     expect(find.byType(AppBar), findsNothing);
-    expect(find.text('School Platform'), findsOneWidget);
+    expect(find.text('EduConnect'), findsOneWidget);
   });
 
   testWidgets('sign-in pill is disabled until both fields have text', (

@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -95,7 +96,7 @@ class _OutPassPageState extends State<OutPassPage> {
         title: const Text('Out-passes'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
             tooltip: 'Request out-pass',
             onPressed: () => context.push('/out-pass/new'),
           ),

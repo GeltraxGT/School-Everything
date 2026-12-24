@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'glass.dart';
 import 'motion.dart';
 
 /// Profile row height (phoneUI §1, Me): 56pt, airy.
@@ -59,70 +61,82 @@ class CapsList extends StatelessWidget {
     if (items.isEmpty) return const SizedBox.shrink();
     final colors = schoolColorsOf(context);
     final minHeight = rowHeight ?? schoolMinTarget(context);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (var i = 0; i < items.length; i++) ...[
-          Pressable(
-            onTap: enabled && onTap != null ? () => onTap!(i) : null,
-            semanticsLabel: items[i].label,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: minHeight),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      items[i].label.toUpperCase(),
-                      style: SchoolType.label.copyWith(
-                        color: !enabled
-                            ? colors.textTextMuted
-                            : items[i].isDanger
-                            ? colors.statusDanger
-                            : colors.textTextPrimary,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surfaceSurface,
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+        boxShadow: cardShadow(context),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < items.length; i++) ...[
+              Pressable(
+                onTap: enabled && onTap != null ? () => onTap!(i) : null,
+                semanticsLabel: items[i].label,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: minHeight),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          items[i].label,
+                          style: SchoolType.body.copyWith(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: !enabled
+                                ? colors.textTextMuted
+                                : items[i].isDanger
+                                ? colors.statusDanger
+                                : colors.textTextPrimary,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                      if (items[i].isNew) ...[
+                        SizedBox(width: SchoolSpacing.sm),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: SchoolSpacing.sm,
+                            vertical: SchoolSpacing.xs,
+                          ),
+                          decoration: BoxDecoration(
+                            color: colors.brandPrimaryContainer,
+                            borderRadius: BorderRadius.circular(
+                              SchoolRadius.control,
+                            ),
+                          ),
+                          child: Text(
+                            'New',
+                            style: SchoolType.label.copyWith(
+                              color: colors.brandPrimary,
+                            ),
+                          ),
+                        ),
+                      ],
+                      if (onTap != null) ...[
+                        SizedBox(width: SchoolSpacing.sm),
+                        Icon(
+                          CupertinoIcons.chevron_right,
+                          size: 18,
+                          color: enabled
+                              ? colors.textTextMuted
+                              : colors.surfaceBorder,
+                        ),
+                      ],
+                    ],
                   ),
-                  if (items[i].isNew) ...[
-                    SizedBox(width: SchoolSpacing.sm),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: SchoolSpacing.sm,
-                        vertical: SchoolSpacing.xs,
-                      ),
-                      decoration: BoxDecoration(
-                        color: colors.brandPrimaryContainer,
-                        borderRadius: BorderRadius.circular(
-                          SchoolRadius.control,
-                        ),
-                      ),
-                      child: Text(
-                        'NEW',
-                        style: SchoolType.label.copyWith(
-                          color: colors.brandPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (onTap != null) ...[
-                    SizedBox(width: SchoolSpacing.sm),
-                    Icon(
-                      Icons.chevron_right,
-                      size: SchoolSpacing.xl,
-                      color: enabled
-                          ? colors.textTextSecondary
-                          : colors.textTextMuted,
-                    ),
-                  ],
-                ],
+                ),
               ),
-            ),
-          ),
-          if (i < items.length - 1)
-            Divider(height: SchoolSpacing.xs, color: colors.surfaceDivider),
-        ],
-      ],
+              if (i < items.length - 1)
+                Divider(height: 1, color: colors.surfaceDivider),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }

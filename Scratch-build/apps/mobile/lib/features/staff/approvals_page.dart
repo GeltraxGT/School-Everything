@@ -1,10 +1,14 @@
-import '../../core/format/dates.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/auth/biometric_unlock.dart';
 import '../../core/errors/api_error.dart';
+import '../../core/format/dates.dart';
 import '../../core/models/models.dart';
 import '../../core/network/api_client.dart';
+import '../../core/ui/glass.dart';
+import '../../theme/app_theme.dart';
+import '../../theme/theme_mode.dart';
 import '../academics/academic_repository.dart';
 import '../home/screen_states.dart';
 
@@ -26,8 +30,8 @@ import '../home/screen_states.dart';
 ///
 /// Every decision is a high-risk action: when a [biometric]
 /// step-up is available the page asks for it before sending the
-/// decision. A 403 on any queue renders that queue as
-/// permission-denied instead of an empty list.
+/// decision. A 403 on a queue removes its section and names it in
+/// one line at the bottom, so it is never mistaken for an empty list.
 class ApprovalsPage extends StatefulWidget {
   const ApprovalsPage({super.key, required this.apiClient, this.biometric});
 
@@ -49,6 +53,10 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
   String? _assessmentsError;
   String? _applicationsError;
   ApiError? _loadError;
+
+  /// Queues this role may not read (403), named in one quiet line.
+  Set<String> _hidden = const {};
+  Map<String, String> _names = const {};
   bool _loading = true;
 
   @override
@@ -69,10 +77,15 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     String? assessmentsError;
     String? applicationsError;
     ApiError? firstError;
+    final hidden = <String>{};
+    final names = <String, String>{};
     try {
       corrections = await _repo.fetchCorrections(status: 'requested');
     } on ApiError catch (e) {
       correctionsError = e.message;
+      if (e.statusCode == 403 || e.isForbidden) {
+        hidden.add('Attendance corrections');
+      }
       firstError ??= toApiError(e);
     } on TransportException catch (e) {
       correctionsError = e.message;
@@ -83,6 +96,9 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       substitutions = all.where((s) => s.isRequested).toList(growable: false);
     } on ApiError catch (e) {
       substitutionsError = e.message;
+      if (e.statusCode == 403 || e.isForbidden) {
+        hidden.add('Timetable substitutions');
+      }
       firstError ??= toApiError(e);
     } on TransportException catch (e) {
       substitutionsError = e.message;
@@ -92,6 +108,9 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       assessments = await _repo.fetchAssessments(status: 'moderated');
     } on ApiError catch (e) {
       assessmentsError = e.message;
+      if (e.statusCode == 403 || e.isForbidden) {
+        hidden.add('Assessments ready to approve');
+      }
       firstError ??= toApiError(e);
     } on TransportException catch (e) {
       assessmentsError = e.message;
@@ -102,13 +121,32 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
       applications = all.where((a) => a.isDecidable).toList(growable: false);
     } on ApiError catch (e) {
       applicationsError = e.message;
+      if (e.statusCode == 403 || e.isForbidden) {
+        hidden.add('Admissions applications');
+      }
       firstError ??= toApiError(e);
     } on TransportException catch (e) {
       applicationsError = e.message;
       firstError ??= toApiError(e);
     }
+    await Future.wait([
+      for (final id in {for (final c in corrections) c.studentId})
+        () async {
+          try {
+            names[id] = (await _repo.fetchStudent(id)).displayName;
+          } on ApiError {
+            // The card falls back to "A student".
+          } on TransportException {
+            // Same.
+          } on FormatException {
+            // Same.
+          }
+        }(),
+    ]);
     if (!mounted) return;
     setState(() {
+      _hidden = hidden;
+      _names = names;
       _corrections = corrections;
       _substitutions = substitutions;
       _assessments = assessments;
@@ -162,16 +200,20 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         children: [
           _section<AttendanceCorrection>(
             title: 'Attendance corrections',
             items: _corrections,
             error: _correctionsError,
             emptyText: 'No corrections awaiting a decision.',
-            label: (c) =>
-                'Student ${c.studentId} — change to ${c.requestedStatus}'
-                '${c.reason == null ? '' : ': ${c.reason}'}',
+            icon: CupertinoIcons.person_crop_circle_badge_checkmark,
+            hue: (c) => c.brandPrimary,
+            label: (c) => (
+              _names[c.studentId] ?? 'A student',
+              'Change to ${c.requestedStatus}'
+                  '${c.reason == null ? '' : ' · ${c.reason}'}',
+            ),
             onDecide: (correction, decision) => _decide(
               'Correction',
               () => _repo.decideCorrection(
@@ -185,7 +227,9 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             items: _substitutions,
             error: _substitutionsError,
             emptyText: 'No substitutions awaiting a decision.',
-            label: (s) => 'Slot ${s.slotId} on ${formatIsoDate(s.date)}',
+            icon: CupertinoIcons.calendar,
+            hue: (c) => c.subjectsPe,
+            label: (s) => ('Substitute teacher', formatIsoDate(s.date)),
             onDecide: (substitution, decision) => _decide(
               'Substitution',
               () => _repo.decideSubstitution(
@@ -199,8 +243,10 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             items: _assessments,
             error: _assessmentsError,
             emptyText: 'No moderated assessments awaiting approval.',
+            icon: CupertinoIcons.doc_text_fill,
+            hue: (c) => c.subjectsScience,
             label: (a) =>
-                '${a.title ?? a.kind} — ${a.heldOn} (max ${a.maxMarks})',
+                (a.title ?? a.kind, '${a.heldOn} · out of ${a.maxMarks}'),
             approveOnly: true,
             onDecide: (assessment, decision) => _decide(
               'Assessment',
@@ -212,7 +258,9 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
             items: _applications,
             error: _applicationsError,
             emptyText: 'No applications awaiting a decision.',
-            label: (a) => a.applicantName,
+            icon: CupertinoIcons.person_add_solid,
+            hue: (c) => c.subjectsEnglish,
+            label: (a) => (a.applicantName, 'New application'),
             decideLabels: ('Accept', 'Reject'),
             decideValues: ('accepted', 'rejected'),
             onDecide: (application, decision) => _decide(
@@ -223,6 +271,13 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
               ),
             ),
           ),
+          if (_hidden.isNotEmpty)
+            Text(
+              'Not part of your role: ${_hidden.join(', ')}.',
+              style: SchoolType.caption.copyWith(
+                color: schoolColorsOf(context).textTextSecondary,
+              ),
+            ),
         ],
       ),
     );
@@ -233,55 +288,119 @@ class _ApprovalsPageState extends State<ApprovalsPage> {
     required List<T> items,
     required String? error,
     required String emptyText,
-    required String Function(T item) label,
+    required IconData icon,
+    required Color Function(SchoolColors) hue,
+    required (String, String) Function(T item) label,
     required Future<void> Function(T item, String decision) onDecide,
     bool approveOnly = false,
     (String, String) decideLabels = ('Approve', 'Reject'),
     (String, String) decideValues = ('approved', 'rejected'),
   }) {
+    if (_hidden.contains(title)) return const SizedBox.shrink();
+    final colors = schoolColorsOf(context);
+    final quiet = SchoolType.body.copyWith(color: colors.textTextSecondary);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$title (${items.length})',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              if (error != null)
-                Text(
-                  error,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                )
-              else if (items.isEmpty)
-                Text(emptyText)
-              else
-                for (final item in items)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(label(item)),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        TextButton(
-                          onPressed: () => onDecide(item, decideValues.$1),
-                          child: Text(decideLabels.$1),
-                        ),
-                        if (!approveOnly)
-                          TextButton(
-                            onPressed: () => onDecide(item, decideValues.$2),
-                            child: Text(decideLabels.$2),
-                          ),
-                      ],
+      padding: const EdgeInsets.only(bottom: SchoolSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, SchoolSpacing.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: SchoolType.headline.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: colors.textTextPrimary,
                     ),
                   ),
-            ],
+                ),
+                if (items.isNotEmpty)
+                  Text('${items.length} waiting', style: quiet),
+              ],
+            ),
           ),
-        ),
+          if (error != null || items.isEmpty)
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(SchoolSpacing.lg),
+                child: Text(
+                  error ?? emptyText,
+                  style: error == null
+                      ? quiet
+                      : quiet.copyWith(color: colors.statusDanger),
+                ),
+              ),
+            )
+          else
+            for (final (i, item) in items.indexed) ...[
+              if (i > 0) const SizedBox(height: SchoolSpacing.md),
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.all(SchoolSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          IconBadge(icon: icon, color: hue(colors), size: 40),
+                          const SizedBox(width: SchoolSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  label(item).$1,
+                                  style: SchoolType.headline.copyWith(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w600,
+                                    color: colors.textTextPrimary,
+                                  ),
+                                ),
+                                Text(
+                                  label(item).$2,
+                                  style: SchoolType.caption.copyWith(
+                                    fontSize: 14,
+                                    color: colors.textTextSecondary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: SchoolSpacing.lg),
+                      Row(
+                        children: [
+                          if (!approveOnly) ...[
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: () =>
+                                    onDecide(item, decideValues.$2),
+                                child: Text(decideLabels.$2),
+                              ),
+                            ),
+                            const SizedBox(width: SchoolSpacing.md),
+                          ],
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: () => onDecide(item, decideValues.$1),
+                              child: Text(decideLabels.$1),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+        ],
       ),
     );
   }

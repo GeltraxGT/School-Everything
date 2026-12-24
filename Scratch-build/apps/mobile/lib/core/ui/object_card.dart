@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
 import '../components/states.dart' show Skeleton;
+import 'glass.dart';
 import 'motion.dart';
 
 /// Media square of an [ObjectCard] (phoneUI §2.4): 88pt.
@@ -76,6 +77,7 @@ class ObjectCard extends StatelessWidget {
                     Text(
                       title,
                       style: SchoolType.title.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: enabled
                             ? colors.textTextPrimary
                             : colors.textTextMuted,
@@ -105,7 +107,10 @@ class ObjectCard extends StatelessWidget {
                 SizedBox(
                   width: kObjectCardMediaSize,
                   height: kObjectCardMediaSize,
-                  child: trailingImage,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(SchoolRadius.tile),
+                    child: trailingImage,
+                  ),
                 ),
               ],
             ],
@@ -114,17 +119,23 @@ class ObjectCard extends StatelessWidget {
         ],
       ),
     );
-    final card = Material(
-      color: colors.surfaceSurface,
-      elevation: SchoolElevation.row,
-      borderRadius: BorderRadius.circular(SchoolRadius.card),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: kObjectCardMinHeight < minTarget
-              ? minTarget
-              : kObjectCardMinHeight,
+    final card = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+        boxShadow: cardShadow(context),
+      ),
+      child: Material(
+        color: colors.surfaceSurface,
+        elevation: SchoolElevation.row,
+        borderRadius: BorderRadius.circular(SchoolRadius.card),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: trailingImage == null || kObjectCardMinHeight < minTarget
+                ? minTarget
+                : kObjectCardMinHeight,
+          ),
+          child: content,
         ),
-        child: content,
       ),
     );
     if (onTap == null || !enabled) {

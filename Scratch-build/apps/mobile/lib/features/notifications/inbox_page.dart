@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/auth/biometric_unlock.dart';
@@ -207,7 +208,7 @@ class _InboxPageState extends State<InboxPage> {
                   child: const Text('Mark all read'),
                 ),
               IconButton(
-                icon: const Icon(Icons.settings_outlined),
+                icon: const Icon(CupertinoIcons.gear),
                 tooltip: 'Notification preferences',
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(

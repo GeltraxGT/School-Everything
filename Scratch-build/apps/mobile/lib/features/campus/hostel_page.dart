@@ -1,4 +1,5 @@
 import '../../core/format/dates.dart';
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_error.dart';
@@ -303,7 +304,7 @@ class _HostelPageState extends State<HostelPage>
         children: [
           FilledButton.icon(
             onPressed: _submitting ? null : _showApplyDialog,
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
             label: const Text('Apply for a hostel'),
           ),
           const SizedBox(height: 12),
@@ -577,7 +578,7 @@ class _HostelPageState extends State<HostelPage>
             onPressed: (_submitting || allocation == null)
                 ? null
                 : _showOutPassDialog,
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
             label: const Text('Request an out-pass'),
           ),
           if (allocation == null)
@@ -767,7 +768,7 @@ class _HostelPageState extends State<HostelPage>
         children: [
           FilledButton.icon(
             onPressed: _submitting ? null : _showVisitorDialog,
-            icon: const Icon(Icons.add),
+            icon: const Icon(CupertinoIcons.add),
             label: const Text('Register a visitor'),
           ),
           const SizedBox(height: 12),

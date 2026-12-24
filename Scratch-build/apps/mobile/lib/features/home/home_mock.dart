@@ -6,13 +6,26 @@
 enum Subject { maths, science, english, hindi, social, cs, art, pe }
 
 class Period {
-  const Period(this.start, this.end, this.subject, this.name, this.teacher, this.room);
+  const Period(
+    this.start,
+    this.end,
+    this.subject,
+    this.name,
+    this.teacher,
+    this.room,
+  );
   final String start, end, name, teacher, room;
   final Subject subject;
 }
 
 class Homework {
-  const Homework(this.subject, this.name, this.title, this.due, {this.done = false});
+  const Homework(
+    this.subject,
+    this.name,
+    this.title,
+    this.due, {
+    this.done = false,
+  });
   final Subject subject;
   final String name, title, due;
   final bool done;
@@ -28,14 +41,26 @@ class Grade {
 }
 
 class TestResult {
-  const TestResult(this.subject, this.title, this.date, this.score, this.outOf, this.classAvg);
+  const TestResult(
+    this.subject,
+    this.title,
+    this.date,
+    this.score,
+    this.outOf,
+    this.classAvg,
+  );
   final Subject subject;
   final String title, date;
   final double score, outOf, classAvg;
 }
 
 class Circular {
-  const Circular(this.title, this.date, {this.unread = false, this.attachment = false});
+  const Circular(
+    this.title,
+    this.date, {
+    this.unread = false,
+    this.attachment = false,
+  });
   final String title, date;
   final bool unread, attachment;
 }
@@ -74,17 +99,52 @@ const _aarav = ChildMock(
   className: 'Class 7-A · Roll 12',
   attendance: 92,
   today: [
-    Period('08:30', '09:15', Subject.maths, 'Mathematics', 'Mrs. Rao', 'Room 204'),
-    Period('09:15', '10:00', Subject.english, 'English', 'Mr. Thomas', 'Room 204'),
+    Period(
+      '08:30',
+      '09:15',
+      Subject.maths,
+      'Mathematics',
+      'Mrs. Rao',
+      'Room 204',
+    ),
+    Period(
+      '09:15',
+      '10:00',
+      Subject.english,
+      'English',
+      'Mr. Thomas',
+      'Room 204',
+    ),
     Period('10:20', '11:05', Subject.science, 'Science', 'Dr. Iyer', 'Lab 2'),
     Period('11:05', '11:50', Subject.hindi, 'Hindi', 'Mrs. Verma', 'Room 204'),
     Period('12:30', '13:15', Subject.pe, 'Physical Ed.', 'Mr. Singh', 'Ground'),
   ],
   homework: [
-    Homework(Subject.maths, 'Maths', 'Exercise 6.2, questions 1–14', 'Tomorrow'),
-    Homework(Subject.science, 'Science', 'Draw and label a plant cell', 'Mon, 14 Dec'),
-    Homework(Subject.english, 'English', 'Read chapter 5, write a summary', 'Wed, 16 Dec'),
-    Homework(Subject.hindi, 'Hindi', 'Poem recitation practice', 'Done', done: true),
+    Homework(
+      Subject.maths,
+      'Maths',
+      'Exercise 6.2, questions 1–14',
+      'Tomorrow',
+    ),
+    Homework(
+      Subject.science,
+      'Science',
+      'Draw and label a plant cell',
+      'Mon, 14 Dec',
+    ),
+    Homework(
+      Subject.english,
+      'English',
+      'Read chapter 5, write a summary',
+      'Wed, 16 Dec',
+    ),
+    Homework(
+      Subject.hindi,
+      'Hindi',
+      'Poem recitation practice',
+      'Done',
+      done: true,
+    ),
   ],
   grades: [
     Grade(Subject.maths, 'Maths', 'A', 1),
@@ -106,14 +166,40 @@ const _diya = ChildMock(
   className: 'Class 4-B · Roll 7',
   attendance: 98,
   today: [
-    Period('08:30', '09:10', Subject.english, 'English', 'Ms. D\'Souza', 'Room 112'),
-    Period('09:10', '09:50', Subject.maths, 'Mathematics', 'Mr. Khan', 'Room 112'),
-    Period('10:10', '10:50', Subject.art, 'Art & Craft', 'Mrs. Bose', 'Art room'),
+    Period(
+      '08:30',
+      '09:10',
+      Subject.english,
+      'English',
+      'Ms. D\'Souza',
+      'Room 112',
+    ),
+    Period(
+      '09:10',
+      '09:50',
+      Subject.maths,
+      'Mathematics',
+      'Mr. Khan',
+      'Room 112',
+    ),
+    Period(
+      '10:10',
+      '10:50',
+      Subject.art,
+      'Art & Craft',
+      'Mrs. Bose',
+      'Art room',
+    ),
     Period('10:50', '11:30', Subject.science, 'EVS', 'Ms. Nair', 'Room 112'),
   ],
   homework: [
     Homework(Subject.maths, 'Maths', 'Tables of 7 and 8', 'Tomorrow'),
-    Homework(Subject.art, 'Art', 'Bring coloured paper and glue', 'Mon, 14 Dec'),
+    Homework(
+      Subject.art,
+      'Art',
+      'Bring coloured paper and glue',
+      'Mon, 14 Dec',
+    ),
     Homework(Subject.english, 'English', 'Spelling list 9', 'Done', done: true),
   ],
   grades: [
@@ -135,7 +221,12 @@ const _diya = ChildMock(
 ChildMock mockForChild(int index) => index.isEven ? _aarav : _diya;
 
 const circulars = [
-  Circular('Winter break: school closed 24 Dec – 2 Jan', '10 Dec', unread: true, attachment: true),
+  Circular(
+    'Winter break: school closed 24 Dec – 2 Jan',
+    '10 Dec',
+    unread: true,
+    attachment: true,
+  ),
   Circular('Revised bus timings from Monday', '8 Dec', unread: true),
   Circular('Term 2 exam datesheet', '3 Dec', attachment: true),
   Circular('Parent–teacher meeting slots open', '1 Dec'),

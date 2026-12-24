@@ -55,11 +55,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Grade 8-A'), findsOneWidget);
       expect(find.text('PTA'), findsOneWidget);
-      expect(find.text('2 unread message(s)'), findsOneWidget);
+      expect(find.text('2 unread'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
-      expect(find.text('ALL'), findsOneWidget);
-      expect(find.text('TEACHERS'), findsOneWidget);
-      expect(find.text('SCHOOL'), findsOneWidget);
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Teachers'), findsOneWidget);
+      expect(find.text('School'), findsOneWidget);
     });
 
     testWidgets('search shows matching messages', (tester) async {

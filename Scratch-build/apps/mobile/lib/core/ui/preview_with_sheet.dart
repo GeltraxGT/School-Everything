@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
 
@@ -107,7 +108,7 @@ class _PreviewWithSheetState extends State<PreviewWithSheet>
             top: topInset,
             left: SchoolSpacing.lg,
             child: RoundIconButton(
-              icon: Icons.arrow_back,
+              icon: CupertinoIcons.chevron_back,
               onPressed: widget.onBack,
               tooltip: 'Back',
             ),

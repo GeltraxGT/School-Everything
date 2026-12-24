@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../../core/errors/api_error.dart';
@@ -179,7 +180,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
               ),
             ),
             ListTile(
-              leading: const Icon(Icons.reply_outlined),
+              leading: const Icon(CupertinoIcons.reply),
               title: const Text('Reply'),
               onTap: () {
                 Navigator.of(context).pop();
@@ -189,8 +190,8 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
             ListTile(
               leading: Icon(
                 message.isPinned
-                    ? Icons.push_pin_outlined
-                    : Icons.push_pin_outlined,
+                    ? CupertinoIcons.pin
+                    : CupertinoIcons.pin,
               ),
               title: Text(message.isPinned ? 'Unpin' : 'Pin'),
               onTap: () async {
@@ -208,7 +209,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
             ),
             if (mine && !message.isDeleted)
               ListTile(
-                leading: const Icon(Icons.edit_outlined),
+                leading: const Icon(CupertinoIcons.pencil),
                 title: const Text('Edit'),
                 onTap: () {
                   Navigator.of(context).pop();
@@ -217,7 +218,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
               ),
             if (mine && !message.isDeleted)
               ListTile(
-                leading: const Icon(Icons.delete_outlined),
+                leading: const Icon(CupertinoIcons.trash),
                 title: const Text('Delete'),
                 onTap: () async {
                   Navigator.of(context).pop();
@@ -234,7 +235,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
               ),
             if (!mine)
               ListTile(
-                leading: const Icon(Icons.flag_outlined),
+                leading: const Icon(CupertinoIcons.flag),
                 title: const Text('Report'),
                 onTap: () async {
                   Navigator.of(context).pop();
@@ -425,7 +426,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                         ),
                       ),
                       IconButton(
-                        icon: const Icon(Icons.close),
+                        icon: const Icon(CupertinoIcons.xmark),
                         onPressed: () => setState(() => _replyTo = null),
                       ),
                     ],
@@ -441,7 +442,6 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                           controller: _composer,
                           decoration: const InputDecoration(
                             hintText: 'Message',
-                            border: OutlineInputBorder(),
                           ),
                           maxLines: 4,
                           minLines: 1,
@@ -459,7 +459,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                                   strokeWidth: 2,
                                 ),
                               )
-                            : const Icon(Icons.send_outlined),
+                            : const Icon(CupertinoIcons.paperplane),
                         onPressed: _send,
                         tooltip: 'Send',
                       ),
@@ -505,7 +505,7 @@ class _MessageThreadPageState extends State<MessageThreadPage> {
                 const Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.push_pin, size: 12),
+                    Icon(CupertinoIcons.pin_fill, size: 12),
                     SizedBox(width: 4),
                     Text('Pinned', style: TextStyle(fontSize: 11)),
                   ],

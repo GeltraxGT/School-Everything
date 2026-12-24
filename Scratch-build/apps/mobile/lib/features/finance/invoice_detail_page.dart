@@ -1,6 +1,7 @@
 import '../../core/format/dates.dart';
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -224,7 +225,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               ListTile(
                 title: Text(_methodLabel(method)),
                 trailing: method == _method
-                    ? Icon(Icons.check, color: colors.brandPrimary)
+                    ? Icon(CupertinoIcons.checkmark, color: colors.brandPrimary)
                     : null,
                 onTap: () => Navigator.of(sheetContext).pop(method),
               ),
@@ -336,7 +337,7 @@ class _InvoiceDetailPageState extends State<InvoiceDetailPage> {
               onPressed: () => context.go(
                 '/fees/invoices/${_invoice.id}/receipt',
               ),
-              icon: const Icon(Icons.receipt_outlined),
+              icon: const Icon(CupertinoIcons.doc_text),
               label: const Text('View receipts'),
             ),
           ],

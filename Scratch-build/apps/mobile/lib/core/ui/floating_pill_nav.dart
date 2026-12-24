@@ -1,9 +1,8 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/theme_mode.dart';
+import 'glass.dart';
 import 'motion.dart';
 
 /// One icon-only item in a [FloatingPillNav]. [label] is the
@@ -25,14 +24,8 @@ class FloatingPillNavItem {
   final int? badgeCount;
 }
 
-/// Glass fill opacity over `surface` (phoneUI §2.5).
-const double _kGlassAlpha = 0.72;
-
-/// Glass blur sigma (phoneUI §2.5).
-const double _kGlassBlur = 20;
-
 /// Pill height (phoneUI §2.5).
-const double _kPillHeight = 52;
+const double _kPillHeight = 60;
 
 /// Floating pill navigation (phoneUI §2.5, refs 8 and 13).
 ///
@@ -43,9 +36,8 @@ const double _kPillHeight = 52;
 /// label fade run over [SchoolMotion.push] with [kMotionEasing];
 /// reduced motion switches them at once.
 ///
-/// The background is `surface` at 72% behind a 20 sigma blur. It
-/// becomes a solid `surfaceRaised` in highContrast, or when reduced
-/// motion is requested, and the highContrast pill has no shadow. The
+/// The background is [Glass], which turns solid in highContrast or when
+/// reduced motion is requested. The
 /// caller positions the pill (the bottom inset is `safe area + 12`).
 ///
 /// Every item is a button with `selected` semantics. The badge is an
@@ -74,15 +66,8 @@ class FloatingPillNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) return const SizedBox.shrink();
-    final colors = schoolColorsOf(context);
-    final mode = schoolModeOf(context);
     final active = activeIndex.clamp(0, items.length - 1);
     final minTarget = schoolMinTarget(context);
-    final solid =
-        mode == SchoolThemeMode.highContrast ||
-        MediaQuery.disableAnimationsOf(context);
-    final radius = BorderRadius.circular(SchoolRadius.pill);
-
     final row = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -97,33 +82,9 @@ class FloatingPillNav extends StatelessWidget {
       ],
     );
 
-    final glass = solid
-        ? ColoredBox(color: colors.surfaceSurfaceRaised, child: _padded(row))
-        : BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: _kGlassBlur, sigmaY: _kGlassBlur),
-            child: ColoredBox(
-              color: colors.surfaceSurface.withValues(alpha: _kGlassAlpha),
-              child: _padded(row),
-            ),
-          );
-
     return Semantics(
       label: 'Navigation',
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          boxShadow: mode == SchoolThemeMode.highContrast
-              ? const []
-              : [
-                  BoxShadow(
-                    color: colors.textTextPrimary.withValues(alpha: 0.12),
-                    offset: Offset(0, SchoolSpacing.sm),
-                    blurRadius: SchoolSpacing.xl,
-                  ),
-                ],
-        ),
-        child: ClipRRect(borderRadius: radius, child: glass),
-      ),
+      child: Glass(child: _padded(row)),
     );
   }
 
@@ -178,7 +139,7 @@ class _PillItem extends StatelessWidget {
         child: Pressable(
           onTap: enabled ? onTap : null,
           child: SizedBox(
-            width: minTarget + 6,
+            width: minTarget + 20,
             height: minTarget,
             child: Stack(
               alignment: Alignment.center,
@@ -186,11 +147,13 @@ class _PillItem extends StatelessWidget {
                 AnimatedContainer(
                   duration: duration,
                   curve: kMotionEasing,
-                  width: active ? 40 : 0,
-                  height: active ? 40 : 0,
-                  decoration: BoxDecoration(
-                    color: colors.brandPrimaryContainer,
-                    shape: BoxShape.circle,
+                  width: active ? minTarget + 16 : minTarget,
+                  height: active ? minTarget : minTarget - 8,
+                  decoration: ShapeDecoration(
+                    color: colors.brandPrimary.withValues(
+                      alpha: active ? 0.13 : 0,
+                    ),
+                    shape: const StadiumBorder(),
                   ),
                 ),
                 AnimatedSwitcher(
@@ -209,15 +172,18 @@ class _PillItem extends StatelessWidget {
                 ),
                 if (hasBadge)
                   Positioned(
-                    top: 10,
-                    right: 12,
+                    top: 9,
+                    right: 18,
                     child: Container(
                       width: SchoolSpacing.sm,
                       height: SchoolSpacing.sm,
                       decoration: BoxDecoration(
                         color: colors.statusDanger,
                         shape: BoxShape.circle,
-                        border: Border.all(color: colors.surfaceSurface, width: 1.5),
+                        border: Border.all(
+                          color: colors.surfaceSurface,
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),

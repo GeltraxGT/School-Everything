@@ -111,8 +111,8 @@ Future<ChildHealth> loadChildHealth({
   try {
     if (student.academicYearId != null) {
       final terms = await academics.fetchTerms(student.academicYearId!);
-      final term = terms.where((t) => t.isActive).firstOrNull ??
-          terms.firstOrNull;
+      final term =
+          terms.where((t) => t.isActive).firstOrNull ?? terms.firstOrNull;
       termId = term?.id;
       termName = term?.name;
       if (term != null) {
@@ -150,16 +150,14 @@ Future<ChildHealth> loadChildHealth({
   double? feePercent;
   try {
     final invoices = await finance.fetchInvoices(studentId: student.id);
-    feeInvoice = invoices
-            .where((i) => i.outstanding.minorUnits > 0)
-            .firstOrNull ??
+    feeInvoice =
+        invoices.where((i) => i.outstanding.minorUnits > 0).firstOrNull ??
         invoices.firstOrNull;
     if (feeInvoice != null && feeInvoice.total.minorUnits > 0) {
-      feePercent = (feeInvoice.paid.minorUnits /
-              feeInvoice.total.minorUnits *
-              100)
-          .clamp(0, 100)
-          .toDouble();
+      feePercent =
+          (feeInvoice.paid.minorUnits / feeInvoice.total.minorUnits * 100)
+              .clamp(0, 100)
+              .toDouble();
     }
   } catch (_) {
     feeInvoice = null;

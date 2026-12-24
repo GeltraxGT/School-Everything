@@ -222,7 +222,9 @@ class _FeesPageState extends State<FeesPage>
           onSelected: _selectStudent,
         ),
         _payHeader(),
+        SizedBox(height: SchoolSpacing.sm),
         TabBar(
+          padding: const EdgeInsets.symmetric(horizontal: SchoolSpacing.lg),
           controller: _tabs,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
@@ -295,10 +297,6 @@ class _FeesPageState extends State<FeesPage>
               eyebrow: 'Fees due',
               headline: formatIndianRupees(outstanding),
               linkLabel: 'Pay now',
-              trailingImage: SchoolIllustrations.image(
-                SchoolIllustrations.heroFeeReminder,
-                semanticsLabel: 'Fee reminder illustration',
-              ),
               onTap: target == null
                   ? null
                   : () => context.push('/fees/invoices/${target.id}'),
@@ -306,13 +304,6 @@ class _FeesPageState extends State<FeesPage>
             SizedBox(height: SchoolSpacing.sm),
             Row(
               children: [
-                Text(
-                  'Outstanding',
-                  style: SchoolType.label.copyWith(
-                    color: colors.textTextSecondary,
-                  ),
-                ),
-                SizedBox(width: SchoolSpacing.sm),
                 StatusChip(label: label, tone: tone),
                 SizedBox(width: SchoolSpacing.sm),
                 Expanded(child: subline),
@@ -418,7 +409,7 @@ class _FeesPageState extends State<FeesPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         children: [
           if (items.isEmpty)
             const SectionPlaceholder(
@@ -430,7 +421,7 @@ class _FeesPageState extends State<FeesPage>
             for (var i = 0; i < items.length; i++) ...[
               _openInvoice(items[i]),
               if (i < items.length - 1)
-                SizedBox(height: SchoolSpacing.lg),
+                SizedBox(height: SchoolSpacing.md),
             ],
         ],
       ),
@@ -447,7 +438,7 @@ class _FeesPageState extends State<FeesPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         children: [
           if (items.isEmpty)
             const SectionPlaceholder(
@@ -494,7 +485,7 @@ class _FeesPageState extends State<FeesPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         children: [
           Text('Fee heads', style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
@@ -563,7 +554,7 @@ class _FeesPageState extends State<FeesPage>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
         children: [
           if (items.isEmpty)
             const SectionPlaceholder(

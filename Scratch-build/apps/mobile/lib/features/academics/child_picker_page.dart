@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -96,8 +97,8 @@ class _ChildPickerPageState extends State<ChildPickerPage> {
                               ].join(' · '),
                             ),
                             trailing: selected
-                                ? const Icon(Icons.check_circle_outlined)
-                                : const Icon(Icons.chevron_right),
+                                ? const Icon(CupertinoIcons.checkmark_circle)
+                                : const Icon(CupertinoIcons.chevron_right),
                             onTap: () {
                               widget.scope.selectChild(student.id);
                               context.go('/home?child=${student.id}');

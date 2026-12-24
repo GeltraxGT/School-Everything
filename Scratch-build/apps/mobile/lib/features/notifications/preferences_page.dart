@@ -267,7 +267,7 @@ class _NotificationPreferencesPageState
                           'Channels',
                           style: TextStyle(fontWeight: FontWeight.bold),
                         ),
-                        SwitchListTile(
+                        SwitchListTile.adaptive(
                           title: const Text('Push notifications'),
                           value: _prefs!.pushEnabled,
                           onChanged: _saving
@@ -278,7 +278,7 @@ class _NotificationPreferencesPageState
                                     ),
                                   ),
                         ),
-                        SwitchListTile(
+                        SwitchListTile.adaptive(
                           title: const Text('Email'),
                           value: _prefs!.emailEnabled,
                           onChanged: _saving
@@ -289,7 +289,7 @@ class _NotificationPreferencesPageState
                                     ),
                                   ),
                         ),
-                        SwitchListTile(
+                        SwitchListTile.adaptive(
                           title: const Text('SMS'),
                           value: _prefs!.smsEnabled,
                           onChanged: _saving
@@ -349,7 +349,6 @@ class _NotificationPreferencesPageState
                                 controller: _quietStart,
                                 decoration: const InputDecoration(
                                   labelText: 'Start (HH:MM)',
-                                  border: OutlineInputBorder(),
                                 ),
                               ),
                             ),
@@ -359,7 +358,6 @@ class _NotificationPreferencesPageState
                                 controller: _quietEnd,
                                 decoration: const InputDecoration(
                                   labelText: 'End (HH:MM)',
-                                  border: OutlineInputBorder(),
                                 ),
                               ),
                             ),
@@ -370,7 +368,6 @@ class _NotificationPreferencesPageState
                           controller: _quietTimezone,
                           decoration: const InputDecoration(
                             labelText: 'Timezone (IANA, e.g. Asia/Kolkata)',
-                            border: OutlineInputBorder(),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -388,7 +385,7 @@ class _NotificationPreferencesPageState
                           'Categories not listed here use the institution default.',
                         ),
                         for (final category in notificationCategories)
-                          SwitchListTile(
+                          SwitchListTile.adaptive(
                             title: Text(category),
                             value: _prefs!.categoryEnabled(category),
                             onChanged: _saving

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/ui/glass.dart';
 import 'app_theme.dart';
 
 /// Theme-mode state for the app. Lavender is the default; light, dark,
@@ -53,7 +54,10 @@ class SchoolThemeExtension extends ThemeExtension<SchoolThemeExtension> {
   }
 
   @override
-  SchoolThemeExtension lerp(ThemeExtension<SchoolThemeExtension>? other, double t) {
+  SchoolThemeExtension lerp(
+    ThemeExtension<SchoolThemeExtension>? other,
+    double t,
+  ) {
     if (other is! SchoolThemeExtension) return this;
     return t < 0.5 ? this : other;
   }
@@ -67,14 +71,12 @@ class SchoolThemeExtension extends ThemeExtension<SchoolThemeExtension> {
 ThemeData schoolThemeDataFor(SchoolThemeMode mode) {
   final base = schoolThemeData(mode);
   final colors = colorsFor(mode);
-  return base.copyWith(
+  return withGlassControls(base, mode, colors).copyWith(
     textTheme: base.textTheme.apply(
       bodyColor: colors.textTextPrimary,
       displayColor: colors.textTextPrimary,
     ),
-    extensions: <ThemeExtension<dynamic>>[
-      SchoolThemeExtension(mode, colors),
-    ],
+    extensions: <ThemeExtension<dynamic>>[SchoolThemeExtension(mode, colors)],
   );
 }
 

@@ -303,7 +303,7 @@ void main() {
       await tester.pumpAndSettle();
       router.go('/me');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('APP'));
+      await tester.tap(find.text('App'));
       await tester.pumpAndSettle();
       expect(find.byType(ThemeModeSelector), findsOneWidget);
       expect(controller.mode, SchoolThemeMode.lavender);
