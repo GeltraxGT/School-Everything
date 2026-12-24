@@ -40,7 +40,9 @@ void main() {
   // The 401 hook: refresh once, then retry the original request.
   apiClient.onUnauthorized = () => authRepository.tryRefresh();
   final auth = AuthController(repository: authRepository);
-  final connectivity = ConnectivityMonitor();
+  final connectivity = ConnectivityMonitor(
+    ping: () => apiClient.get('/health/live', allowAuthRetry: false),
+  );
   final outbox = Outbox();
   final biometric = LocalAuthBiometricUnlock();
   final scope = NavigationScope();

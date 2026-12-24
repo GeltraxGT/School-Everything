@@ -203,6 +203,7 @@ Map<String, http.Response Function(Uri)> bentoHandlers() {
 Future<GoRouter> routerWithBento(
   ThemeModeController controller, {
   String role = 'parent',
+  ConnectivityMonitor? connectivity,
   Map<String, http.Response Function(Uri)> overrides = const {},
 }) async {
   final built = buildAuth([role]);
@@ -219,7 +220,7 @@ Future<GoRouter> routerWithBento(
     authRepository: built.repo,
     apiClient: api,
     credentialStore: built.store,
-    connectivity: ConnectivityMonitor(),
+    connectivity: connectivity ?? ConnectivityMonitor(),
     outbox: Outbox(),
     biometric: FakeBiometricUnlock(),
     socket: FakeChatSocket(),

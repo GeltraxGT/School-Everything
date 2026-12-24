@@ -160,27 +160,13 @@ class _HomeShellState extends State<HomeShell> {
             stream: _connectivity.onConnectivityChanged,
             initialData: _connectivity.isOnline,
             builder: (context, snapshot) {
-              if (snapshot.data == true) return const SizedBox.shrink();
-              return Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(
-                  SchoolSpacing.lg,
-                  0,
-                  SchoolSpacing.lg,
-                  SchoolSpacing.sm,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  vertical: SchoolSpacing.sm,
-                  horizontal: SchoolSpacing.lg,
-                ),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.errorContainer,
-                  borderRadius: BorderRadius.circular(SchoolRadius.card),
-                ),
-                child: const Text(
-                  'You are offline. Changes will be queued and sent when you reconnect.',
-                  textAlign: TextAlign.center,
-                ),
+              return AnimatedSize(
+                duration: motionDur(context, SchoolMotion.push),
+                curve: kMotionEasing,
+                alignment: Alignment.topCenter,
+                child: snapshot.data == true
+                    ? const SizedBox(width: double.infinity)
+                    : const _OfflineNote(),
               );
             },
           ),
@@ -236,6 +222,52 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
     return SkyBackground(child: scaffold);
+  }
+}
+
+/// Says the phone is offline without alarming: it is not the user's fault
+/// and nothing is lost. Red is kept for what they must act on.
+class _OfflineNote extends StatelessWidget {
+  const _OfflineNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = schoolColorsOf(context).skyOn;
+    return Semantics(
+      liveRegion: true,
+      container: true,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(
+          SchoolSpacing.lg,
+          0,
+          SchoolSpacing.lg,
+          SchoolSpacing.sm,
+        ),
+        padding: const EdgeInsets.symmetric(
+          vertical: SchoolSpacing.sm,
+          horizontal: SchoolSpacing.lg,
+        ),
+        // The same glass as the round buttons above it.
+        decoration: BoxDecoration(
+          color: ink.withValues(alpha: 0.16),
+          border: Border.all(color: ink.withValues(alpha: 0.28)),
+          borderRadius: BorderRadius.circular(SchoolRadius.card),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(CupertinoIcons.wifi_slash, size: 16, color: ink),
+            const SizedBox(width: SchoolSpacing.sm),
+            Flexible(
+              child: Text(
+                'No internet. Showing what loaded last.',
+                style: SchoolType.caption.copyWith(color: ink),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
